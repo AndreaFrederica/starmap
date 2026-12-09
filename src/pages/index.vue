@@ -14,6 +14,7 @@
 .starmap-layout {
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: #050914;
 }

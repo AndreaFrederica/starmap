@@ -25,6 +25,7 @@ export interface StarMapSettingsState {
   selectedShipId: string;
   propulsionMode: PropulsionMode;
   customAccelG: number;
+  coastSpeedKmS: number;
   customWarp: number;
   customHyperClass: number;
   includeGravityWells: boolean;
@@ -74,6 +75,7 @@ function getDefaultState(): StarMapSettingsState {
     selectedShipId: 'starship-v3',
     propulsionMode: 'hohmann',
     customAccelG: 0.9,
+    coastSpeedKmS: 0,
     customWarp: 6.0,
     customHyperClass: 0.5,
     includeGravityWells: true,

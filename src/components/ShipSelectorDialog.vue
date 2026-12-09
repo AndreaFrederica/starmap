@@ -61,6 +61,9 @@
             <span v-for="m in ship.supportedModes" :key="m" class="mode-chip">
               {{ modeLabel(m) }}
             </span>
+            <span v-if="ship.supportedModes.includes('constant_accel')" class="mode-chip">
+              {{ modeLabel('accel_coast_decel') }}
+            </span>
           </div>
         </div>
       </div>
@@ -114,6 +117,7 @@ function modeLabel(mode: PropulsionMode): string {
   const map: Record<PropulsionMode, string> = {
     hohmann: '霍曼转移',
     constant_accel: '恒加速度',
+    accel_coast_decel: '加速·滑行·减速',
     nbody_maneuver: '多体变轨',
     warp: '曲速',
     hyperspace: '超空间',

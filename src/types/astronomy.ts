@@ -112,6 +112,7 @@ export interface ReferenceFrameInfo {
 export type PropulsionMode =
   | 'hohmann'
   | 'constant_accel'
+  | 'accel_coast_decel'
   | 'nbody_maneuver'
   | 'warp'
   | 'hyperspace'

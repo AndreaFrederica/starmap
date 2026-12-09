@@ -5,6 +5,7 @@
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
+    @pointercancel="onPointerCancel"
     @pointerleave="onPointerLeave"
     @dblclick="onDoubleClick"
     @wheel.prevent="onWheel"
@@ -26,6 +27,7 @@
         v-for="item in projectedLabels"
         :key="item.id"
         class="map-label"
+        :data-map-body="item.id"
         :class="{
           'is-origin': item.isOrigin,
           'is-dest': item.isDest,
@@ -35,9 +37,7 @@
           transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
           opacity: item.opacity,
         }"
-        @click.stop="emit('select-body', item.body)"
         @dblclick.stop="flyToBody(item.body)"
-        @contextmenu.prevent.stop="emit('context-body', { body: item.body, x: $event.clientX, y: $event.clientY })"
       >
         <span v-if="item.isOrigin" class="map-pin origin">起</span>
         <span v-else-if="item.isDest" class="map-pin dest">终</span>
@@ -60,9 +60,9 @@
         v-for="mn in projectedManeuverNodes"
         :key="mn.id"
         class="maneuver-node-pin"
+        :data-maneuver-node="mn.id"
         :class="{ active: mn.id === selectedManeuverNodeId }"
         :style="{ transform: `translate3d(${mn.x}px, ${mn.y}px, 0)` }"
-        @click.stop="emit('select-maneuver-node', mn.id)"
       >
         <span class="mn-num">#{{ mn.index }}</span>
         <span class="mn-dv">{{ mn.deltaVKmS.toFixed(2) }} km/s</span>
@@ -252,7 +252,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'select-body', body: CelestialBody): void;
-  (e: 'context-body', payload: { body: CelestialBody; x: number; y: number }): void;
+  (e: 'context-body', payload: { body: CelestialBody; x: number; y: number; touch: boolean }): void;
   (e: 'select-maneuver-node', nodeId: string): void;
   (e: 'add-maneuver-at-days', tDays: number): void;
   (e: 'camera-telemetry', data: CameraTelemetry): void;
@@ -350,6 +350,12 @@ let pointerDown = { x: 0, y: 0 };
 let pointerLast = { x: 0, y: 0 };
 const activeTouches = new Map<number, { x: number; y: number }>();
 let lastPinchDist = 0;
+let pressedPointer: number | null = null;
+let pressedBody: CelestialBody | undefined;
+let pressedNode: string | undefined;
+let movedPointer = false;
+let suppressClick = false;
+let longPressTimer: ReturnType<typeof setTimeout> | undefined;
 
 // Three.js objects
 let renderer: THREE.WebGLRenderer | null = null;
@@ -511,21 +517,53 @@ function icrsToScene(
 }
 
 // ==================== POINTER, TOUCH PINCH & CONTINUOUS WHEEL CONTROLS ====================
+function cancelLongPress() {
+  clearTimeout(longPressTimer);
+}
+
 function onPointerDown(e: PointerEvent) {
-  if (e.pointerType === 'touch') {
+  if (e.button !== 0 && e.button !== 2) return;
+  const touch = e.pointerType === 'touch';
+  suppressClick = false;
+  if (touch) {
+    containerRef.value?.setPointerCapture(e.pointerId);
     activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (activeTouches.size === 2) {
-      const pts = Array.from(activeTouches.values());
-      lastPinchDist = Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
+    if (activeTouches.size > 1) {
+      cancelLongPress();
+      if (activeTouches.size === 2) {
+        const [a, b] = [...activeTouches.values()];
+        lastPinchDist = Math.hypot(b!.x - a!.x, b!.y - a!.y);
+      }
+      pressedPointer = null;
       isDragging = false;
+      suppressClick = true;
       return;
     }
   }
+  const target = e.target instanceof Element ? e.target : null;
+  const bodyId = target?.closest<HTMLElement>('[data-map-body]')?.dataset.mapBody;
+  pressedBody = bodyId ? bodyLookupMap.get(bodyId) : undefined;
+  pressedNode = target?.closest<HTMLElement>('[data-maneuver-node]')?.dataset.maneuverNode;
+  pressedPointer = e.pointerId;
+  movedPointer = false;
   isDragging = true;
   // In 2D map mode, left-drag (and 1-finger touch) pans flat across the reference plane instead of 3D orbiting!
   isPanning = props.viewMode === '2d' || e.button === 2 || e.shiftKey;
   pointerDown = { x: e.clientX, y: e.clientY };
   pointerLast = { x: e.clientX, y: e.clientY };
+  const rect = containerRef.value?.getBoundingClientRect();
+  if (rect) hoverMouse = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  if (touch && !pressedNode) {
+    longPressTimer = setTimeout(() => {
+      const { x, y } = pointerDown;
+      const body = pressedBody ?? findNearestBodyAt(x, y, 26);
+      if (!body) return;
+      suppressClick = true;
+      pressedPointer = null;
+      isDragging = false;
+      emit('context-body', { body, x, y, touch: true });
+    }, 500);
+  }
 }
 
 function onPointerMove(e: PointerEvent) {
@@ -549,7 +587,13 @@ function onPointerMove(e: PointerEvent) {
     const rect = containerRef.value.getBoundingClientRect();
     hoverMouse = { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
-  if (!isDragging) return;
+  if (!isDragging || pressedPointer !== e.pointerId) return;
+  if (!movedPointer) {
+    const distance = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y);
+    if (distance < (e.pointerType === 'touch' ? 9 : 5)) return;
+    movedPointer = true;
+    cancelLongPress();
+  }
   curveHover.value = null;
   const dx = e.clientX - pointerLast.x;
   const dy = e.clientY - pointerLast.y;
@@ -580,30 +624,63 @@ function onPointerUp(e: PointerEvent) {
     activeTouches.delete(e.pointerId);
     if (activeTouches.size < 2) lastPinchDist = 0;
   }
-  const moved = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y);
-  const wasRight = e.button === 2;
+  if (pressedPointer !== e.pointerId) return;
+  cancelLongPress();
+  pressedPointer = null;
   isDragging = false;
   isPanning = false;
-  if (moved < 5) {
-    if (wasRight) {
-      const picked = findNearestBodyAt(e.clientX, e.clientY, 18);
-      if (picked) {
-        emit('context-body', { body: picked, x: e.clientX, y: e.clientY });
-      }
-    } else if (props.activeRoute?.mode === 'nbody_maneuver' && curveHover.value?.visible) {
-      // KSP signature move: click directly on the N-body trajectory curve to drop a new maneuver node!
-      emit('add-maneuver-at-days', Number(curveHover.value.tDays.toFixed(2)));
-    } else {
-      pickNearestBodyAt(e.clientX, e.clientY);
+  if (movedPointer) return;
+  if (e.button === 2) {
+    const body = pressedBody ?? findNearestBodyAt(e.clientX, e.clientY, 18);
+    if (body) {
+      emit('context-body', { body, x: e.clientX, y: e.clientY, touch: false });
     }
+  } else if (pressedNode) {
+    emit('select-maneuver-node', pressedNode);
+  } else if (pressedBody) {
+    emit('select-body', pressedBody);
+  } else if (
+    props.activeRoute?.mode === 'nbody_maneuver' &&
+    curveHover.value?.visible &&
+    hoverMouse &&
+    Math.hypot(curveHover.value.x - hoverMouse.x, curveHover.value.y - hoverMouse.y) < 20
+  ) {
+    emit('add-maneuver-at-days', Number(curveHover.value.tDays.toFixed(2)));
+  } else {
+    pickNearestBodyAt(e.clientX, e.clientY);
   }
 }
 
+function suppressGestureClick(e: MouseEvent) {
+  if (!suppressClick) return;
+  suppressClick = false;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
+function resetGestureClick() {
+  suppressClick = false;
+}
+
+function onPointerCancel(e: PointerEvent) {
+  activeTouches.delete(e.pointerId);
+  lastPinchDist = 0;
+  if (pressedPointer !== e.pointerId) return;
+  cancelLongPress();
+  pressedPointer = null;
+  isDragging = false;
+  isPanning = false;
+}
+
 function onPointerLeave() {
-  activeTouches.clear();
+  if (activeTouches.size) return;
+  cancelLongPress();
   lastPinchDist = 0;
   hoverMouse = null;
   curveHover.value = null;
+  pressedPointer = null;
+  isDragging = false;
+  isPanning = false;
 }
 
 function onDoubleClick(e: MouseEvent) {
@@ -3447,13 +3524,18 @@ onMounted(() => {
   }
 
   window.addEventListener('resize', handleResize);
+  window.addEventListener('pointerdown', resetGestureClick, true);
+  window.addEventListener('click', suppressGestureClick, true);
   clock = new THREE.Clock();
   animate();
 });
 
 onBeforeUnmount(() => {
+  cancelLongPress();
   cancelAnimationFrame(animFrameId);
   window.removeEventListener('resize', handleResize);
+  window.removeEventListener('pointerdown', resetGestureClick, true);
+  window.removeEventListener('click', suppressGestureClick, true);
   composer?.dispose();
   renderer?.dispose();
 });
@@ -3517,6 +3599,7 @@ watch(
   overflow: hidden;
   background: #03060d;
   user-select: none;
+  -webkit-touch-callout: none;
   touch-action: none;
   cursor: grab;
 

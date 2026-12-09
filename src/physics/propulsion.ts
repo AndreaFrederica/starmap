@@ -25,8 +25,10 @@ const SEC_PER_YEAR = 365.25 * 86400;
 export type TargetCaptureMode = 'auto' | 'circular' | 'elliptical' | 'aerobrake' | 'flyby';
 
 export interface PlanOptions {
-  /** Override acceleration in g for constant_accel mode */
+  /** Override acceleration in g for sublight powered routes */
   accelG?: number;
+  /** Requested coast speed in km/s. Zero or omitted uses the available Δv budget. */
+  coastSpeedKmS?: number;
   /** Override warp factor for warp mode */
   warpFactor?: number;
   /** Override hyperdrive class for hyperspace mode */
@@ -746,6 +748,8 @@ function computeBestGravityAssistRoute(
 /**
  * 1. HOHMANN TRANSFER CALCULATOR (with optional Automatic Gravity Assist Optimizer)
  */
+export const MAX_HOHMANN_SPEED_FACTOR = 20;
+
 export function computeHohmannRoute(
   origin: CelestialBody,
   destination: CelestialBody,
@@ -756,7 +760,10 @@ export function computeHohmannRoute(
   const shipDv = options.shipDeltaVOverrideKmS ?? computeShipDeltaVKmS(ship);
   const directDistLy = distanceLy(origin.posLy, destination.posLy);
   const includeWells = options.includeGravityWells ?? true;
-  const speedFactor = Math.max(1.0, Math.min(4.0, options.hohmannSpeedFactor ?? 1.0));
+  const requestedSpeedFactor = options.hohmannSpeedFactor ?? 1;
+  const speedFactor = Number.isFinite(requestedSpeedFactor)
+    ? Math.max(1, Math.min(MAX_HOHMANN_SPEED_FACTOR, requestedSpeedFactor))
+    : 1;
   const isFastTransfer = speedFactor > 1.02;
   const notes: string[] = [];
 
@@ -1515,6 +1522,7 @@ export function computeConstantAccelRoute(
   destination: CelestialBody,
   ship: ShipSpec,
   options: PlanOptions = {},
+  mode: 'constant_accel' | 'accel_coast_decel' = 'constant_accel',
 ): RoutePlan {
   const shipDv = options.shipDeltaVOverrideKmS ?? computeShipDeltaVKmS(ship);
   const launchMs = options.launchEpochMs ?? Date.now();
@@ -1546,12 +1554,18 @@ export function computeConstantAccelRoute(
 
   // Fixed-point iteration to solve exact moving-target intercept: d = |r_dest(t0 + t_coord) - r_origin(t0)|
   // Supports 3-Phase Relativistic Accel -> Cruise-Coast (at ship.maxSublightBeta) -> Decel!
-  const betaCap = Math.max(1e-5, Math.min(0.999, ship.maxSublightBeta || 0.995));
-  const etaCap = 0.5 * Math.log((1 + betaCap) / (1 - betaCap)); // atanh(betaCap)
-  const gammaCap = 1 / Math.sqrt(1 - betaCap * betaCap);
-  const tAccCapSec = (C_KM_S / aKmS2) * Math.sinh(etaCap);
-  const tauAccCapSec = (C_KM_S / aKmS2) * etaCap;
-  const dAccCapKm = ((C_KM_S * C_KM_S) / aKmS2) * (gammaCap - 1);
+  const shipBetaCap = Math.max(1e-5, Math.min(0.999, ship.maxSublightBeta || 0.995));
+  const threePhase = mode === 'accel_coast_decel';
+  const requestedSpeed = options.coastSpeedKmS ?? 0;
+  const manualCoast = threePhase && Number.isFinite(requestedSpeed) && requestedSpeed > 0;
+  const automaticCoast = threePhase && !manualCoast;
+  const maxEta = manualCoast
+    ? Math.atanh(Math.min(shipBetaCap, Math.max(0.001, requestedSpeed) / C_KM_S))
+    : automaticCoast
+      ? Math.min(Math.atanh(shipBetaCap), Math.max(0.001, shipDv * 0.4) / C_KM_S)
+      : Math.atanh(shipBetaCap);
+  const lengthScaleKm = (C_KM_S * C_KM_S) / aKmS2;
+  const timeScaleSec = C_KM_S / aKmS2;
 
   let destArrivalPosLy: Vec3 = [...destStartPosLy];
   let interceptDistLy = Math.max(1e-12, distanceLy(startPosLy, destArrivalPosLy));
@@ -1563,43 +1577,72 @@ export function computeConstantAccelRoute(
   let tCoastSec = 0;
   let tauCoastSec = 0;
   let dCoastKm = 0;
+  let interceptConverged = false;
 
-  for (let iter = 0; iter < 8; iter++) {
-    const distKmIter = Math.max(1, interceptDistLy * LY_IN_KM);
-    if (distKmIter > 2 * dAccCapKm) {
-      // 3-phase: Accelerate to maxSublightBeta -> Coast at maxSublightBeta -> Decelerate
-      hitSpeedCap = true;
-      dCoastKm = distKmIter - 2 * dAccCapKm;
-      tCoastSec = dCoastKm / (betaCap * C_KM_S);
-      tauCoastSec = tCoastSec / gammaCap;
-      coordTimeSec = 2 * tAccCapSec + tCoastSec;
-      properTimeSec = 2 * tauAccCapSec + tauCoastSec;
-      gammaMax = gammaCap;
-      etaMax = etaCap;
-    } else {
-      // 2-phase: Continuous flip-and-burn (never reaches speed cap)
-      hitSpeedCap = false;
-      dCoastKm = 0;
-      tCoastSec = 0;
-      tauCoastSec = 0;
-      const xHalf = (aKmS2 * (distKmIter / 2)) / (C_KM_S * C_KM_S);
-      gammaMax = 1 + xHalf;
-      etaMax = Math.log(1 + xHalf + Math.sqrt(xHalf * (xHalf + 2)));
-      properTimeSec = ((2 * C_KM_S) / aKmS2) * etaMax;
-      coordTimeSec = ((2 * C_KM_S) / aKmS2) * Math.sqrt(xHalf * (xHalf + 2));
+  const solveFlightTime = (distance: number) => {
+    const distKmIter = Math.max(1, distance * LY_IN_KM);
+    // In automatic mode reserve at least half the distance for coasting.
+    const burnDistanceLimitKm = distKmIter / (automaticCoast ? 4 : 2);
+    const distanceEta = 2 * Math.asinh(Math.sqrt(burnDistanceLimitKm / (2 * lengthScaleKm)));
+    etaMax = Math.min(maxEta, distanceEta);
+    gammaMax = Math.cosh(etaMax);
+    const halfSinh = Math.sinh(etaMax / 2);
+    dCoastKm = Math.max(0, distKmIter - 4 * lengthScaleKm * halfSinh * halfSinh);
+    hitSpeedCap = dCoastKm > distKmIter * 1e-12;
+    if (!hitSpeedCap) dCoastKm = 0;
+    tCoastSec = dCoastKm / (C_KM_S * Math.tanh(etaMax));
+    tauCoastSec = tCoastSec / gammaMax;
+    coordTimeSec = 2 * timeScaleSec * Math.sinh(etaMax) + tCoastSec;
+    properTimeSec = 2 * timeScaleSec * etaMax + tauCoastSec;
+    return coordTimeSec;
+  };
+
+  if (threePhase) {
+    // Bracket the time at which the flight can reach the moving target. A fixed-point
+    // iteration can oscillate for a low cruise speed and a fast-orbiting destination.
+    const initialTimeSec = solveFlightTime(interceptDistLy);
+    let lowSec = 0;
+    let highSec = initialTimeSec / 8;
+    for (let attempt = 0; attempt < 120; attempt++) {
+      const position = getTargetPosAtOffsetSec(highSec);
+      const range = distanceLy(startPosLy, position);
+      if (!Number.isFinite(range) || highSec > (8.64e15 - launchMs) / 1000) break;
+      if (solveFlightTime(range) <= highSec) {
+        for (let refinement = 0; refinement < 48; refinement++) {
+          const middleSec = (lowSec + highSec) / 2;
+          const middleRange = distanceLy(startPosLy, getTargetPosAtOffsetSec(middleSec));
+          if (solveFlightTime(middleRange) > middleSec) lowSec = middleSec;
+          else highSec = middleSec;
+        }
+        destArrivalPosLy = getTargetPosAtOffsetSec(highSec);
+        interceptDistLy = distanceLy(startPosLy, destArrivalPosLy);
+        interceptConverged = true;
+        break;
+      }
+      lowSec = highSec;
+      highSec *= 1.25;
     }
-
-    const nextArrival = getTargetPosAtOffsetSec(coordTimeSec);
-    const nextDistLy = Math.max(1e-12, distanceLy(startPosLy, nextArrival));
-    destArrivalPosLy = nextArrival;
-    if (Math.abs(nextDistLy - interceptDistLy) / interceptDistLy < 1e-6) {
+    solveFlightTime(interceptDistLy);
+  } else {
+    for (let iter = 0; iter < 8; iter++) {
+      solveFlightTime(interceptDistLy);
+      const nextArrival = getTargetPosAtOffsetSec(coordTimeSec);
+      const nextDistLy = Math.max(1e-12, distanceLy(startPosLy, nextArrival));
+      if (!Number.isFinite(nextDistLy)) break;
+      destArrivalPosLy = nextArrival;
+      if (Math.abs(nextDistLy - interceptDistLy) / interceptDistLy < 1e-6) {
+        interceptDistLy = nextDistLy;
+        break;
+      }
       interceptDistLy = nextDistLy;
-      break;
     }
-    interceptDistLy = nextDistLy;
+    solveFlightTime(interceptDistLy);
   }
 
   const distKm = Math.max(1, interceptDistLy * LY_IN_KM);
+  const tAccCapSec = timeScaleSec * Math.sinh(etaMax);
+  const tauAccCapSec = timeScaleSec * etaMax;
+  const dAccCapKm = (distKm - dCoastKm) / 2;
   const peakBeta = Math.tanh(etaMax);
   const peakVelKmS = peakBeta * C_KM_S;
   // Relativistic Δv is ONLY spent during acceleration + deceleration (zero propellant spent during coast!)
@@ -1609,10 +1652,12 @@ export function computeConstantAccelRoute(
   const targetLeadDistLy = distanceLy(destStartPosLy, destArrivalPosLy);
 
   const propNeeded = computePropellantNeededTons(ship, requiredDeltaVKmS);
-  const feasible = shipDv >= requiredDeltaVKmS;
+  const feasible = shipDv >= requiredDeltaVKmS && (!threePhase || interceptConverged);
 
   const notes: string[] = [];
-  if (targetLeadDistLy * LY_IN_KM > 1000) {
+  if (threePhase && !interceptConverged) {
+    notes.push('当前巡航速度下，运动目标的交会估算未收敛。可提高巡航速度后重新规划。');
+  } else if (targetLeadDistLy * LY_IN_KM > 1000) {
     const leadStr =
       targetLeadDistLy >= 0.01
         ? `${targetLeadDistLy.toFixed(4)} 光年`
@@ -1624,74 +1669,73 @@ export function computeConstantAccelRoute(
     );
   }
   if (hitSpeedCap) {
-    const capStr = betaCap >= 0.01 ? `${(betaCap * 100).toFixed(2)}% c` : `${(betaCap * C_KM_S).toFixed(1)} km/s`;
+    const capStr = peakBeta >= 0.01 ? `${(peakBeta * 100).toFixed(2)}% c` : `${peakVelKmS.toFixed(2)} km/s`;
     notes.push(
-      `已触及「${ship.zh}」亚光速上限 ${capStr}：自动切换为三段式弹道（加速至上限 → 恒速巡航滑行 → 翻转减速），巡航段零燃料消耗。`,
+      `${threePhase ? '规划巡航速度' : '已达到载具亚光速上限'} ${capStr}。滑行段关闭主引擎，推进 Δv 为 0。`,
     );
+  } else if (threePhase) {
+    notes.push('这段航程较短，飞船在达到设定巡航速度前就需开始制动。');
+  }
+  if (manualCoast && requestedSpeed > shipBetaCap * C_KM_S) {
+    notes.push('设定巡航速度超过载具亚光速上限，计算使用载具上限。');
   }
   if (peakBeta > 0.05) {
     const ratio = coordTimeSec / Math.max(1, properTimeSec);
     notes.push(
       `显著相对论时间膨胀效应：峰值速度 ${(peakBeta * 100).toFixed(2)}% c（洛伦兹因子 γ = ${gammaMax.toFixed(2)}），地球时间流逝为船上时间的 ${ratio.toFixed(2)} 倍！`,
     );
-  } else {
+  } else if (!hitSpeedCap) {
     notes.push(
       `采用恒定 ${accelG.toFixed(2)}g 加速度半程翻转制动（Brachistochrone 捷径弹道），船舱内全程获得 ${accelG.toFixed(2)}g 人工重力。`,
     );
   }
 
-  if (ship.id === 'hail-mary' && destination.name.toLowerCase().includes('tau ceti')) {
+  if (!threePhase && ship.id === 'hail-mary' && destination.name.toLowerCase().includes('tau ceti')) {
     notes.push(
       '《挽救计划》经典航线验证：圣母玛利亚号以 1.5g 噬星体光子自旋推进前往 11.9 光年外的天仓五，船上耗时 ~4.0 年，地球已过去 ~13.0 年！',
     );
   }
 
-  // Sample trajectory uniformly in coordinate time using exact 2-phase or 3-phase relativistic displacement s(t)!
-  const stepsN = 64;
   const pts: Vec3[] = [];
-  const times: number[] = [];
-  const halfT = coordTimeSec * 0.5;
+  const speeds: number[] = [];
+  const brakeStartSec = tAccCapSec + tCoastSec;
+  const subdivisions = 32;
+  const times = Array.from({ length: subdivisions + 1 }, (_, index) => (index / subdivisions) * tAccCapSec);
+  if (hitSpeedCap) times.push(brakeStartSec);
+  const brakeIndex = times.length - 1;
+  for (let index = 1; index <= subdivisions; index++) {
+    times.push(brakeStartSec + (index / subdivisions) * tAccCapSec);
+  }
+  times[times.length - 1] = coordTimeSec;
 
-  for (let i = 0; i <= stepsN; i++) {
-    const t = (i / stepsN) * coordTimeSec;
-    times.push(t);
-    let sFrac: number;
-    if (hitSpeedCap) {
-      if (t <= tAccCapSec) {
-        const atOverC = (aKmS2 * t) / C_KM_S;
-        const xKm = ((C_KM_S * C_KM_S) / aKmS2) * (Math.sqrt(1 + atOverC * atOverC) - 1);
-        sFrac = xKm / Math.max(1, distKm);
-      } else if (t <= tAccCapSec + tCoastSec) {
-        const xKm = dAccCapKm + (t - tAccCapSec) * betaCap * C_KM_S;
-        sFrac = xKm / Math.max(1, distKm);
-      } else {
-        const dtRem = Math.max(0, coordTimeSec - t);
-        const atOverC = (aKmS2 * dtRem) / C_KM_S;
-        const xRemKm = ((C_KM_S * C_KM_S) / aKmS2) * (Math.sqrt(1 + atOverC * atOverC) - 1);
-        sFrac = 1 - xRemKm / Math.max(1, distKm);
-      }
-    } else if (t <= halfT) {
-      const atOverC = (aKmS2 * t) / C_KM_S;
-      const xKm = ((C_KM_S * C_KM_S) / aKmS2) * (Math.sqrt(1 + atOverC * atOverC) - 1);
-      sFrac = Math.min(0.5, xKm / Math.max(1, distKm));
+  for (const t of times) {
+    let distanceKm: number;
+    let speedKmS: number;
+    if (t > tAccCapSec && t <= brakeStartSec) {
+      distanceKm = dAccCapKm + ((t - tAccCapSec) / tCoastSec) * dCoastKm;
+      speedKmS = peakVelKmS;
     } else {
-      const dtRem = Math.max(0, coordTimeSec - t);
-      const atOverC = (aKmS2 * dtRem) / C_KM_S;
-      const xRemKm = ((C_KM_S * C_KM_S) / aKmS2) * (Math.sqrt(1 + atOverC * atOverC) - 1);
-      sFrac = Math.max(0.5, 1 - xRemKm / Math.max(1, distKm));
+      const accelerating = t <= tAccCapSec;
+      const scaledTime = Math.max(0, accelerating ? t : coordTimeSec - t) / timeScaleSec;
+      const gamma = Math.hypot(1, scaledTime);
+      const burnDistanceKm = Math.min(dAccCapKm, (lengthScaleKm * scaledTime ** 2) / (1 + gamma));
+      distanceKm = accelerating ? burnDistanceKm : distKm - burnDistanceKm;
+      speedKmS = (C_KM_S * scaledTime) / gamma;
     }
-    if (i === stepsN) sFrac = 1;
-    pts.push(lerpVec3(startPosLy, destArrivalPosLy, Math.max(0, Math.min(1, sFrac))));
+    pts.push(lerpVec3(startPosLy, destArrivalPosLy, distanceKm / distKm));
+    speeds.push(speedKmS);
   }
 
   return {
-    id: `brach-${origin.id}-${destination.id}`,
-    title: `恒加速度航线 · ${accelG.toFixed(2)}g 半程翻转`,
+    id: `${threePhase ? mode : 'brach'}-${origin.id}-${destination.id}`,
+    title: threePhase
+      ? `加速 · 滑行 · 减速航线 · ${accelG.toFixed(2)}g`
+      : `恒加速度航线 · ${accelG.toFixed(2)}g ${hitSpeedCap ? '限速巡航' : '半程翻转'}`,
     subtitle:
       peakBeta > 0.05
         ? `相对论推进 · 峰值 ${(peakBeta * 100).toFixed(1)}% c (γ=${gammaMax.toFixed(2)})`
-        : `Brachistochrone 连续推力 · 峰值 ${peakVelKmS.toFixed(0)} km/s`,
-    mode: 'constant_accel',
+        : `${hitSpeedCap ? '恒速滑行' : '半程翻转'} · 峰值 ${peakVelKmS.toFixed(2)} km/s`,
+    mode,
     origin,
     destination,
     ship,
@@ -1701,7 +1745,9 @@ export function computeConstantAccelRoute(
     shipDeltaVKmS: shipDv,
     deltaVUtilization: requiredDeltaVKmS / Math.max(0.01, shipDv),
     feasible,
-    feasibilityNote: feasible
+    feasibilityNote: threePhase && !interceptConverged
+      ? '当前巡航速度下未能求得目标交会点'
+      : feasible
       ? `推进剂充足（消耗 ${propNeeded.toFixed(1)} t / 携带 ${ship.propellantMassTons} t）`
       : `Δv 超出飞船携带燃料上限（需 ${requiredDeltaVKmS.toFixed(0)} km/s，可用 ${shipDv.toFixed(0)} km/s）`,
     propellantNeededTons: propNeeded,
@@ -1713,13 +1759,14 @@ export function computeConstantAccelRoute(
     accelUsedG: accelG,
     pointsLy: pts,
     pointTimesSec: times,
-    highlightIndex: 32,
-    highlightLabel: '半程翻转减速点 (Flip & Burn)',
+    pointSpeedsKmS: speeds,
+    highlightIndex: brakeIndex,
+    highlightLabel: hitSpeedCap ? '滑行结束 · 开始制动' : '半程翻转减速点 (Flip & Burn)',
     steps: hitSpeedCap
       ? [
           {
-            label: `加速段：${accelG.toFixed(2)}g 加速至上限速度`,
-            detail: `加速至载具上限 ${peakBeta >= 0.01 ? `${(peakBeta * 100).toFixed(2)}% c` : `${peakVelKmS.toFixed(1)} km/s`}，消耗 Δv = ${(requiredDeltaVKmS * 0.5).toFixed(1)} km/s`,
+            label: `加速段：${accelG.toFixed(2)}g 加速至巡航速度`,
+            detail: `加速至 ${peakBeta >= 0.01 ? `${(peakBeta * 100).toFixed(2)}% c` : `${peakVelKmS.toFixed(2)} km/s`}，消耗 Δv = ${(requiredDeltaVKmS * 0.5).toFixed(2)} km/s`,
             distanceLy: dAccCapKm / LY_IN_KM,
             distanceKm: dAccCapKm,
             deltaVKmS: requiredDeltaVKmS * 0.5,
@@ -1739,7 +1786,7 @@ export function computeConstantAccelRoute(
           },
           {
             label: `减速段：翻转 ${accelG.toFixed(2)}g 制动捕获`,
-            detail: `逆向制动至与 ${destination.zh} 相对速度归零并交会捕获`,
+            detail: `沿航线逆向制动，在规划时刻抵达 ${destination.zh} 的交会点`,
             distanceLy: dAccCapKm / LY_IN_KM,
             distanceKm: dAccCapKm,
             deltaVKmS: requiredDeltaVKmS * 0.5,
@@ -1765,8 +1812,8 @@ export function computeConstantAccelRoute(
             distanceLy: 0,
             distanceKm: 0,
             deltaVKmS: 0,
-            coordTimeSec: 120,
-            properTimeSec: 120,
+            coordTimeSec: 0,
+            properTimeSec: 0,
             kind: 'flip',
           },
           {
@@ -2200,7 +2247,8 @@ export function computeRoute(
     case 'hohmann':
       return computeHohmannRoute(origin, destination, ship, options, allBodies);
     case 'constant_accel':
-      return computeConstantAccelRoute(origin, destination, ship, options);
+    case 'accel_coast_decel':
+      return computeConstantAccelRoute(origin, destination, ship, options, mode);
     case 'nbody_maneuver':
       return computeNBodyManeuverRoute(origin, destination, ship, {
         parkingAltKm: options.nbodyParams?.parkingAltKm ?? 400,

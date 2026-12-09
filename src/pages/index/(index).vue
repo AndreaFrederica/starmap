@@ -1,5 +1,5 @@
 <template>
-  <q-page class="map-page">
+  <q-page class="map-page" @keydown.esc="closeMapOverlays">
     <!-- Full-Bleed Continuous-Zoom 3D Real Star Map -->
     <StarMap3D
       ref="mapRef"
@@ -49,9 +49,10 @@
       <div class="search-card">
         <q-icon name="search" size="20px" color="grey-6" />
         <input
+          ref="searchInput"
           v-model="searchQuery"
           class="search-input"
-          placeholder="搜索天体、星系或科幻作品…"
+          :placeholder="pickingTarget === 'origin' ? '搜索或点选起点' : pickingTarget === 'destination' ? '搜索或点选终点' : '搜索天体、星系或科幻作品…'"
           @focus="searchOpen = true"
         />
         <q-icon
@@ -63,10 +64,11 @@
         />
         <button
           class="collapse-btn"
-          :title="panelCollapsed ? '展开路线面板' : '收起路线面板'"
-          @click="panelCollapsed = !panelCollapsed"
+          :aria-expanded="!plannerCollapsed"
+          :aria-label="plannerCollapsed ? '展开路线面板' : '收起路线面板'"
+          @click="togglePlanner"
         >
-          <q-icon :name="panelCollapsed ? 'expand_more' : 'expand_less'" size="20px" />
+          <q-icon :name="compactLayout ? 'route' : plannerCollapsed ? 'expand_more' : 'expand_less'" size="20px" />
         </button>
 
         <!-- Search Autocomplete -->
@@ -75,7 +77,8 @@
             v-for="item in searchResults"
             :key="item.id"
             class="search-row"
-            @mousedown.prevent="pickSearchResult(item)"
+            @click="pickSearchResult(item)"
+            @mousedown.prevent
           >
             <span class="row-dot" :style="{ backgroundColor: item.color }" />
             <div class="row-main">
@@ -88,15 +91,19 @@
               </div>
             </div>
             <div class="row-actions">
-              <button class="mini-tag origin" @mousedown.stop.prevent="setAsOrigin(item)">起</button>
-              <button class="mini-tag dest" @mousedown.stop.prevent="setAsDest(item)">终</button>
+              <button class="mini-tag origin" aria-label="设为起点" @mousedown.stop @click.stop="pickSearchEndpoint('origin', item)">起</button>
+              <button class="mini-tag dest" aria-label="设为终点" @mousedown.stop @click.stop="pickSearchEndpoint('destination', item)">终</button>
             </div>
           </div>
         </div>
       </div>
 
       <!-- Main Route Planner / Active Navigation Card -->
-      <div v-if="!panelCollapsed" class="planner-card">
+      <div v-if="!plannerCollapsed" class="planner-card">
+        <div v-if="compactLayout" class="sheet-header">
+          <strong>{{ isNavigating ? '导航' : '航线规划' }}</strong>
+          <button aria-label="收起路线面板" @click="mobilePlannerOpen = false"><q-icon name="close" size="20px" /></button>
+        </div>
         <!-- ACTIVE NAVIGATION HUD -->
         <template v-if="isNavigating && activeRoute">
           <div class="nav-header-banner">
@@ -288,12 +295,27 @@
           </div>
 
           <!-- Propulsion Parameter Slider -->
-          <div v-if="propulsionMode === 'constant_accel'" class="param-panel">
+          <div v-if="propulsionMode === 'constant_accel' || propulsionMode === 'accel_coast_decel'" class="param-panel">
             <div class="param-title-row">
               <span>恒定推力加速度</span>
               <strong>{{ customAccelG.toFixed(2) }} g</strong>
             </div>
             <q-slider v-model="customAccelG" :min="0.05" :max="10" :step="0.05" color="primary" dense />
+            <template v-if="propulsionMode === 'accel_coast_decel'">
+              <label class="param-title-row">
+                <span>巡航速度 (km/s)</span>
+                <input
+                  class="coast-speed"
+                  type="number"
+                  min="0"
+                  :max="C_KM_S"
+                  step="any"
+                  :value="coastSpeedKmS"
+                  @change="setCoastSpeed"
+                />
+              </label>
+              <div class="param-muted">加速 → 关机滑行 → 减速。填 0 按飞船可用 Δv 自动规划。</div>
+            </template>
           </div>
 
           <div v-else-if="propulsionMode === 'warp'" class="param-panel">
@@ -405,13 +427,13 @@
 
           <div v-else-if="propulsionMode === 'hohmann'" class="param-panel">
             <div class="param-title-row">
-              <span>转移速度 ({{ hohmannSpeedFactor <= 1.02 ? '标准最小能耗' : '快速高能直飞' }})</span>
+              <span>航程提速 ({{ hohmannSpeedFactor <= 1.02 ? '标准霍曼' : '快速高能直飞' }})</span>
               <strong>{{ hohmannSpeedFactor.toFixed(1) }}×</strong>
             </div>
             <q-slider
               v-model="hohmannSpeedFactor"
               :min="1"
-              :max="4"
+              :max="MAX_HOHMANN_SPEED_FACTOR"
               :step="0.1"
               :color="hohmannSpeedFactor > 1.02 ? 'amber-8' : 'primary'"
               dense
@@ -433,10 +455,17 @@
               </button>
               <button
                 class="nbody-preset"
-                :class="{ active: hohmannSpeedFactor >= 2.8 }"
+                :class="{ active: hohmannSpeedFactor === 3 }"
                 @click="hohmannSpeedFactor = 3.0"
               >
                 极速直飞 3×
+              </button>
+              <button
+                class="nbody-preset"
+                :class="{ active: hohmannSpeedFactor === 10 }"
+                @click="hohmannSpeedFactor = 10"
+              >
+                高能直飞 10×
               </button>
             </div>
             <div class="param-title-row">
@@ -705,7 +734,7 @@
             :class="{ active: isSecondaryFrameActive }"
             @click="frameMenuOpen = !frameMenuOpen"
           >
-            {{ isSecondaryFrameActive ? currentFrameShortLabel : '更多' }}
+              {{ compactLayout || isSecondaryFrameActive ? currentFrameShortLabel : '更多' }}
             <q-icon name="expand_more" size="14px" />
           </button>
         </div>
@@ -728,6 +757,18 @@
 
     <!-- Right-Edge Vertical Map Toolbar (Amap / Google Maps Style) -->
     <div class="right-map-tools">
+      <button
+        v-if="compactLayout"
+        class="tool-item"
+        :class="{ active: mobileToolsOpen }"
+        :aria-expanded="mobileToolsOpen"
+        aria-label="地图工具"
+        @click="toggleMobileTools"
+      >
+        <q-icon name="tune" size="20px" />
+        <span>工具</span>
+      </button>
+      <div class="tool-group" :class="{ 'is-open': mobileToolsOpen }">
       <button
         class="tool-item"
         :class="{ active: leaderboardOpen }"
@@ -797,6 +838,7 @@
         <q-icon name="settings_backup_restore" size="17px" />
         <span>重置</span>
       </button>
+      </div>
 
       <!-- Display Settings Popover (Star Size, Brightness Gain, Planet Scale) -->
       <div v-if="displayPopoverOpen" class="display-popover" @click.stop>
@@ -862,6 +904,15 @@
             {{ sp.label }}
           </button>
         </div>
+        <select
+          v-if="compactLayout"
+          class="tw-select"
+          aria-label="时间倍率"
+          :value="timeWarpSecPerSec"
+          @change="setTimeWarp(Number(($event.target as HTMLSelectElement).value))"
+        >
+          <option v-for="sp in timeWarpOptions" :key="sp.label" :value="sp.secPerSec">{{ sp.label }}</option>
+        </select>
         <button class="tw-btn" title="重置为当前现实时间" @click="resetSimTime">
           <q-icon name="restart_alt" size="15px" />
         </button>
@@ -878,7 +929,7 @@
     </div>
 
     <!-- Bottom-Right Selected Body Inspector Card (Clean White Card) -->
-    <div v-if="selectedBody" class="inspector-card">
+    <div v-if="selectedBody && (!compactLayout || !mobilePlannerOpen)" class="inspector-card">
       <div class="insp-head">
         <div>
           <div class="insp-name">{{ selectedBody.zh }}</div>
@@ -999,14 +1050,20 @@
     </div>
 
     <!-- KSP-Style Right-Click Context Menu on Any Celestial Body -->
+    <button v-if="contextMenu?.touch" class="context-backdrop" aria-label="关闭天体操作" @click="contextMenu = null" />
     <div
       v-if="contextMenu"
+      ref="contextMenuElement"
       class="ksp-context-menu"
+      :class="{ 'touch-menu': contextMenu.touch }"
       :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
       @click.stop
     >
       <div class="ctx-header">
         <div class="ctx-name">{{ contextMenu.body.zh }}</div>
+        <button v-if="contextMenu.touch" class="ctx-close" aria-label="关闭天体操作" @click="contextMenu = null">
+          <q-icon name="close" size="20px" />
+        </button>
         <div class="ctx-sub">
           {{ categoryLabel(contextMenu.body.category) }} · {{ formatDistanceLy(contextMenu.body.distLy) }}
         </div>
@@ -1105,9 +1162,14 @@ import {
 import { buildExoplanetBodies, updateExoplanetBodiesAtMs } from '@/data/exoplanets';
 import { SCIFI_LANDMARKS } from '@/data/scifiSystems';
 import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
-import { computeShipDeltaVKmS, SHIP_ROSTER } from '@/data/ships';
+import { C_KM_S, computeShipDeltaVKmS, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
-import { computeRoute, sampleRouteAtProgress, warpFactorToSpeedC } from '@/physics/propulsion';
+import {
+  computeRoute,
+  MAX_HOHMANN_SPEED_FACTOR,
+  sampleRouteAtProgress,
+  warpFactorToSpeedC,
+} from '@/physics/propulsion';
 import {
   bvToHexColor,
   formatDeltaV,
@@ -1160,6 +1222,7 @@ const {
   selectedShipId,
   propulsionMode,
   customAccelG,
+  coastSpeedKmS,
   customWarp,
   customHyperClass,
   includeGravityWells,
@@ -1275,11 +1338,38 @@ function resetSimTime() {
 // Search State
 const searchQuery = ref('');
 const searchOpen = ref(false);
+const searchInput = ref<HTMLInputElement | null>(null);
 const pickingTarget = ref<'origin' | 'destination' | null>(null);
+const compactLayout = ref(false);
+const mobilePlannerOpen = ref(false);
+const mobileToolsOpen = ref(false);
+const plannerCollapsed = computed(() => compactLayout.value ? !mobilePlannerOpen.value : panelCollapsed.value);
+let compactQuery: MediaQueryList | undefined;
+
+function updateCompactLayout() {
+  compactLayout.value = compactQuery?.matches ?? false;
+}
+
+function togglePlanner() {
+  if (compactLayout.value) {
+    mobilePlannerOpen.value = !mobilePlannerOpen.value;
+    mobileToolsOpen.value = false;
+    displayPopoverOpen.value = false;
+  } else {
+    panelCollapsed.value = !panelCollapsed.value;
+  }
+}
+
+function toggleMobileTools() {
+  displayPopoverOpen.value = false;
+  mobileToolsOpen.value = !mobileToolsOpen.value;
+}
 
 function focusSearchFor(target: 'origin' | 'destination') {
   pickingTarget.value = target;
+  if (compactLayout.value) mobilePlannerOpen.value = false;
   searchOpen.value = true;
+  searchInput.value?.focus();
 }
 
 interface QuickScaleJump {
@@ -1445,10 +1535,18 @@ const propulsionModes: Array<{ id: PropulsionMode; label: string }> = [
   { id: 'hohmann', label: '霍曼' },
   { id: 'nbody_maneuver', label: '变轨N体' },
   { id: 'constant_accel', label: '恒加速' },
+  { id: 'accel_coast_decel', label: '三段巡航' },
   { id: 'warp', label: '曲速' },
   { id: 'hyperspace', label: '超空间' },
   { id: 'wormhole', label: '虫洞' },
 ];
+
+function setCoastSpeed(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const speed = input.valueAsNumber;
+  coastSpeedKmS.value = Number.isFinite(speed) ? Math.max(0, Math.min(C_KM_S, speed)) : 0;
+  input.value = String(coastSpeedKmS.value);
+}
 
 const shipAvailableDv = computed(() =>
   computeShipDeltaVKmS(
@@ -1479,6 +1577,7 @@ const activeRoute = computed<RoutePlan | null>(() => {
     WORMHOLE_NETWORK,
     {
       accelG: customAccelG.value,
+      coastSpeedKmS: coastSpeedKmS.value,
       warpFactor: customWarp.value,
       hyperdriveClass: customHyperClass.value,
       includeGravityWells: includeGravityWells.value,
@@ -1512,9 +1611,18 @@ let navTimer: number | null = null;
 let lastSpokenStepIdx = -1;
 
 const currentNavStepIdx = computed(() => {
-  if (!activeRoute.value || activeRoute.value.steps.length === 0) return 0;
-  const idx = Math.floor(flightProgress.value * activeRoute.value.steps.length);
-  return Math.min(activeRoute.value.steps.length - 1, idx);
+  const route = activeRoute.value;
+  if (!route || route.steps.length === 0) return 0;
+  if (route.mode === 'accel_coast_decel' || route.mode === 'constant_accel') {
+    const elapsed = flightProgress.value * route.coordTimeSec;
+    let phaseEnd = 0;
+    const index = route.steps.findIndex((step) => {
+      phaseEnd += step.coordTimeSec;
+      return elapsed < phaseEnd;
+    });
+    return index < 0 ? route.steps.length - 1 : index;
+  }
+  return Math.min(route.steps.length - 1, Math.floor(flightProgress.value * route.steps.length));
 });
 
 const currentNavStep = computed(() => activeRoute.value?.steps[currentNavStepIdx.value] ?? null);
@@ -1539,10 +1647,9 @@ const liveSpeedBeta = computed(() => liveNavSample.value?.speedBeta ?? 0);
 const liveSpeedKmS = computed(() => liveNavSample.value?.speedKmS ?? 0);
 
 const liveGamma = computed(() => {
+  const route = activeRoute.value;
+  if (route?.mode !== 'constant_accel' && route?.mode !== 'accel_coast_decel') return 1;
   const b = liveSpeedBeta.value;
-  if (b >= 0.999999 || activeRoute.value?.mode !== 'constant_accel') {
-    return activeRoute.value?.mode === 'constant_accel' ? activeRoute.value.peakGamma : 1;
-  }
   return 1 / Math.sqrt(Math.max(1e-9, 1 - b * b));
 });
 
@@ -1573,6 +1680,7 @@ function startNavigation() {
     WORMHOLE_NETWORK,
     {
       accelG: customAccelG.value,
+      coastSpeedKmS: coastSpeedKmS.value,
       warpFactor: customWarp.value,
       hyperdriveClass: customHyperClass.value,
       includeGravityWells: includeGravityWells.value,
@@ -1706,8 +1814,9 @@ function buildShareUrl(): string {
     if (targetCaptureMode.value === 'elliptical') {
       params.set('tecc', targetOrbitEcc.value.toFixed(2));
     }
-  } else if (propulsionMode.value === 'constant_accel') {
+  } else if (propulsionMode.value === 'constant_accel' || propulsionMode.value === 'accel_coast_decel') {
     params.set('acc', customAccelG.value.toFixed(2));
+    if (propulsionMode.value === 'accel_coast_decel') params.set('coast', String(coastSpeedKmS.value));
   } else if (propulsionMode.value === 'warp') {
     params.set('warp', customWarp.value.toFixed(2));
   } else if (propulsionMode.value === 'hyperspace') {
@@ -1768,15 +1877,7 @@ function applyRouteFromUrl(): boolean {
     selectedShipId.value = shipParam;
   }
   const modeParam = params.get('mode') as PropulsionMode | null;
-  const validModes: PropulsionMode[] = [
-    'hohmann',
-    'nbody_maneuver',
-    'constant_accel',
-    'warp',
-    'hyperspace',
-    'wormhole',
-  ];
-  if (modeParam && validModes.includes(modeParam)) {
+  if (modeParam && propulsionModes.some(({ id }) => id === modeParam)) {
     propulsionMode.value = modeParam;
   }
   const frameParam = params.get('frame') as ReferenceFrameId | null;
@@ -1791,7 +1892,9 @@ function applyRouteFromUrl(): boolean {
   else if (params.get('view') === '3d') viewMode.value = '3d';
 
   const spd = Number(params.get('spd'));
-  if (Number.isFinite(spd) && spd >= 1 && spd <= 4) hohmannSpeedFactor.value = spd;
+  if (Number.isFinite(spd) && spd >= 1 && spd <= MAX_HOHMANN_SPEED_FACTOR) {
+    hohmannSpeedFactor.value = spd;
+  }
   const oalt = Number(params.get('oalt'));
   if (Number.isFinite(oalt) && oalt >= 150 && oalt <= 36000) originOrbitAltKm.value = oalt;
   const oecc = Number(params.get('oecc'));
@@ -1810,6 +1913,10 @@ function applyRouteFromUrl(): boolean {
 
   const acc = Number(params.get('acc'));
   if (Number.isFinite(acc) && acc > 0) customAccelG.value = acc;
+  const coast = Number(params.get('coast'));
+  if (modeParam === 'accel_coast_decel' && Number.isFinite(coast) && coast >= 0 && coast <= C_KM_S) {
+    coastSpeedKmS.value = coast;
+  }
   const warp = Number(params.get('warp'));
   if (Number.isFinite(warp) && warp >= 1 && warp < 10) customWarp.value = warp;
   const hyp = Number(params.get('hyp'));
@@ -1843,27 +1950,57 @@ const searchResults = computed<CelestialBody[]>(() => {
 function pickSearchResult(body: CelestialBody) {
   searchOpen.value = false;
   searchQuery.value = '';
+  if (compactLayout.value) searchInput.value?.blur();
   if (pickingTarget.value === 'origin') {
-    setAsOrigin(body);
-    pickingTarget.value = null;
+    pickSearchEndpoint('origin', body);
   } else if (pickingTarget.value === 'destination') {
-    setAsDest(body);
-    pickingTarget.value = null;
+    pickSearchEndpoint('destination', body);
   } else {
     selectedBody.value = body;
     mapRef.value?.flyToBody(body);
   }
 }
 
-// KSP-style right-click context menu state
-const contextMenu = ref<{ body: CelestialBody; x: number; y: number } | null>(null);
+function pickSearchEndpoint(target: 'origin' | 'destination', body: CelestialBody) {
+  if (target === 'origin') setAsOrigin(body);
+  else setAsDest(body);
+  pickingTarget.value = null;
+  searchQuery.value = '';
+  searchOpen.value = false;
+  if (compactLayout.value) {
+    searchInput.value?.blur();
+    mobilePlannerOpen.value = true;
+  }
+}
 
-function onContextBody(payload: { body: CelestialBody; x: number; y: number }) {
-  const menuW = 216;
-  const menuH = 230;
-  const x = Math.min(window.innerWidth - menuW - 12, Math.max(12, payload.x));
-  const y = Math.min(window.innerHeight - menuH - 12, Math.max(12, payload.y));
-  contextMenu.value = { body: payload.body, x, y };
+// KSP-style right-click context menu state
+const contextMenu = ref<{ body: CelestialBody; x: number; y: number; touch: boolean } | null>(null);
+const contextMenuElement = ref<HTMLElement | null>(null);
+
+async function onContextBody(payload: { body: CelestialBody; x: number; y: number; touch: boolean }) {
+  closeMapOverlays();
+  if (payload.touch) {
+    mobilePlannerOpen.value = false;
+    searchInput.value?.blur();
+  }
+  contextMenu.value = payload;
+  if (payload.touch) return;
+  await nextTick();
+  const box = contextMenuElement.value?.getBoundingClientRect();
+  if (!box || contextMenu.value?.body !== payload.body) return;
+  contextMenu.value = {
+    ...payload,
+    x: Math.max(8, Math.min(payload.x, window.innerWidth - box.width - 8)),
+    y: Math.max(8, Math.min(payload.y, window.innerHeight - box.height - 8)),
+  };
+}
+
+function closeMapOverlays() {
+  contextMenu.value = null;
+  searchOpen.value = false;
+  frameMenuOpen.value = false;
+  mobileToolsOpen.value = false;
+  displayPopoverOpen.value = false;
 }
 
 const contextFrameShortcut = computed<{ id: ReferenceFrameId; label: string } | null>(() => {
@@ -2062,8 +2199,13 @@ watch(selectedBody, (b) => {
 });
 
 function onSelectBody(body: CelestialBody) {
-  selectedBody.value = body;
   contextMenu.value = null;
+  if (compactLayout.value && pickingTarget.value) {
+    pickSearchEndpoint(pickingTarget.value, body);
+    return;
+  }
+  if (compactLayout.value) mobilePlannerOpen.value = false;
+  selectedBody.value = body;
 }
 
 function setAsOrigin(body: CelestialBody) {
@@ -2398,9 +2540,13 @@ const onDocClick = (e: MouseEvent) => {
   }
   if (!target?.closest('.right-map-tools')) {
     displayPopoverOpen.value = false;
+    mobileToolsOpen.value = false;
   }
 };
 onMounted(() => {
+  compactQuery = window.matchMedia('(max-width: 820px), (pointer: coarse) and (max-height: 540px)');
+  updateCompactLayout();
+  compactQuery.addEventListener('change', updateCompactLayout);
   document.addEventListener('click', onDocClick);
 
   // Continuous live Time Warp loop for planetary motion
@@ -2418,6 +2564,7 @@ onMounted(() => {
   simClockRaf = requestAnimationFrame(clockTick);
 });
 onBeforeUnmount(() => {
+  compactQuery?.removeEventListener('change', updateCompactLayout);
   document.removeEventListener('click', onDocClick);
   cancelAnimationFrame(simClockRaf);
   stopNavigation();
@@ -2436,6 +2583,8 @@ watch(
   position: relative;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
+  min-height: 0 !important;
   overflow: hidden;
   padding: 0 !important;
   color: #111827;
@@ -2603,7 +2752,7 @@ watch(
 
 .mode-tab-bar {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   border-bottom: 1px solid #f0f2f5;
   padding: 4px 4px 0;
 }
@@ -2935,6 +3084,16 @@ watch(
 .param-muted {
   font-size: 11px;
   color: #6b7280;
+}
+
+.coast-speed {
+  width: 8rem;
+  min-height: 36px;
+  margin-bottom: 4px;
+  padding: 4px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 16px;
 }
 
 .seg-group {
@@ -3445,6 +3604,10 @@ watch(
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
 }
 
+.tool-group {
+  display: contents;
+}
+
 .tool-item {
   width: 42px;
   padding: 7px 2px;
@@ -3908,11 +4071,70 @@ watch(
   position: fixed;
   z-index: 80;
   width: 216px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
   padding: 6px;
   background: #ffffff;
   border-radius: 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
   border: 1px solid #e5e7eb;
+}
+
+.context-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 79;
+  border: 0;
+  background: rgb(3 6 13 / 45%);
+}
+
+.ksp-context-menu.touch-menu {
+  inset: auto max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
+  width: min(440px, calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  margin-inline: auto;
+  max-height: 75dvh;
+  padding: 8px;
+  border-radius: 16px;
+  overscroll-behavior: contain;
+
+  .ctx-header {
+    position: sticky;
+    top: 0;
+    background: #fff;
+    padding-right: 48px;
+  }
+
+  .ctx-item {
+    min-height: 44px;
+  }
+}
+
+.ctx-close,
+.sheet-header button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+}
+
+.ctx-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.sheet-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #fff;
 }
 
 .ctx-header {
@@ -3961,46 +4183,76 @@ watch(
 }
 
 /* ==================== MOBILE RESPONSIVE (AMAP / APPLE MAPS BOTTOM-SHEET UX) ==================== */
-@media (max-width: 820px) {
+@media (max-width: 820px), (pointer: coarse) and (max-height: 540px) {
+  .map-page {
+    --map-left: max(8px, env(safe-area-inset-left));
+    --map-right: max(8px, env(safe-area-inset-right));
+    --map-top: max(8px, env(safe-area-inset-top));
+    --map-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
   .left-dock {
-    top: 10px;
-    left: 10px;
-    right: 10px;
+    top: var(--map-top);
+    left: var(--map-left);
+    right: var(--map-right);
     bottom: auto;
     width: auto;
     gap: 0;
   }
 
   .search-card {
-    height: 42px;
+    height: 48px;
     border-radius: 999px;
   }
 
+  .search-input {
+    font-size: 16px;
+  }
+
+  .search-dropdown {
+    max-height: 46dvh;
+    overscroll-behavior: contain;
+  }
+
+  .search-row {
+    min-height: 50px;
+  }
+
+  .mini-tag,
+  .collapse-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
   .planner-card {
-    position: fixed;
+    position: absolute;
+    top: calc(100dvh - var(--map-top) - var(--map-bottom) - 58px);
     left: 0;
     right: 0;
-    bottom: 0;
-    max-height: 46vh;
-    border-radius: 16px 16px 0 0;
+    max-height: 48dvh;
+    transform: translateY(-100%);
+    border-radius: 16px;
+    overscroll-behavior: contain;
     box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.28);
-    z-index: 42;
   }
 
   .top-bar-right {
-    top: 58px;
-    left: 10px;
-    right: 10px;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
+    top: calc(var(--map-top) + 54px);
+    left: var(--map-left);
+    right: var(--map-right);
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+
+    &:has(.frame-dropdown) {
+      z-index: 36;
+    }
   }
 
   .cat-pill-group {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    padding-bottom: 2px;
 
     &::-webkit-scrollbar {
       display: none;
@@ -4008,68 +4260,99 @@ watch(
   }
 
   .white-pill {
-    padding: 5px 10px;
+    min-height: 40px;
+    padding: 4px 10px;
     font-size: 12px;
     white-space: nowrap;
     flex-shrink: 0;
   }
 
   .frame-card {
-    align-self: flex-start;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: 3px 6px;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
+    flex: 0 0 auto;
+    padding: 0 4px;
   }
 
-  .frame-label {
+  .frame-label,
+  .frame-item:not(.more-btn) {
     display: none;
   }
 
   .frame-item {
-    padding: 4px 8px;
+    min-height: 40px;
+    padding: 4px 6px;
     font-size: 11.5px;
     white-space: nowrap;
     flex-shrink: 0;
   }
 
   .frame-dropdown {
-    position: fixed;
-    top: 136px;
-    left: 12px;
-    right: 12px;
-    width: auto;
+    top: calc(100% + 4px);
+    right: 0;
+    width: min(310px, calc(100vw - var(--map-left) - var(--map-right)));
+    max-height: min(52dvh, 400px);
+    overscroll-behavior: contain;
   }
 
   .right-map-tools {
-    right: 10px;
-    top: auto;
-    bottom: calc(47vh + 10px);
+    right: var(--map-right);
+    top: calc(var(--map-top) + 102px);
     transform: none;
     padding: 3px;
+
+    &:has(.is-open, .display-popover) {
+      z-index: 36;
+    }
   }
 
-  .left-dock.collapsed ~ .right-map-tools {
-    bottom: 62px;
+  .tool-group {
+    display: none;
+    position: absolute;
+    top: 0;
+    right: calc(100% + 6px);
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+    max-height: calc(100dvh - var(--map-top) - var(--map-bottom) - 158px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 4px;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 22%);
+
+    &.is-open {
+      display: grid;
+    }
+  }
+
+  .tool-divider {
+    display: none;
+  }
+
+  .display-popover {
+    top: 0;
+    right: calc(100% + 6px);
+    transform: none;
+    width: min(260px, calc(100vw - var(--map-left) - var(--map-right) - 56px));
+    max-height: calc(100dvh - var(--map-top) - var(--map-bottom) - 158px);
+    overflow: auto;
+    overscroll-behavior: contain;
   }
 
   .tool-item {
-    width: 36px;
-    padding: 5px 2px;
+    width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 4px 2px;
     font-size: 9.5px;
   }
 
   .bottom-status-bar {
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
+    left: var(--map-left);
+    right: var(--map-right);
+    bottom: var(--map-bottom);
     max-width: none;
     justify-content: space-between;
-    padding: 5px 10px;
+    padding: 0 8px;
+    height: 50px;
     font-size: 11px;
     overflow-x: auto;
     scrollbar-width: none;
@@ -4079,16 +4362,51 @@ watch(
     }
   }
 
-  .left-dock:not(.collapsed) ~ .bottom-status-bar {
+  .tw-speeds,
+  .status-meta,
+  .status-sep {
     display: none;
   }
 
+  .tw-btn,
+  .tw-select {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .tw-select {
+    max-width: 88px;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #f8fafc;
+    padding: 0 2px;
+    font: inherit;
+  }
+
   .inspector-card {
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
+    left: var(--map-left);
+    right: var(--map-right);
+    bottom: calc(var(--map-bottom) + 58px);
     width: auto;
-    z-index: 46;
+    max-height: 48dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (max-width: 820px) and (max-height: 540px), (pointer: coarse) and (max-height: 540px) {
+  .top-bar-right {
+    right: calc(var(--map-right) + 58px);
+  }
+
+  .right-map-tools {
+    top: calc(var(--map-top) + 50px);
+  }
+
+  .tool-group,
+  .display-popover {
+    top: calc(100% + 4px);
+    right: 0;
   }
 }
 </style>
