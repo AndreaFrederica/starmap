@@ -90,6 +90,7 @@ export interface HygStarRaw {
 export type ReferenceFrameId =
   | 'heliocentric_ecliptic'
   | 'geocentric_equatorial'
+  | 'body_inertial'
   | 'earth_moon_rotating'
   | 'sun_earth_rotating'
   | 'sun_mars_rotating'
@@ -158,6 +159,14 @@ export interface ShipSpec {
     heeoBonusDvKmS: number;
     tankerFlightsLeo: number;
   };
+  /** Optional expendable high-energy upper / kick stage carried inside the payload bay (exact 2-stage Tsiolkovsky) */
+  kickStage?: {
+    name: string;
+    dryMassTons: number;
+    propellantMassTons: number;
+    exhaustVelKmS: number;
+    ispSec: number;
+  };
   /** Visual accent color */
   accentColor: string;
   /** Icon badge */
@@ -203,6 +212,22 @@ export interface RouteSegment {
   coordTimeSec: number;
   properTimeSec: number;
   kind: 'burn' | 'coast' | 'flip' | 'warp' | 'hyperspace' | 'wormhole';
+}
+
+export interface LocalOrbitConic {
+  bodyId: string;
+  bodyZh: string;
+  bodyRadiusKm: number;
+  muKm3S2: number;
+  periAltKm: number;
+  ecc: number;
+  vInfKmS: number;
+  burnDvKmS: number;
+  isFlyby: boolean;
+  isDeparture: boolean;
+  periAngleRad: number;
+  /** True anomaly (deg) on departure orbit where transfer burn occurs (0 = Pe, 180 = Ap) */
+  burnAnomalyDeg?: number;
 }
 
 export interface RoutePlan {
@@ -255,11 +280,18 @@ export interface RoutePlan {
   pointsLy: Vec3[];
   /** Coordinate time offset (seconds from departure) for each sample point — enables KSP Principia rotating-frame trajectory plotting! */
   pointTimesSec: number[];
+  /** Physical instantaneous orbital speed (km/s) at each sample point (strictly obeys energy conservation!) */
+  pointSpeedsKmS?: number[];
   /** Optional midpoint index (e.g. flip-and-burn turnover or wormhole entry) */
   highlightIndex?: number;
   highlightLabel?: string;
   /** 3D maneuver node markers for multi-node N-body flight plans */
   maneuverMarkers?: ManeuverMarker3D[];
+  /** Optional KSP-style local patched-conic departure & arrival orbit specs (for zoomed-in Pe/Ap & hyperbola rendering) */
+  patchedConics?: {
+    departure?: LocalOrbitConic;
+    arrival?: LocalOrbitConic;
+  };
   /** Turn-by-turn navigation steps */
   steps: RouteSegment[];
   /** Route color on 3D map */

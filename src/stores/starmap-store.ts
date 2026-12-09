@@ -6,6 +6,7 @@ export const STARMAP_STORAGE_KEY = 'astronav_pinia_starmap_v1';
 
 export interface StarMapSettingsState {
   referenceFrame: ReferenceFrameId;
+  customFrameOriginId: string;
   viewMode: '3d' | '2d';
   starSizeScale: number;
   starBrightnessGain: number;
@@ -28,6 +29,13 @@ export interface StarMapSettingsState {
   customHyperClass: number;
   includeGravityWells: boolean;
   enableGravityAssist: boolean;
+  hohmannSpeedFactor: number;
+  originOrbitAltKm: number;
+  originOrbitEcc: number;
+  originBurnAnomalyDeg: number;
+  targetCaptureMode: 'auto' | 'circular' | 'elliptical' | 'aerobrake' | 'flyby';
+  targetOrbitAltKm: number;
+  targetOrbitEcc: number;
   depotRefuelMode: DepotRefuelMode;
   starshipPayloadTons: number;
   nbodyParkingAltKm: number;
@@ -45,6 +53,7 @@ export interface StarMapSettingsState {
 function getDefaultState(): StarMapSettingsState {
   return {
     referenceFrame: 'heliocentric_ecliptic',
+    customFrameOriginId: 'mars',
     viewMode: '3d',
     starSizeScale: 1.0,
     starBrightnessGain: 1.0,
@@ -67,6 +76,13 @@ function getDefaultState(): StarMapSettingsState {
     customHyperClass: 0.5,
     includeGravityWells: true,
     enableGravityAssist: true,
+    hohmannSpeedFactor: 1.0,
+    originOrbitAltKm: 200,
+    originOrbitEcc: 0,
+    originBurnAnomalyDeg: 0,
+    targetCaptureMode: 'auto',
+    targetOrbitAltKm: 300,
+    targetOrbitEcc: 0.7,
     depotRefuelMode: 'leo_depot',
     starshipPayloadTons: 100,
     nbodyParkingAltKm: 400,

@@ -120,6 +120,18 @@
         </div>
       </template>
 
+      <!-- KSP-Style Patched-Conics Pe / Ap / Flyby Node Markers -->
+      <div
+        v-for="cm in conicMarkers"
+        :key="cm.id"
+        class="conic-badge"
+        :class="`cb-${cm.kind}`"
+        :style="{ transform: `translate3d(${cm.x}px, ${cm.y}px, 0)` }"
+      >
+        <span class="cb-tag">{{ cm.badge }}</span>
+        <span class="cb-text">{{ cm.label }}</span>
+      </div>
+
       <!-- Active Spacecraft Marker -->
       <div
         v-if="shipMarker && shipMarker.visible && !cockpitView"
@@ -180,6 +192,7 @@ import {
   OBLIQUITY_J2000_RAD,
 } from '@/data/solarSystem';
 import { formatDistanceLy, formatDurationSec, formatSpeed } from '@/physics/format';
+import { sampleRouteAtProgress } from '@/physics/propulsion';
 import { transformToFrame, type FrameContext } from '@/physics/frames';
 import {
   getAccretionDiskTexture,
@@ -208,6 +221,7 @@ const props = defineProps<{
   exoplanets: CelestialBody[];
   wormholes: WormholeLink[];
   referenceFrame: ReferenceFrameId;
+  customFrameOriginId: string;
   viewMode: '3d' | '2d';
   starSizeScale: number;
   starBrightnessGain: number;
@@ -227,6 +241,7 @@ const props = defineProps<{
   isNavigating: boolean;
   relativisticView: boolean;
   cockpitView: boolean;
+  followShipNav: boolean;
   liveBeta: number;
   simEpochMs: number;
   navLaunchEpochMs: number;
@@ -263,6 +278,9 @@ const projectedLabels = ref<ProjectedLabel[]>([]);
 const selectedReticle = ref<{ visible: boolean; x: number; y: number } | null>(null);
 const midpointLabel = ref<{ visible: boolean; x: number; y: number; text: string } | null>(null);
 const shipMarker = ref<{ visible: boolean; x: number; y: number } | null>(null);
+const conicMarkers = ref<
+  Array<{ id: string; kind: 'pe' | 'ap' | 'flyby' | 'dep'; badge: string; label: string; x: number; y: number }>
+>([]);
 const captureMarker = ref<{ visible: boolean; x: number; y: number; label: string } | null>(null);
 const projectedManeuverNodes = ref<
   Array<{ id: string; index: number; deltaVKmS: number; x: number; y: number }>
@@ -410,6 +428,20 @@ let selectedOrbitLine: THREE.Line | null = null;
 const SELECTED_ORBIT_SAMPLES = 180;
 let parkingOrbitLine: THREE.Line | null = null;
 const PARKING_ORBIT_SAMPLES = 96;
+// KSP-style Patched Conics local lines (Departure Parking + Escape Hyperbola, Arrival Capture + Approach/Flyby Hyperbola)
+const CONIC_ELLIPSE_SAMPLES = 96;
+const CONIC_HYPER_SAMPLES = 80;
+let depOrbitLine: THREE.Line | null = null;
+let depHyperbolaLine: THREE.Line | null = null;
+let arrOrbitLine: THREE.Line | null = null;
+let arrHyperbolaLine: THREE.Line | null = null;
+let activeConicPeApPoints: Array<{
+  id: string;
+  kind: 'pe' | 'ap' | 'flyby' | 'dep';
+  badge: string;
+  label: string;
+  posLy: Vec3;
+}> = [];
 const exoOrbitsGroup = new THREE.Group();
 const exoOrbitLines = new Map<string, THREE.Line>();
 const exoOrbitRelCache = new Map<string, Vec3[]>();
@@ -443,7 +475,17 @@ function getFrameContext(timeMsOverride?: number): FrameContext {
   } else if (props.origin) {
     shipPosLy = props.origin.posLy;
   }
-  return { earthPosLy, timeMs: tMs, shipPosLy, routeDirUnit };
+  const customBody = props.customFrameOriginId
+    ? bodyLookupMap.get(props.customFrameOriginId)
+    : undefined;
+  return {
+    earthPosLy,
+    timeMs: tMs,
+    shipPosLy,
+    routeDirUnit,
+    customOriginId: props.customFrameOriginId,
+    customOriginPosLy: customBody?.posLy,
+  };
 }
 
 /**
@@ -717,7 +759,7 @@ function flyToBody(body: CelestialBody) {
   }
 }
 
-function focusCameraOnRoute() {
+function focusCameraOnRoute(zoomMultiplier = 1.0) {
   lockedBody = null;
   lockSettled = false;
   if (!props.activeRoute || props.activeRoute.pointsLy.length < 2) {
@@ -725,11 +767,67 @@ function focusCameraOnRoute() {
     desiredCamDistLy = 18;
     return;
   }
-  const o = props.activeRoute.origin.posLy;
-  const d = props.activeRoute.destination.posLy;
+  const orig = props.activeRoute.origin;
+  const dest = props.activeRoute.destination;
+
+  // Detect any local Planet-Moon or Moon-Moon route (Earth-Moon, Jupiter-Europa, Saturn-Titan, Mars-Phobos, etc.)
+  const sharedPlanetId =
+    dest.orbit?.parentId === orig.id
+      ? orig.id
+      : orig.orbit?.parentId === dest.id
+        ? dest.id
+        : orig.orbit?.parentId &&
+            orig.orbit.parentId !== 'sol' &&
+            orig.orbit.parentId === dest.orbit?.parentId
+          ? orig.orbit.parentId
+          : null;
+  const sharedPlanet = sharedPlanetId ? bodyLookupMap.get(sharedPlanetId) : null;
+
+  if (sharedPlanet) {
+    lockedBody = sharedPlanet;
+    lockSettled = false;
+    desiredTargetIcrsLy = [...sharedPlanet.posLy];
+    const rOrig = Math.hypot(
+      orig.posLy[0] - sharedPlanet.posLy[0],
+      orig.posLy[1] - sharedPlanet.posLy[1],
+      orig.posLy[2] - sharedPlanet.posLy[2],
+    );
+    const rDest = Math.hypot(
+      dest.posLy[0] - sharedPlanet.posLy[0],
+      dest.posLy[1] - sharedPlanet.posLy[1],
+      dest.posLy[2] - sharedPlanet.posLy[2],
+    );
+    const localSpan = Math.max(rOrig, rDest, ((sharedPlanet.orbit?.radiusKm ?? 6371) * 12) / LY_IN_KM);
+    // Exact local framing: ~2.6x Moon/satellite orbital radius (~1,000,000 km for Earth-Moon, NOT 5 AU!)
+    desiredCamDistLy = Math.max(
+      CAM_DIST_MIN_LY * 4,
+      Math.min(CAM_DIST_MAX_LY, localSpan * 2.65 * zoomMultiplier),
+    );
+    return;
+  }
+
+  const isSolarTransfer =
+    (orig.id === 'sol' || orig.category === 'planet' || orig.category === 'moon' || orig.category === 'dwarf_planet') &&
+    (dest.id === 'sol' || dest.category === 'planet' || dest.category === 'moon' || dest.category === 'dwarf_planet');
+
+  if (isSolarTransfer) {
+    // Center on Sun [0,0,0] for interplanetary Solar System transfers so the entire ellipse stays rock-steady
+    desiredTargetIcrsLy = [0, 0, 0];
+    const r1 = Math.hypot(orig.posLy[0], orig.posLy[1], orig.posLy[2]);
+    const r2 = Math.hypot(dest.posLy[0], dest.posLy[1], dest.posLy[2]);
+    const span = Math.max(r1, r2) * 2.45 * zoomMultiplier;
+    desiredCamDistLy = Math.max(CAM_DIST_MIN_LY * 5, Math.min(CAM_DIST_MAX_LY, span));
+    return;
+  }
+
+  const o = orig.posLy;
+  const d = dest.posLy;
   desiredTargetIcrsLy = [(o[0] + d[0]) * 0.5, (o[1] + d[1]) * 0.5, (o[2] + d[2]) * 0.5];
   const span = Math.hypot(d[0] - o[0], d[1] - o[1], d[2] - o[2]);
-  desiredCamDistLy = Math.max(CAM_DIST_MIN_LY * 5, Math.min(CAM_DIST_MAX_LY, span * 1.65));
+  desiredCamDistLy = Math.max(
+    CAM_DIST_MIN_LY * 5,
+    Math.min(CAM_DIST_MAX_LY, span * 1.65 * zoomMultiplier),
+  );
 }
 
 function jumpToDistanceLy(distLy: number, focusOrigin = false) {
@@ -1927,6 +2025,7 @@ function updateDynamicVectors(unitLy: number) {
     const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
     const useTimestampTransform =
       props.referenceFrame === 'geocentric_equatorial' ||
+      props.referenceFrame === 'body_inertial' ||
       props.referenceFrame === 'earth_moon_rotating' ||
       props.referenceFrame === 'sun_earth_rotating' ||
       props.referenceFrame === 'sun_mars_rotating';
@@ -2173,6 +2272,182 @@ function updateDynamicVectors(unitLy: number) {
       attr.needsUpdate = true;
       parkingOrbitLine.geometry.computeBoundingSphere();
     }
+  }
+
+  // 1e. KSP-Style Patched Conics at Departure & Arrival (Parking Orbit, Target Capture Ellipse, Hyperbolic Approach/Flyby + Pe/Ap!)
+  activeConicPeApPoints = [];
+  if (depOrbitLine) depOrbitLine.visible = false;
+  if (depHyperbolaLine) depHyperbolaLine.visible = false;
+  if (arrOrbitLine) arrOrbitLine.visible = false;
+  if (arrHyperbolaLine) arrHyperbolaLine.visible = false;
+
+  const conics = props.activeRoute?.patchedConics;
+  if (conics && props.showOrbits) {
+    const fmtAlt = (altKm: number) =>
+      altKm >= 1_000_000
+        ? `${(altKm / 1_000_000).toFixed(2)}M km`
+        : altKm >= 10_000
+          ? `${(altKm / 1_000).toFixed(1)}k km`
+          : `${Math.round(altKm).toLocaleString()} km`;
+
+    const drawLocalConic = (
+      spec: NonNullable<NonNullable<RoutePlan['patchedConics']>['departure']>,
+      ellipseLine: THREE.Line | null,
+      hyperLine: THREE.Line | null,
+    ) => {
+      const centerIcrs = getSolarBodyPosAtMs(spec.bodyId, props.simEpochMs);
+      const rPeriKm = spec.bodyRadiusKm + Math.max(5, spec.periAltKm);
+      const rApoKm = spec.isFlyby
+        ? rPeriKm * 6
+        : (rPeriKm * (1 + spec.ecc)) / Math.max(0.04, 1 - spec.ecc);
+      const maxSpanLy = Math.max(rApoKm, rPeriKm * 4) / LY_IN_KM;
+      const distToCamTarget = Math.hypot(
+        centerIcrs[0] - targetIcrsLy[0],
+        centerIcrs[1] - targetIcrsLy[1],
+        centerIcrs[2] - targetIcrsLy[2],
+      );
+      if (camDistLy > Math.max(maxSpanLy * 28, 0.004) || distToCamTarget > camDistLy * 4.5) {
+        return;
+      }
+
+      const tmp = new THREE.Vector3();
+      const omega = spec.periAngleRad;
+      const pEllKm = rPeriKm * (1 + spec.ecc);
+
+      // Draw Parking / Target Capture Ellipse
+      if (ellipseLine && !spec.isFlyby) {
+        ellipseLine.visible = true;
+        const attr = ellipseLine.geometry.attributes.position as THREE.BufferAttribute;
+        const dst = attr.array as Float32Array;
+        for (let i = 0; i <= CONIC_ELLIPSE_SAMPLES; i++) {
+          const nu = (i / CONIC_ELLIPSE_SAMPLES) * Math.PI * 2;
+          const rKm = pEllKm / (1 + spec.ecc * Math.cos(nu));
+          const rLy = rKm / LY_IN_KM;
+          const ang = omega + nu;
+          const relEq = eclipticToEquatorial([rLy * Math.cos(ang), rLy * Math.sin(ang), 0]);
+          icrsToScene(
+            [centerIcrs[0] + relEq[0], centerIcrs[1] + relEq[1], centerIcrs[2] + relEq[2]],
+            unitLy,
+            tmp,
+          );
+          dst[i * 3] = tmp.x;
+          dst[i * 3 + 1] = tmp.y;
+          dst[i * 3 + 2] = tmp.z;
+        }
+        attr.needsUpdate = true;
+        ellipseLine.geometry.computeBoundingSphere();
+      }
+
+      // Draw Hyperbolic Escape (interplanetary departure only; local planet-moon main curve already departs Pe tangentially!)
+      // or Approach / Flyby (arrival at Pe)
+      const isLocalMoonRoute =
+        props.activeRoute?.destination.orbit?.parentId === props.activeRoute?.origin.id ||
+        props.activeRoute?.origin.orbit?.parentId === props.activeRoute?.destination.id;
+      const burnNuRad = spec.isDeparture ? ((spec.burnAnomalyDeg ?? 0) * Math.PI) / 180 : 0;
+      const rBurnKm = pEllKm / Math.max(0.08, 1 + spec.ecc * Math.cos(burnNuRad));
+      const burnAng = omega + burnNuRad;
+
+      if (hyperLine && spec.vInfKmS > 0.05 && !(spec.isDeparture && isLocalMoonRoute)) {
+        hyperLine.visible = true;
+        const mat = hyperLine.material as THREE.LineBasicMaterial;
+        mat.color.set(spec.isDeparture ? '#fb923c' : spec.isFlyby ? '#c084fc' : '#f59e0b');
+        const rAnchorKm = spec.isDeparture ? rBurnKm : rPeriKm;
+        const angAnchor = spec.isDeparture ? burnAng : omega;
+        const eHyp = Math.max(1.08, 1 + (rAnchorKm * spec.vInfKmS * spec.vInfKmS) / Math.max(1, spec.muKm3S2));
+        const pHypKm = rAnchorKm * (1 + eHyp);
+        const nuAsym = Math.acos(-1 / eHyp);
+        const rMaxKm = Math.min(
+          rAnchorKm * 45,
+          Math.max(rApoKm * 1.45, spec.bodyRadiusKm * 32, rAnchorKm * 7),
+        );
+        const cosNuMax = Math.max(-1 / eHyp + 0.03, (pHypKm / rMaxKm - 1) / eHyp);
+        const nuMax = Math.min(nuAsym - 0.12, Math.acos(Math.max(-0.98, Math.min(0.98, cosNuMax))));
+        const nuStart = spec.isDeparture ? 0 : -nuMax;
+        const nuEnd = spec.isDeparture ? nuMax : spec.isFlyby ? nuMax : nuMax * 0.45;
+
+        const attr = hyperLine.geometry.attributes.position as THREE.BufferAttribute;
+        const dst = attr.array as Float32Array;
+        for (let i = 0; i <= CONIC_HYPER_SAMPLES; i++) {
+          const f = i / CONIC_HYPER_SAMPLES;
+          const nu = nuStart + f * (nuEnd - nuStart);
+          const rKm = pHypKm / Math.max(0.05, 1 + eHyp * Math.cos(nu));
+          const rLy = rKm / LY_IN_KM;
+          const ang = angAnchor + nu;
+          const relEq = eclipticToEquatorial([rLy * Math.cos(ang), rLy * Math.sin(ang), 0]);
+          icrsToScene(
+            [centerIcrs[0] + relEq[0], centerIcrs[1] + relEq[1], centerIcrs[2] + relEq[2]],
+            unitLy,
+            tmp,
+          );
+          dst[i * 3] = tmp.x;
+          dst[i * 3 + 1] = tmp.y;
+          dst[i * 3 + 2] = tmp.z;
+        }
+        attr.needsUpdate = true;
+        hyperLine.geometry.computeBoundingSphere();
+      }
+
+      // Compute exact Pe, Burn Point (when ν > 0), & Ap 3D marker positions for KSP floating badges
+
+      const peRel = eclipticToEquatorial([
+        (rPeriKm / LY_IN_KM) * Math.cos(omega),
+        (rPeriKm / LY_IN_KM) * Math.sin(omega),
+        0,
+      ]);
+      if (spec.isDeparture && burnNuRad > 0.02) {
+        // Show separate Pe badge AND Ignition node badge at true anomaly ν!
+        activeConicPeApPoints.push({
+          id: 'dep-pe',
+          kind: 'ap',
+          badge: 'Pe',
+          label: `${fmtAlt(spec.periAltKm)}`,
+          posLy: [centerIcrs[0] + peRel[0], centerIcrs[1] + peRel[1], centerIcrs[2] + peRel[2]],
+        });
+        const burnRel = eclipticToEquatorial([
+          (rBurnKm / LY_IN_KM) * Math.cos(burnAng),
+          (rBurnKm / LY_IN_KM) * Math.sin(burnAng),
+          0,
+        ]);
+        activeConicPeApPoints.push({
+          id: 'dep-burn',
+          kind: 'dep',
+          badge: `ν${Math.round(spec.burnAnomalyDeg ?? 0)}°`,
+          label: `离轨点火 ${spec.burnDvKmS.toFixed(2)} km/s (${fmtAlt(Math.max(0, rBurnKm - spec.bodyRadiusKm))})`,
+          posLy: [centerIcrs[0] + burnRel[0], centerIcrs[1] + burnRel[1], centerIcrs[2] + burnRel[2]],
+        });
+      } else {
+        activeConicPeApPoints.push({
+          id: `${spec.isDeparture ? 'dep' : 'arr'}-pe`,
+          kind: spec.isDeparture ? 'dep' : spec.isFlyby ? 'flyby' : 'pe',
+          badge: 'Pe',
+          label: spec.isDeparture
+            ? `${fmtAlt(spec.periAltKm)} · 离轨 ${spec.burnDvKmS.toFixed(2)} km/s`
+            : spec.isFlyby
+              ? `${fmtAlt(spec.periAltKm)} · 飞掠 v∞ ${spec.vInfKmS.toFixed(1)} km/s`
+              : `${fmtAlt(spec.periAltKm)} · 捕获 ${spec.burnDvKmS.toFixed(2)} km/s`,
+          posLy: [centerIcrs[0] + peRel[0], centerIcrs[1] + peRel[1], centerIcrs[2] + peRel[2]],
+        });
+      }
+
+      if (!spec.isFlyby && (spec.ecc > 0.02 || !spec.isDeparture)) {
+        const apoAltKm = Math.max(spec.periAltKm, rApoKm - spec.bodyRadiusKm);
+        const apRel = eclipticToEquatorial([
+          (rApoKm / LY_IN_KM) * Math.cos(omega + Math.PI),
+          (rApoKm / LY_IN_KM) * Math.sin(omega + Math.PI),
+          0,
+        ]);
+        activeConicPeApPoints.push({
+          id: `${spec.isDeparture ? 'dep' : 'arr'}-ap`,
+          kind: 'ap',
+          badge: 'Ap',
+          label: `${fmtAlt(apoAltKm)}${spec.ecc > 0.02 ? ` (e=${spec.ecc.toFixed(2)})` : ''}`,
+          posLy: [centerIcrs[0] + apRel[0], centerIcrs[1] + apRel[1], centerIcrs[2] + apRel[2]],
+        });
+      }
+    };
+
+    if (conics.departure) drawLocalConic(conics.departure, depOrbitLine, depHyperbolaLine);
+    if (conics.arrival) drawLocalConic(conics.arrival, arrOrbitLine, arrHyperbolaLine);
   }
 
   // 2. Dynamic Scale Concentric Distance Rings (10x power-of-10 nice ring!)
@@ -2438,10 +2713,21 @@ function updateProjectedOverlay(unitLy: number) {
   projectedLabels.value = labels;
 
   // Midpoint flip-and-burn tick
+  // Highlight / Flip / Gravity-Assist Flyby Marker (evaluated at its exact sample timestamp in moving frames!)
   if (props.activeRoute?.highlightIndex !== undefined && props.activeRoute.highlightLabel) {
-    const pt = props.activeRoute.pointsLy[props.activeRoute.highlightIndex];
+    const hIdx = props.activeRoute.highlightIndex;
+    const pt = props.activeRoute.pointsLy[hIdx];
     if (pt) {
-      icrsToScene(pt, unitLy, tmp);
+      const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
+      const hTimeSec = props.activeRoute.pointTimesSec?.[hIdx] ?? 0;
+      const hEpochMs = baseEpochMs + hTimeSec * 1000;
+      const isMovingFrame =
+        props.referenceFrame === 'geocentric_equatorial' ||
+        props.referenceFrame === 'body_inertial' ||
+        props.referenceFrame === 'earth_moon_rotating' ||
+        props.referenceFrame === 'sun_earth_rotating' ||
+        props.referenceFrame === 'sun_mars_rotating';
+      icrsToScene(pt, unitLy, tmp, isMovingFrame ? hEpochMs : props.simEpochMs);
       const inF = frustum.containsPoint(tmp);
       tmp.project(camera);
       midpointLabel.value = {
@@ -2460,6 +2746,7 @@ function updateProjectedOverlay(unitLy: number) {
     const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
     const isMovingFrame =
       props.referenceFrame === 'geocentric_equatorial' ||
+      props.referenceFrame === 'body_inertial' ||
       props.referenceFrame === 'earth_moon_rotating' ||
       props.referenceFrame === 'sun_earth_rotating' ||
       props.referenceFrame === 'sun_mars_rotating';
@@ -2483,14 +2770,16 @@ function updateProjectedOverlay(unitLy: number) {
     projectedManeuverNodes.value = [];
   }
 
-  // Target Capture / Rendezvous Intercept Marker at arrival endpoint
-  if (props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
+  // Target Capture / Rendezvous Intercept Marker at arrival endpoint (hidden in flyby mode, which uses its own flyby encounter badge!)
+  const isArrivalFlyby = Boolean(props.activeRoute?.patchedConics?.arrival?.isFlyby);
+  if (props.activeRoute && activeRouteCurvePtsLy.length >= 2 && !isArrivalFlyby) {
     const lastIdx = activeRouteCurvePtsLy.length - 1;
     const endPtLy = activeRouteCurvePtsLy[lastIdx]!;
     const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
     const arrivalMs = baseEpochMs + props.activeRoute.coordTimeSec * 1000;
     const isMovingFrame =
       props.referenceFrame === 'geocentric_equatorial' ||
+      props.referenceFrame === 'body_inertial' ||
       props.referenceFrame === 'earth_moon_rotating' ||
       props.referenceFrame === 'sun_earth_rotating' ||
       props.referenceFrame === 'sun_mars_rotating';
@@ -2604,16 +2893,78 @@ function updateProjectedOverlay(unitLy: number) {
         posIcrs[2] - destPosAtT[2],
       );
 
-      // Estimate instantaneous speed at this point along the curve
+      // Compute physically accurate instantaneous speed: prefer exact precomputed per-point vis-viva speed (strict energy conservation!)
       let speedKmS = props.activeRoute.peakVelKmS;
       let speedBeta = props.activeRoute.peakBeta;
-      if (props.activeRoute.mode === 'hohmann' && props.activeRoute.hohmannInfo) {
-        const rKm = Math.max(1000, distSunLy * LY_IN_KM);
+      const dtSeg = Math.abs(t1 - t0);
+      const preSpeeds = props.activeRoute.pointSpeedsKmS;
+
+      if (preSpeeds && preSpeeds.length === nPts) {
+        const v0 = preSpeeds[bestSeg]!;
+        const v1 = preSpeeds[bestSeg + 1]!;
+        speedKmS = v0 + (v1 - v0) * bestU;
+        speedBeta = speedKmS / 299_792.458;
+      } else if (props.activeRoute.mode === 'nbody_maneuver' && dtSeg > 1e-3) {
+        // Exact instantaneous speed in the active reference frame from RK4 samples
+        const fp0 = icrsToFrameLy(p0, baseEpochMs + t0 * 1000);
+        const fp1 = icrsToFrameLy(p1, baseEpochMs + t1 * 1000);
+        const segDistKm =
+          Math.hypot(fp1[0] - fp0[0], fp1[1] - fp0[1], fp1[2] - fp0[2]) * LY_IN_KM;
+        speedKmS = segDistKm / dtSeg;
+        speedBeta = speedKmS / 299_792.458;
+      } else if (props.activeRoute.mode === 'hohmann' && props.activeRoute.hohmannInfo) {
+        const orig = props.activeRoute.origin;
+        const dest = props.activeRoute.destination;
+        const sharedParentId =
+          dest.orbit?.parentId === orig.id
+            ? orig.id
+            : orig.orbit?.parentId === dest.id
+              ? dest.id
+              : orig.orbit?.parentId &&
+                  orig.orbit.parentId !== 'sol' &&
+                  orig.orbit.parentId === dest.orbit?.parentId
+                ? orig.orbit.parentId
+                : null;
+        const sharedParent = sharedParentId ? bodyLookupMap.get(sharedParentId) : null;
         const aKm = props.activeRoute.hohmannInfo.semiMajorAxisAU * AU_IN_KM;
-        if (props.activeRoute.origin.id !== 'earth' || props.activeRoute.destination.id !== 'moon') {
-          const val = MU_SUN_KM3_S2 * (2 / rKm - 1 / aKm);
+
+        if (sharedParent && sharedParent.orbit && sharedParent.orbit.muKm3S2 > 0) {
+          // Local planet-moon transfer: exact planet-centered vis-viva equation!
+          const parentAtT = getSolarBodyPosAtMs(sharedParent.id, sampleMs);
+          const rParentKm = Math.max(
+            sharedParent.orbit.radiusKm + 100,
+            Math.hypot(
+              posIcrs[0] - parentAtT[0],
+              posIcrs[1] - parentAtT[1],
+              posIcrs[2] - parentAtT[2],
+            ) * LY_IN_KM,
+          );
+          const val = sharedParent.orbit.muKm3S2 * (2 / rParentKm - 1 / Math.max(1, aKm));
           if (val > 0) {
             speedKmS = Math.sqrt(val);
+            speedBeta = speedKmS / 299_792.458;
+          } else if (dtSeg > 1e-3) {
+            const p0Parent = getSolarBodyPosAtMs(sharedParent.id, baseEpochMs + t0 * 1000);
+            const p1Parent = getSolarBodyPosAtMs(sharedParent.id, baseEpochMs + t1 * 1000);
+            const dKm =
+              Math.hypot(
+                p1[0] - p1Parent[0] - (p0[0] - p0Parent[0]),
+                p1[1] - p1Parent[1] - (p0[1] - p0Parent[1]),
+                p1[2] - p1Parent[2] - (p0[2] - p0Parent[2]),
+              ) * LY_IN_KM;
+            speedKmS = dKm / dtSeg;
+            speedBeta = speedKmS / 299_792.458;
+          }
+        } else {
+          // Interplanetary heliocentric transfer: exact heliocentric vis-viva (or finite-diff for hyperbolic/fast legs)
+          const rKm = Math.max(1000, distSunLy * LY_IN_KM);
+          const val = MU_SUN_KM3_S2 * (2 / rKm - 1 / Math.max(1, aKm));
+          if (val > 0 && !props.activeRoute.patchedConics?.arrival?.isFlyby) {
+            speedKmS = Math.sqrt(val);
+            speedBeta = speedKmS / 299_792.458;
+          } else if (dtSeg > 1e-3) {
+            const dKm = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) * LY_IN_KM;
+            speedKmS = dKm / dtSeg;
             speedBeta = speedKmS / 299_792.458;
           }
         }
@@ -2649,19 +3000,10 @@ function updateProjectedOverlay(unitLy: number) {
     curveHover.value = null;
   }
 
-  // Ship marker during active navigation
-  if (props.isNavigating && activeRouteCurvePtsLy.length >= 2) {
-    const fIdx = props.flightProgress * (activeRouteCurvePtsLy.length - 1);
-    const i0 = Math.min(activeRouteCurvePtsLy.length - 2, Math.floor(fIdx));
-    const frac = fIdx - i0;
-    const p0 = activeRouteCurvePtsLy[i0]!;
-    const p1 = activeRouteCurvePtsLy[i0 + 1]!;
-    const shipLy: Vec3 = [
-      p0[0] + (p1[0] - p0[0]) * frac,
-      p0[1] + (p1[1] - p0[1]) * frac,
-      p0[2] + (p1[2] - p0[2]) * frac,
-    ];
-    icrsToScene(shipLy, unitLy, tmp);
+  // Ship marker during active navigation (exact Kepler-2nd-Law time interpolation matching pointTimesSec!)
+  if (props.isNavigating && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
+    const s = sampleRouteAtProgress(props.activeRoute, props.flightProgress, props.navLaunchEpochMs);
+    icrsToScene(s.posLy, unitLy, tmp, s.epochMs);
     tmp.project(camera);
     shipMarker.value = {
       visible: tmp.z >= -1 && tmp.z <= 1,
@@ -2670,6 +3012,30 @@ function updateProjectedOverlay(unitLy: number) {
     };
   } else {
     shipMarker.value = null;
+  }
+
+  // Project KSP Patched-Conics Pe / Ap / Flyby node markers
+  if (activeConicPeApPoints.length > 0) {
+    const projected: typeof conicMarkers.value = [];
+    for (const pt of activeConicPeApPoints) {
+      icrsToScene(pt.posLy, unitLy, tmp);
+      tmp.project(camera);
+      if (tmp.z < -1 || tmp.z > 1) continue;
+      const sx = (tmp.x * 0.5 + 0.5) * w;
+      const sy = (-tmp.y * 0.5 + 0.5) * h;
+      if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) continue;
+      projected.push({
+        id: pt.id,
+        kind: pt.kind,
+        badge: pt.badge,
+        label: pt.label,
+        x: Math.round(sx),
+        y: Math.round(sy),
+      });
+    }
+    conicMarkers.value = projected;
+  } else if (conicMarkers.value.length > 0) {
+    conicMarkers.value = [];
   }
 }
 
@@ -2687,8 +3053,20 @@ function animate() {
   const logGoal = Math.log(desiredCamDistLy);
   camDistLy = Math.exp(logCurr + (logGoal - logCurr) * lerpK);
 
-  // Real-time camera lock onto focused orbiting body (zero drift even under heavy Time Warp!)
-  if (lockedBody) {
+  // Real-time camera tracking:
+  // 1) Follow Ship during active navigation when followShipNav is enabled
+  // 2) Locked onto focused orbiting body
+  // 3) Free / Fixed in active reference frame (never drifts when Earth/planets orbit in Geocentric/Rotating frames!)
+  if (props.isNavigating && props.followShipNav && !props.cockpitView && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
+    const s = sampleRouteAtProgress(props.activeRoute, props.flightProgress, props.navLaunchEpochMs);
+    desiredTargetIcrsLy = [...s.posLy];
+    targetIcrsLy = [
+      targetIcrsLy[0] + (s.posLy[0] - targetIcrsLy[0]) * Math.min(1, dt * 12),
+      targetIcrsLy[1] + (s.posLy[1] - targetIcrsLy[1]) * Math.min(1, dt * 12),
+      targetIcrsLy[2] + (s.posLy[2] - targetIcrsLy[2]) * Math.min(1, dt * 12),
+    ];
+    targetFrameLy = icrsToFrameLy(targetIcrsLy, s.epochMs);
+  } else if (lockedBody) {
     desiredTargetIcrsLy = [...lockedBody.posLy];
     const err = Math.hypot(
       desiredTargetIcrsLy[0] - targetIcrsLy[0],
@@ -2705,14 +3083,25 @@ function animate() {
         targetIcrsLy[2] + (desiredTargetIcrsLy[2] - targetIcrsLy[2]) * lerpK,
       ];
     }
+    targetFrameLy = icrsToFrameLy(targetIcrsLy);
   } else {
-    targetIcrsLy = [
-      targetIcrsLy[0] + (desiredTargetIcrsLy[0] - targetIcrsLy[0]) * lerpK,
-      targetIcrsLy[1] + (desiredTargetIcrsLy[1] - targetIcrsLy[1]) * lerpK,
-      targetIcrsLy[2] + (desiredTargetIcrsLy[2] - targetIcrsLy[2]) * lerpK,
-    ];
+    const icrsMoving =
+      Math.hypot(
+        desiredTargetIcrsLy[0] - targetIcrsLy[0],
+        desiredTargetIcrsLy[1] - targetIcrsLy[1],
+        desiredTargetIcrsLy[2] - targetIcrsLy[2],
+      ) >
+      camDistLy * 1e-6;
+    if (icrsMoving || !props.isNavigating) {
+      targetIcrsLy = [
+        targetIcrsLy[0] + (desiredTargetIcrsLy[0] - targetIcrsLy[0]) * lerpK,
+        targetIcrsLy[1] + (desiredTargetIcrsLy[1] - targetIcrsLy[1]) * lerpK,
+        targetIcrsLy[2] + (desiredTargetIcrsLy[2] - targetIcrsLy[2]) * lerpK,
+      ];
+      targetFrameLy = icrsToFrameLy(targetIcrsLy);
+    }
+    // When isNavigating && !followShipNav && !lockedBody && not panning: keep targetFrameLy 100% FIXED in active frame!
   }
-  targetFrameLy = icrsToFrameLy(targetIcrsLy);
   yaw += (desiredYaw - yaw) * lerpK;
   pitch += (desiredPitch - pitch) * lerpK;
 
@@ -2804,25 +3193,33 @@ function animate() {
       camera.updateProjectionMatrix();
     }
 
-    if (props.isNavigating && props.cockpitView && activeRouteCurvePtsLy.length >= 2) {
-      const fIdx = props.flightProgress * (activeRouteCurvePtsLy.length - 1);
-      const i0 = Math.min(activeRouteCurvePtsLy.length - 2, Math.floor(fIdx));
-      const frac = fIdx - i0;
-      const p0 = activeRouteCurvePtsLy[i0]!;
-      const p1 = activeRouteCurvePtsLy[i0 + 1]!;
-      const shipLy: Vec3 = [
-        p0[0] + (p1[0] - p0[0]) * frac,
-        p0[1] + (p1[1] - p0[1]) * frac,
-        p0[2] + (p1[2] - p0[2]) * frac,
-      ];
-      targetIcrsLy = [...shipLy];
-      desiredTargetIcrsLy = [...shipLy];
-      targetFrameLy = icrsToFrameLy(shipLy);
+    if (props.isNavigating && props.cockpitView && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
+      // Disable body lock so it never fights with cockpit camera
+      lockedBody = null;
+      lockSettled = false;
+
+      const s = sampleRouteAtProgress(props.activeRoute, props.flightProgress, props.navLaunchEpochMs);
+      const nPts = activeRouteCurvePtsLy.length;
+      const totalSec = props.activeRoute.coordTimeSec;
+
+      targetIcrsLy = [...s.posLy];
+      desiredTargetIcrsLy = [...s.posLy];
+      targetFrameLy = icrsToFrameLy(s.posLy, s.epochMs);
       starBufferDirty = true;
 
-      const s0 = icrsToScene(p0, unitLy);
-      const s1 = icrsToScene(p1, unitLy);
-      const dir = s1.sub(s0).normalize();
+      const s0 = icrsToScene(s.p0, unitLy, undefined, s.t0Ms);
+      const s1 = icrsToScene(s.p1, unitLy, undefined, s.t1Ms);
+      const dir = s1.sub(s0);
+      if (dir.lengthSq() < 1e-10) {
+        // Fallback to overall route direction if local segment is degenerate
+        const sEnd = icrsToScene(activeRouteCurvePtsLy[nPts - 1]!, unitLy, undefined, props.navLaunchEpochMs + totalSec * 1000);
+        dir.copy(sEnd).sub(s0);
+      }
+      if (dir.lengthSq() < 1e-10) {
+        dir.set(1, 0, 0);
+      } else {
+        dir.normalize();
+      }
       camera.position.copy(dir).multiplyScalar(-1.2);
       camera.lookAt(dir.clone().multiplyScalar(100));
 
@@ -2991,6 +3388,24 @@ onMounted(() => {
   parkingOrbitLine.visible = false;
   scene.add(parkingOrbitLine);
 
+  // Pre-allocated KSP Patched-Conics lines (Departure Parking/Escape & Arrival Capture/Hyperbola)
+  const makeConicLine = (samples: number, color: string, opacity: number) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((samples + 1) * 3), 3));
+    const l = new THREE.Line(
+      g,
+      new THREE.LineBasicMaterial({ color, transparent: true, opacity }),
+    );
+    l.frustumCulled = false;
+    l.visible = false;
+    scene!.add(l);
+    return l;
+  };
+  depOrbitLine = makeConicLine(CONIC_ELLIPSE_SAMPLES, '#38bdf8', 0.92);
+  depHyperbolaLine = makeConicLine(CONIC_HYPER_SAMPLES, '#fb923c', 0.88);
+  arrOrbitLine = makeConicLine(CONIC_ELLIPSE_SAMPLES, '#10b981', 0.92);
+  arrHyperbolaLine = makeConicLine(CONIC_HYPER_SAMPLES, '#f59e0b', 0.88);
+
   rebuildBodyLookupMap();
   rebuildStarCatalogBuffers();
   rebuildWormholeLines();
@@ -3016,7 +3431,7 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  () => [props.stars.length, props.exoplanets.length, props.referenceFrame],
+  () => [props.stars.length, props.exoplanets.length, props.referenceFrame, props.customFrameOriginId],
   () => {
     rebuildBodyLookupMap();
     rebuildStarCatalogBuffers();
@@ -3370,6 +3785,64 @@ watch(
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 10.5px;
   color: #4b5563;
+}
+
+.conic-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: center;
+  margin-left: 8px;
+  margin-top: -12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 3px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: rgba(15, 23, 42, 0.86);
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.conic-badge .cb-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.conic-badge.cb-pe {
+  border-color: rgba(16, 185, 129, 0.65);
+}
+.conic-badge.cb-pe .cb-tag {
+  background: #10b981;
+}
+.conic-badge.cb-ap {
+  border-color: rgba(56, 189, 248, 0.65);
+}
+.conic-badge.cb-ap .cb-tag {
+  background: #0284c7;
+}
+.conic-badge.cb-flyby {
+  border-color: rgba(192, 132, 252, 0.7);
+}
+.conic-badge.cb-flyby .cb-tag {
+  background: #9333ea;
+}
+.conic-badge.cb-dep {
+  border-color: rgba(251, 146, 60, 0.7);
+}
+.conic-badge.cb-dep .cb-tag {
+  background: #ea580c;
 }
 
 .ship-marker {

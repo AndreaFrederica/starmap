@@ -9,6 +9,7 @@
       :exoplanets="exoplanetBodies"
       :wormholes="WORMHOLE_NETWORK"
       :reference-frame="referenceFrame"
+      :custom-frame-origin-id="customFrameOriginId"
       :view-mode="viewMode"
       :star-size-scale="starSizeScale"
       :star-brightness-gain="starBrightnessGain"
@@ -28,6 +29,7 @@
       :is-navigating="isNavigating"
       :relativistic-view="relativisticView"
       :cockpit-view="cockpitView"
+      :follow-ship-nav="followShipNav"
       :live-beta="liveSpeedBeta"
       :sim-epoch-ms="simEpochMs"
       :nav-launch-epoch-ms="navLaunchEpochMs"
@@ -142,17 +144,24 @@
             <div class="nav-toggle-row">
               <button
                 class="seg-btn"
-                :class="{ active: relativisticView }"
-                @click="relativisticView = !relativisticView"
+                :class="{ active: followShipNav && !cockpitView }"
+                @click="toggleFollowShipNav"
               >
-                相对论视图压缩
+                {{ followShipNav && !cockpitView ? '跟随飞船中' : '固定视角' }}
               </button>
               <button
                 class="seg-btn"
                 :class="{ active: cockpitView }"
                 @click="toggleCockpitView"
               >
-                {{ cockpitView ? '舱窗第一人称' : '全览上帝视角' }}
+                {{ cockpitView ? '舱窗第一人称' : '驾驶舱视角' }}
+              </button>
+              <button
+                class="seg-btn"
+                :class="{ active: relativisticView }"
+                @click="relativisticView = !relativisticView"
+              >
+                相对论
               </button>
             </div>
 
@@ -262,17 +271,20 @@
               </button>
             </div>
             <div class="param-title-row q-mt-sm">
-              <span>有效载荷</span>
+              <span>{{ selectedShip.kickStage ? '上面级终端有效载荷' : '有效载荷' }}</span>
               <strong>{{ starshipPayloadTons }} t</strong>
             </div>
             <q-slider
               v-model="starshipPayloadTons"
               :min="0"
               :max="selectedShip.orbitalDepot.maxPayloadTons"
-              :step="10"
+              :step="selectedShip.kickStage ? 5 : 10"
               color="primary"
               dense
             />
+            <div v-if="selectedShip.kickStage" class="param-muted q-mt-xs">
+              内置一次性三级：{{ selectedShip.kickStage.name }}（Isp {{ selectedShip.kickStage.ispSec }}s）
+            </div>
           </div>
 
           <!-- Propulsion Parameter Slider -->
@@ -393,13 +405,197 @@
 
           <div v-else-if="propulsionMode === 'hohmann'" class="param-panel">
             <div class="param-title-row">
+              <span>转移速度 ({{ hohmannSpeedFactor <= 1.02 ? '标准最小能耗' : '快速高能直飞' }})</span>
+              <strong>{{ hohmannSpeedFactor.toFixed(1) }}×</strong>
+            </div>
+            <q-slider
+              v-model="hohmannSpeedFactor"
+              :min="1"
+              :max="4"
+              :step="0.1"
+              :color="hohmannSpeedFactor > 1.02 ? 'amber-8' : 'primary'"
+              dense
+            />
+            <div class="nbody-quick-row q-mb-xs">
+              <button
+                class="nbody-preset"
+                :class="{ active: hohmannSpeedFactor <= 1.02 }"
+                @click="hohmannSpeedFactor = 1.0"
+              >
+                标准霍曼 1×
+              </button>
+              <button
+                class="nbody-preset"
+                :class="{ active: Math.abs(hohmannSpeedFactor - 1.8) < 0.15 }"
+                @click="hohmannSpeedFactor = 1.8"
+              >
+                快速转移 1.8×
+              </button>
+              <button
+                class="nbody-preset"
+                :class="{ active: hohmannSpeedFactor >= 2.8 }"
+                @click="hohmannSpeedFactor = 3.0"
+              >
+                极速直飞 3×
+              </button>
+            </div>
+            <div class="param-title-row">
               <span>计入停泊轨道奥伯特效应 Δv</span>
               <q-toggle v-model="includeGravityWells" color="primary" dense />
             </div>
-            <div class="param-title-row q-mt-xs">
+            <div v-if="hohmannSpeedFactor <= 1.02" class="param-title-row q-mt-xs">
               <span>自动引力弹弓寻路 (木星/金星借力)</span>
               <q-toggle v-model="enableGravityAssist" color="positive" dense />
             </div>
+
+            <!-- Departure Parking Orbit Parameters -->
+            <div class="param-title-row q-mt-sm">
+              <span>出发轨道近心点</span>
+              <strong>{{ originOrbitAltKm.toLocaleString() }} km · e={{ originOrbitEcc.toFixed(2) }}</strong>
+            </div>
+            <q-slider
+              v-model="originOrbitAltKm"
+              :min="150"
+              :max="36000"
+              :step="50"
+              color="cyan-7"
+              dense
+            />
+            <div class="nbody-quick-row q-mb-xs">
+              <button
+                class="nbody-preset"
+                :class="{ active: originOrbitEcc < 0.05 && originOrbitAltKm <= 400 }"
+                @click="
+                  originOrbitAltKm = 200;
+                  originOrbitEcc = 0;
+                "
+              >
+                LEO 200km 圆轨
+              </button>
+              <button
+                class="nbody-preset"
+                :class="{ active: originOrbitEcc >= 0.55 }"
+                @click="
+                  originOrbitAltKm = 300;
+                  originOrbitEcc = 0.7;
+                "
+              >
+                HEEO 高椭圆 e=0.7
+              </button>
+            </div>
+            <q-slider
+              v-model="originOrbitEcc"
+              :min="0"
+              :max="0.85"
+              :step="0.05"
+              color="cyan-7"
+              dense
+            />
+            <div class="param-title-row q-mt-xs">
+              <span>出发点火位置 (真近点角 ν)</span>
+              <strong>
+                {{
+                  originBurnAnomalyDeg === 0
+                    ? '0° (近心点 Pe · 最省燃料)'
+                    : originBurnAnomalyDeg === 180
+                      ? '180° (远心点 Ap)'
+                      : `${originBurnAnomalyDeg}°`
+                }}
+              </strong>
+            </div>
+            <q-slider
+              v-model="originBurnAnomalyDeg"
+              :min="0"
+              :max="180"
+              :step="15"
+              color="cyan-7"
+              dense
+            />
+
+            <!-- Target Capture Orbit Parameters -->
+            <div class="param-title-row q-mt-sm">
+              <span>目标轨道捕获方式</span>
+              <span class="param-muted">
+                {{
+                  targetCaptureMode === 'auto'
+                    ? '自动推荐'
+                    : targetCaptureMode === 'circular'
+                      ? '圆轨停泊'
+                      : targetCaptureMode === 'elliptical'
+                        ? `椭圆 e=${targetOrbitEcc.toFixed(2)}`
+                        : targetCaptureMode === 'aerobrake'
+                          ? '大气减速'
+                          : '飞掠不制动'
+                }}
+              </span>
+            </div>
+            <div class="seg-group q-mt-xs">
+              <button
+                class="seg-btn"
+                :class="{ active: targetCaptureMode === 'auto' }"
+                @click="targetCaptureMode = 'auto'"
+              >
+                自动
+              </button>
+              <button
+                class="seg-btn"
+                :class="{ active: targetCaptureMode === 'circular' }"
+                @click="targetCaptureMode = 'circular'"
+              >
+                圆轨
+              </button>
+              <button
+                class="seg-btn"
+                :class="{ active: targetCaptureMode === 'elliptical' }"
+                @click="targetCaptureMode = 'elliptical'"
+              >
+                椭圆
+              </button>
+              <button
+                class="seg-btn"
+                :class="{ active: targetCaptureMode === 'aerobrake' }"
+                @click="targetCaptureMode = 'aerobrake'"
+              >
+                气动
+              </button>
+              <button
+                class="seg-btn"
+                :class="{ active: targetCaptureMode === 'flyby' }"
+                @click="targetCaptureMode = 'flyby'"
+              >
+                飞掠
+              </button>
+            </div>
+
+            <template v-if="targetCaptureMode !== 'flyby' && targetCaptureMode !== 'auto'">
+              <div class="param-title-row q-mt-xs">
+                <span>目标近心点高度</span>
+                <strong>{{ targetOrbitAltKm.toLocaleString() }} km</strong>
+              </div>
+              <q-slider
+                v-model="targetOrbitAltKm"
+                :min="100"
+                :max="50000"
+                :step="100"
+                color="indigo-6"
+                dense
+              />
+            </template>
+
+            <template v-if="targetCaptureMode === 'elliptical'">
+              <div class="param-title-row q-mt-xs">
+                <span>目标轨道偏心率 (e)</span>
+                <strong>{{ targetOrbitEcc.toFixed(2) }}</strong>
+              </div>
+              <q-slider
+                v-model="targetOrbitEcc"
+                :min="0.05"
+                :max="0.95"
+                :step="0.05"
+                color="indigo-6"
+                dense
+              />
+            </template>
           </div>
 
           <!-- Route Summary Card -->
@@ -458,10 +654,20 @@
               </div>
             </div>
 
-            <button class="btn-primary full-w q-mt-sm" @click="startNavigation">
-              <q-icon name="navigation" size="18px" />
-              <span>开始模拟导航</span>
-            </button>
+            <div class="nav-action-row q-mt-sm">
+              <button class="btn-primary flex-1" @click="startNavigation">
+                <q-icon name="navigation" size="18px" />
+                <span>开始模拟导航</span>
+              </button>
+              <button
+                class="btn-outline"
+                :title="shareCopied ? '链接已复制到剪贴板' : '生成并复制当前航线分享链接'"
+                @click="copyShareLink"
+              >
+                <q-icon :name="shareCopied ? 'check' : 'share'" size="17px" />
+                <span>{{ shareCopied ? '已复制' : '分享' }}</span>
+              </button>
+            </div>
           </div>
         </template>
       </div>
@@ -499,7 +705,7 @@
             :class="{ active: isSecondaryFrameActive }"
             @click="frameMenuOpen = !frameMenuOpen"
           >
-            {{ isSecondaryFrameActive ? currentFrameInfo.shortZh : '更多' }}
+            {{ isSecondaryFrameActive ? currentFrameShortLabel : '更多' }}
             <q-icon name="expand_more" size="14px" />
           </button>
         </div>
@@ -671,10 +877,11 @@
         <span v-if="selectedBody.mag !== undefined">星等 {{ selectedBody.mag.toFixed(2) }}</span>
       </div>
       <div class="insp-coord">
-        {{ currentFrameInfo.shortZh }}: ({{ selectedFrameCoord[0] }}, {{ selectedFrameCoord[1] }}, {{ selectedFrameCoord[2] }})
+        {{ currentFrameShortLabel }}: ({{ selectedFrameCoord[0] }}, {{ selectedFrameCoord[1] }}, {{ selectedFrameCoord[2] }})
       </div>
       <div class="insp-btns">
         <button class="btn-outline sm" @click="mapRef?.flyToBody(selectedBody)">飞往 1:1</button>
+        <button class="btn-outline sm" @click="setAsCustomFrameOrigin(selectedBody)">设为原点</button>
         <button class="btn-outline sm" @click="setAsOrigin(selectedBody)">设为起点</button>
         <button class="btn-primary sm" @click="setAsDest(selectedBody)">设为终点</button>
       </div>
@@ -710,6 +917,10 @@
         <q-icon name="track_changes" size="16px" color="grey-7" />
         <span>显示轨道与星体详情</span>
       </button>
+      <button class="ctx-item" @click="ctxSetFrameOrigin">
+        <q-icon name="my_location" size="16px" color="deep-purple-6" />
+        <span>设为惯性坐标系原点 (0,0,0)</span>
+      </button>
 
       <template v-if="contextFrameShortcut">
         <div class="ctx-divider" />
@@ -731,7 +942,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import StarMap3D, { type CameraTelemetry } from '@/components/StarMap3D.vue';
 import ShipSelectorDialog from '@/components/ShipSelectorDialog.vue';
@@ -757,7 +968,7 @@ import { buildExoplanetBodies, updateExoplanetBodiesAtMs } from '@/data/exoplane
 import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
 import { computeShipDeltaVKmS, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
-import { computeRoute, warpFactorToSpeedC } from '@/physics/propulsion';
+import { computeRoute, sampleRouteAtProgress, warpFactorToSpeedC } from '@/physics/propulsion';
 import {
   bvToHexColor,
   formatDeltaV,
@@ -791,6 +1002,7 @@ starMapStore.$subscribe(() => {
 
 const {
   referenceFrame,
+  customFrameOriginId,
   viewMode,
   starSizeScale,
   starBrightnessGain,
@@ -813,6 +1025,13 @@ const {
   customHyperClass,
   includeGravityWells,
   enableGravityAssist,
+  hohmannSpeedFactor,
+  originOrbitAltKm,
+  originOrbitEcc,
+  originBurnAnomalyDeg,
+  targetCaptureMode,
+  targetOrbitAltKm,
+  targetOrbitEcc,
   depotRefuelMode,
   starshipPayloadTons,
   nbodyParkingAltKm,
@@ -841,6 +1060,16 @@ function onCameraTelemetry(data: CameraTelemetry) {
 const currentFrameInfo = computed(
   () => REFERENCE_FRAMES.find((f) => f.id === referenceFrame.value) ?? REFERENCE_FRAMES[0]!,
 );
+const customFrameOriginBody = computed(
+  () => allBodies.value.find((b) => b.id === customFrameOriginId.value) ?? null,
+);
+const currentFrameShortLabel = computed(() => {
+  if (referenceFrame.value === 'body_inertial' && customFrameOriginBody.value) {
+    const shortName = customFrameOriginBody.value.zh.split(/[（(·/]/)[0]?.trim() || customFrameOriginBody.value.zh;
+    return `${shortName}惯性`;
+  }
+  return currentFrameInfo.value.shortZh;
+});
 
 // Compact Reference Frame menu (4 quick Principia/Inertial pills + dropdown for all 8)
 const frameMenuOpen = ref(false);
@@ -1101,6 +1330,13 @@ const activeRoute = computed<RoutePlan | null>(() => {
       hyperdriveClass: customHyperClass.value,
       includeGravityWells: includeGravityWells.value,
       enableGravityAssist: enableGravityAssist.value,
+      hohmannSpeedFactor: hohmannSpeedFactor.value,
+      originOrbitAltKm: originOrbitAltKm.value,
+      originOrbitEcc: originOrbitEcc.value,
+      originBurnAnomalyDeg: originBurnAnomalyDeg.value,
+      targetCaptureMode: targetCaptureMode.value,
+      targetOrbitAltKm: targetOrbitAltKm.value,
+      targetOrbitEcc: targetOrbitEcc.value,
       shipDeltaVOverrideKmS: shipAvailableDv.value,
       launchEpochMs: simEpochMs.value,
       nbodyParams: {
@@ -1115,6 +1351,9 @@ const activeRoute = computed<RoutePlan | null>(() => {
 
 // Active Navigation Simulation State
 const isNavigating = ref(false);
+const followShipNav = ref(false);
+const shareCopied = ref(false);
+let shareCopiedTimer: ReturnType<typeof setTimeout> | null = null;
 const flightProgress = ref(0);
 let navTimer: number | null = null;
 let lastSpokenStepIdx = -1;
@@ -1137,16 +1376,14 @@ const currentNavStepIcon = computed(() => {
   return 'rocket_launch';
 });
 
-const liveSpeedBeta = computed(() => {
-  if (!activeRoute.value) return 0;
-  if (activeRoute.value.mode === 'constant_accel') {
-    const tri = 1 - Math.abs(flightProgress.value - 0.5) * 2;
-    return activeRoute.value.peakBeta * Math.max(0.02, tri);
-  }
-  return activeRoute.value.peakBeta;
+const liveNavSample = computed(() => {
+  if (!activeRoute.value) return null;
+  return sampleRouteAtProgress(activeRoute.value, flightProgress.value, navLaunchEpochMs.value);
 });
 
-const liveSpeedKmS = computed(() => liveSpeedBeta.value * 299_792.458);
+const liveSpeedBeta = computed(() => liveNavSample.value?.speedBeta ?? 0);
+
+const liveSpeedKmS = computed(() => liveNavSample.value?.speedKmS ?? 0);
 
 const liveGamma = computed(() => {
   const b = liveSpeedBeta.value;
@@ -1187,6 +1424,13 @@ function startNavigation() {
       hyperdriveClass: customHyperClass.value,
       includeGravityWells: includeGravityWells.value,
       enableGravityAssist: enableGravityAssist.value,
+      hohmannSpeedFactor: hohmannSpeedFactor.value,
+      originOrbitAltKm: originOrbitAltKm.value,
+      originOrbitEcc: originOrbitEcc.value,
+      originBurnAnomalyDeg: originBurnAnomalyDeg.value,
+      targetCaptureMode: targetCaptureMode.value,
+      targetOrbitAltKm: targetOrbitAltKm.value,
+      targetOrbitEcc: targetOrbitEcc.value,
       shipDeltaVOverrideKmS: shipAvailableDv.value,
       launchEpochMs: navLaunchEpochMs.value,
       nbodyParams: {
@@ -1203,7 +1447,7 @@ function startNavigation() {
   lastSpokenStepIdx = -1;
   cockpitView.value = lockedRoute.peakBeta > 0.05;
   if (!cockpitView.value) {
-    mapRef.value?.focusCameraOnRoute();
+    void nextTick(() => mapRef.value?.focusCameraOnRoute(followShipNav.value ? 0.6 : 1.0));
   }
   speakZh(
     `导航开始。当前航天器 ${selectedShip.value.zh}，前往 ${lockedRoute.destination.zh}。`,
@@ -1216,11 +1460,12 @@ function startNavigation() {
     lastTs = now;
     flightProgress.value = Math.min(1, flightProgress.value + (dt * simSpeed.value) / 18);
 
-    // Sync planetary ephemeris clock to flight coordinate time during navigation!
+    // Sync planetary & exoplanet ephemeris clock to flight coordinate time during navigation!
     if (activeRoute.value) {
       simEpochMs.value =
         navLaunchEpochMs.value + flightProgress.value * activeRoute.value.coordTimeSec * 1000;
       updateSolarBodiesAtMs(solarBodies.value, simEpochMs.value);
+      updateExoplanetBodiesAtMs(exoplanetBodies.value, exoHostLookup, simEpochMs.value);
     }
 
     if (currentNavStepIdx.value !== lastSpokenStepIdx && currentNavStep.value) {
@@ -1241,14 +1486,22 @@ function startNavigation() {
 
 function stopNavigation() {
   isNavigating.value = false;
+  followShipNav.value = false;
   frozenNavRoute.value = null;
   planEpochMs.value = simEpochMs.value;
   cockpitView.value = false;
   if (navTimer !== null) cancelAnimationFrame(navTimer);
   navTimer = null;
-  mapRef.value?.focusCameraOnRoute();
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
+  }
+}
+
+function toggleFollowShipNav() {
+  cockpitView.value = false;
+  followShipNav.value = !followShipNav.value;
+  if (followShipNav.value) {
+    mapRef.value?.focusCameraOnRoute(0.55);
   }
 }
 
@@ -1263,6 +1516,146 @@ function cycleSimSpeed() {
   const speeds = [1, 5, 20];
   const idx = speeds.indexOf(simSpeed.value);
   simSpeed.value = speeds[(idx + 1) % speeds.length]!;
+}
+
+/**
+ * Build a compact shareable URL encoding the active route, spacecraft, reference frame, and orbit parameters.
+ */
+function buildShareUrl(): string {
+  const params = new URLSearchParams();
+  params.set('from', originId.value);
+  params.set('to', destId.value);
+  params.set('mode', propulsionMode.value);
+  params.set('ship', selectedShipId.value);
+  params.set('frame', referenceFrame.value);
+  if (referenceFrame.value === 'body_inertial') {
+    params.set('forig', customFrameOriginId.value);
+  }
+  if (viewMode.value === '2d') {
+    params.set('view', '2d');
+  }
+  if (propulsionMode.value === 'hohmann') {
+    if (hohmannSpeedFactor.value > 1.02) params.set('spd', hohmannSpeedFactor.value.toFixed(1));
+    if (originOrbitAltKm.value !== 200) params.set('oalt', String(originOrbitAltKm.value));
+    if (originOrbitEcc.value > 0.01) params.set('oecc', originOrbitEcc.value.toFixed(2));
+    if (originBurnAnomalyDeg.value > 0) params.set('onu', String(originBurnAnomalyDeg.value));
+    if (targetCaptureMode.value !== 'auto') params.set('cap', targetCaptureMode.value);
+    if (targetCaptureMode.value !== 'auto' && targetCaptureMode.value !== 'flyby') {
+      params.set('talt', String(targetOrbitAltKm.value));
+    }
+    if (targetCaptureMode.value === 'elliptical') {
+      params.set('tecc', targetOrbitEcc.value.toFixed(2));
+    }
+  } else if (propulsionMode.value === 'constant_accel') {
+    params.set('acc', customAccelG.value.toFixed(2));
+  } else if (propulsionMode.value === 'warp') {
+    params.set('warp', customWarp.value.toFixed(2));
+  } else if (propulsionMode.value === 'hyperspace') {
+    params.set('hyp', customHyperClass.value.toFixed(2));
+  }
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const isHash = window.location.hash.startsWith('#/');
+  return isHash ? `${base}#/?${params.toString()}` : `${base}?${params.toString()}`;
+}
+
+async function copyShareLink() {
+  const url = buildShareUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = url;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  // Also update browser address bar cleanly without reloading
+  window.history.replaceState(null, '', url);
+  shareCopied.value = true;
+  if (shareCopiedTimer) clearTimeout(shareCopiedTimer);
+  shareCopiedTimer = setTimeout(() => {
+    shareCopied.value = false;
+  }, 2200);
+}
+
+/**
+ * Parse shared URL query parameters (works for both ?... and #/?...) and restore the exact route & parameters.
+ */
+function applyRouteFromUrl(): boolean {
+  const hashQIdx = window.location.hash.indexOf('?');
+  const rawQuery =
+    hashQIdx >= 0 ? window.location.hash.slice(hashQIdx + 1) : window.location.search.replace(/^\?/, '');
+  if (!rawQuery) return false;
+
+  const params = new URLSearchParams(rawQuery);
+  if (!params.has('from') && !params.has('to') && !params.has('ship') && !params.has('frame')) {
+    return false;
+  }
+
+  const fromId = params.get('from');
+  if (fromId && allBodies.value.some((b) => b.id === fromId)) {
+    originId.value = fromId;
+  }
+  const toId = params.get('to');
+  if (toId && allBodies.value.some((b) => b.id === toId)) {
+    destId.value = toId;
+  }
+  const shipParam = params.get('ship');
+  if (shipParam && SHIP_ROSTER.some((s) => s.id === shipParam)) {
+    selectedShipId.value = shipParam;
+  }
+  const modeParam = params.get('mode') as PropulsionMode | null;
+  const validModes: PropulsionMode[] = [
+    'hohmann',
+    'nbody_maneuver',
+    'constant_accel',
+    'warp',
+    'hyperspace',
+    'wormhole',
+  ];
+  if (modeParam && validModes.includes(modeParam)) {
+    propulsionMode.value = modeParam;
+  }
+  const frameParam = params.get('frame') as ReferenceFrameId | null;
+  if (frameParam && REFERENCE_FRAMES.some((f) => f.id === frameParam)) {
+    referenceFrame.value = frameParam;
+  }
+  const forigParam = params.get('forig');
+  if (forigParam && allBodies.value.some((b) => b.id === forigParam)) {
+    customFrameOriginId.value = forigParam;
+  }
+  if (params.get('view') === '2d') viewMode.value = '2d';
+  else if (params.get('view') === '3d') viewMode.value = '3d';
+
+  const spd = Number(params.get('spd'));
+  if (Number.isFinite(spd) && spd >= 1 && spd <= 4) hohmannSpeedFactor.value = spd;
+  const oalt = Number(params.get('oalt'));
+  if (Number.isFinite(oalt) && oalt >= 150 && oalt <= 36000) originOrbitAltKm.value = oalt;
+  const oecc = Number(params.get('oecc'));
+  if (Number.isFinite(oecc) && oecc >= 0 && oecc <= 0.85) originOrbitEcc.value = oecc;
+  const onu = Number(params.get('onu'));
+  if (Number.isFinite(onu) && onu >= 0 && onu <= 180) originBurnAnomalyDeg.value = onu;
+
+  const cap = params.get('cap');
+  if (cap === 'auto' || cap === 'circular' || cap === 'elliptical' || cap === 'aerobrake' || cap === 'flyby') {
+    targetCaptureMode.value = cap;
+  }
+  const talt = Number(params.get('talt'));
+  if (Number.isFinite(talt) && talt >= 100 && talt <= 50000) targetOrbitAltKm.value = talt;
+  const tecc = Number(params.get('tecc'));
+  if (Number.isFinite(tecc) && tecc >= 0.05 && tecc <= 0.95) targetOrbitEcc.value = tecc;
+
+  const acc = Number(params.get('acc'));
+  if (Number.isFinite(acc) && acc > 0) customAccelG.value = acc;
+  const warp = Number(params.get('warp'));
+  if (Number.isFinite(warp) && warp >= 1 && warp < 10) customWarp.value = warp;
+  const hyp = Number(params.get('hyp'));
+  if (Number.isFinite(hyp) && hyp >= 0.2) customHyperClass.value = hyp;
+
+  return true;
 }
 
 // Search & Filtering
@@ -1355,6 +1748,19 @@ function ctxSwitchFrame(frameId: ReferenceFrameId) {
   if (contextMenu.value) {
     selectedBody.value = contextMenu.value.body;
   }
+  contextMenu.value = null;
+}
+
+function setAsCustomFrameOrigin(body: CelestialBody) {
+  customFrameOriginId.value = body.id;
+  referenceFrame.value = 'body_inertial';
+  selectedBody.value = body;
+  mapRef.value?.flyToBody(body);
+}
+
+function ctxSetFrameOrigin() {
+  if (!contextMenu.value) return;
+  setAsCustomFrameOrigin(contextMenu.value.body);
   contextMenu.value = null;
 }
 
@@ -1508,7 +1914,10 @@ const selectedFrameCoord = computed<[string, string, string]>(() => {
   const earth = solarBodies.value.find((b) => b.id === 'earth');
   const v = transformToFrame(selectedBody.value.posLy, referenceFrame.value, {
     earthPosLy: earth?.posLy ?? [AU_IN_LY, 0, 0],
+    timeMs: simEpochMs.value,
     shipPosLy: originBody.value?.posLy,
+    customOriginId: customFrameOriginId.value,
+    customOriginPosLy: customFrameOriginBody.value?.posLy,
   });
   if (cameraTelemetry.value.camDistLy < 0.05) {
     return [
@@ -1564,10 +1973,49 @@ type HygTuple = [
   number, // 15: featured (0|1)
 ];
 
+function updateBootSplash(pct: number, text: string) {
+  const bar = document.getElementById('boot-splash-bar');
+  const status = document.getElementById('boot-splash-status');
+  if (bar) bar.style.width = `${Math.max(8, Math.min(100, pct))}%`;
+  if (status) status.textContent = text;
+}
+
+function dismissBootSplash() {
+  const el = document.getElementById('astronav-boot-splash');
+  if (!el) return;
+  updateBootSplash(100, '星图与轨道引擎已就绪');
+  el.classList.add('is-ready');
+  setTimeout(() => el.remove(), 480);
+}
+
 onMounted(async () => {
   try {
+    updateBootSplash(22, '正在加载 54,000+ 真实 HYG 星表数据...');
     const res = await fetch('/data/stars-hyg.json');
-    const json = (await res.json()) as { format?: string; stars: Array<HygTuple | HygStarRaw> };
+    let rawText = '';
+    const totalBytes = Number(res.headers.get('content-length') || 0);
+    if (res.body && totalBytes > 0) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let received = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          received += value.byteLength;
+          rawText += decoder.decode(value, { stream: true });
+          const ratio = Math.min(1, received / totalBytes);
+          const mbDone = (received / 1_048_576).toFixed(1);
+          const mbAll = (totalBytes / 1_048_576).toFixed(1);
+          updateBootSplash(22 + ratio * 52, `正在下载星表数据 (${mbDone} / ${mbAll} MB)...`);
+        }
+      }
+      rawText += decoder.decode();
+    } else {
+      rawText = await res.text();
+    }
+    updateBootSplash(78, '正在解析星表与构建银河系 / 科幻星系模型...');
+    const json = JSON.parse(rawText) as { format?: string; stars: Array<HygTuple | HygStarRaw> };
     const realHyg: CelestialBody[] = [];
 
     if (json.format === 'tuple') {
@@ -1618,14 +2066,22 @@ onMounted(async () => {
     hygStars.value = [...realHyg, ...FAMOUS_GALACTIC_STARS, ...generateMilkyWaySectorStars(2500)];
 
     // Build real confirmed exoplanets & sci-fi movie planets orbiting their host stars!
+    updateBootSplash(92, '正在初始化 3D 场景与太阳系历表...');
     const hostPool = [...hygStars.value, ...deepSpaceBodies.value];
     exoHostLookup = new Map(hostPool.map((b) => [b.id, b]));
     exoplanetBodies.value = buildExoplanetBodies(hostPool, new Date(simEpochMs.value));
 
-    // Start focused on current/restored route!
-    setTimeout(() => mapRef.value?.focusCameraOnRoute(), 120);
+    // Restore shared route from URL query parameters if present (supports all 54k stars, exoplanets & sci-fi worlds!)
+    applyRouteFromUrl();
+
+    // Start focused on current/restored/shared route!
+    setTimeout(() => {
+      mapRef.value?.focusCameraOnRoute();
+      dismissBootSplash();
+    }, 140);
   } catch (err) {
     console.error('Failed to load HYG star catalog:', err);
+    dismissBootSplash();
   } finally {
     loadingStars.value = false;
   }

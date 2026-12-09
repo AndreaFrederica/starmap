@@ -1,5 +1,5 @@
 import type { ReferenceFrameId, ReferenceFrameInfo, Vec3 } from '@/types/astronomy';
-import { getSolarBodyPosAtMs, OBLIQUITY_J2000_RAD } from '@/data/solarSystem';
+import { getSolarBodyPosAtMs, isSolarSystemEphemerisBody, OBLIQUITY_J2000_RAD } from '@/data/solarSystem';
 
 export const REFERENCE_FRAMES: ReferenceFrameInfo[] = [
   {
@@ -19,6 +19,15 @@ export const REFERENCE_FRAMES: ReferenceFrameInfo[] = [
     description: '原点随地球平动但不随地球公转旋转，行星在天球上呈现经典的逆行本轮轨迹。',
     originLabel: '地球 (Earth)',
     planeLabel: '天球赤道惯性面',
+  },
+  {
+    id: 'body_inertial',
+    name: 'Body-Centered Inertial (Custom)',
+    zh: '任意星体中心惯性系',
+    shortZh: '星体惯性',
+    description: '以任意选定天体（行星/卫星/恒星/黑洞/星系）为坐标原点 (0,0,0) 建立惯性系，轨道与航线实时相对该天体平动展开。',
+    originLabel: '自定义天体',
+    planeLabel: '黄道惯性面 (J2000)',
   },
   {
     id: 'earth_moon_rotating',
@@ -92,6 +101,9 @@ export interface FrameContext {
   timeMs?: number | undefined;
   shipPosLy?: Vec3 | undefined;
   routeDirUnit?: Vec3 | undefined;
+  /** Custom origin body ID & ICRS position for body_inertial frame */
+  customOriginId?: string | undefined;
+  customOriginPosLy?: Vec3 | undefined;
 }
 
 /**
@@ -166,6 +178,16 @@ export function transformToFrame(
   if (frame === 'geocentric_equatorial') {
     const earth = ctx.timeMs !== undefined ? getSolarBodyPosAtMs('earth', tMs) : ctx.earthPosLy;
     return [x - earth[0], y - earth[1], z - earth[2]];
+  }
+
+  if (frame === 'body_inertial') {
+    let origin: Vec3;
+    if (ctx.customOriginId && isSolarSystemEphemerisBody(ctx.customOriginId)) {
+      origin = getSolarBodyPosAtMs(ctx.customOriginId, tMs);
+    } else {
+      origin = ctx.customOriginPosLy ?? ctx.earthPosLy;
+    }
+    return icrsToEcliptic([x - origin[0], y - origin[1], z - origin[2]]);
   }
 
   if (frame === 'heliocentric_ecliptic') {

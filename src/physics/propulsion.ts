@@ -22,6 +22,8 @@ import { computeNBodyManeuverRoute, type NBodyManeuverParams } from '@/physics/n
 
 const SEC_PER_YEAR = 365.25 * 86400;
 
+export type TargetCaptureMode = 'auto' | 'circular' | 'elliptical' | 'aerobrake' | 'flyby';
+
 export interface PlanOptions {
   /** Override acceleration in g for constant_accel mode */
   accelG?: number;
@@ -37,6 +39,20 @@ export interface PlanOptions {
   launchEpochMs?: number;
   /** Enable automatic Gravity Assist (Slingshot) multi-leg trajectory optimizer for Solar System transfers */
   enableGravityAssist?: boolean;
+  /** Fast Hohmann / High-Energy Transfer speedup factor (1.0 = classic minimum-energy Hohmann, >1.0 = faster Lambert/hyperbolic transfer at higher Δv) */
+  hohmannSpeedFactor?: number;
+  /** Departure parking orbit periapsis altitude above surface/cloud-tops in km (0 or undefined = body default) */
+  originOrbitAltKm?: number;
+  /** Departure parking orbit eccentricity (0..0.85; e.g. 0 = LEO circular, 0.7 = HEEO) */
+  originOrbitEcc?: number;
+  /** True anomaly (deg, 0..180) on departure parking orbit where departure burn occurs (0 = Pe max Oberth, 180 = Ap) */
+  originBurnAnomalyDeg?: number;
+  /** Target capture orbit mode at destination */
+  targetCaptureMode?: TargetCaptureMode;
+  /** Target capture periapsis altitude above surface/cloud-tops in km (0 or undefined = body default) */
+  targetOrbitAltKm?: number;
+  /** Target capture orbit eccentricity (0..0.95) used when targetCaptureMode === 'elliptical' */
+  targetOrbitEcc?: number;
   /** Manual KSP Maneuver Node parameters for nbody_maneuver mode */
   nbodyParams?: Omit<NBodyManeuverParams, 'launchEpochMs' | 'shipDeltaVOverrideKmS'>;
 }
@@ -100,6 +116,287 @@ function isSolarBody(body: CelestialBody): boolean {
   );
 }
 
+const GAS_GIANT_IDS = new Set(['jupiter', 'saturn', 'uranus', 'neptune']);
+const ATMOSPHERIC_BODY_IDS = new Set([
+  'earth',
+  'venus',
+  'mars',
+  'titan',
+  'jupiter',
+  'saturn',
+  'uranus',
+  'neptune',
+]);
+
+/**
+ * Helper: exact orbital radius r(ν), speed v_park(ν), and cos(flight-path angle γ) at true anomaly ν on an elliptical parking orbit.
+ */
+function getParkingOrbitStateAtAnomaly(
+  muKm3S2: number,
+  rPeriKm: number,
+  ecc: number,
+  nuRad: number,
+): { rKm: number; vParkKmS: number; cosGamma: number } {
+  const e = Math.max(0, Math.min(0.88, ecc));
+  const pKm = rPeriKm * (1 + e);
+  const denom = Math.max(0.08, 1 + e * Math.cos(nuRad));
+  const rKm = pKm / denom;
+  const vSq = Math.max(0, muKm3S2 * (2 / rKm - (1 - e) / rPeriKm));
+  const vParkKmS = Math.sqrt(vSq);
+  // Flight-path angle tan(γ) = e*sin(ν) / (1 + e*cos(ν)) -> cos(γ) = (1 + e*cos(ν)) / sqrt(1 + e^2 + 2e*cos(ν))
+  const cosGamma = denom / Math.sqrt(Math.max(1e-6, 1 + e * e + 2 * e * Math.cos(nuRad)));
+  return { rKm, vParkKmS, cosGamma };
+}
+
+/**
+ * Exact Oberth departure burn from any true anomaly ν (0=Pe, 180=Ap) on a circular or elliptical parking orbit around `body`.
+ */
+function computeOberthDepartureBurnKmS(
+  body: CelestialBody,
+  vInfKmS: number,
+  options?: Pick<PlanOptions, 'originOrbitAltKm' | 'originOrbitEcc' | 'originBurnAnomalyDeg'>,
+): number {
+  const orb = body.orbit;
+  if (!orb || orb.muKm3S2 <= 0) return vInfKmS;
+  const altKm =
+    options?.originOrbitAltKm !== undefined && options.originOrbitAltKm > 0
+      ? options.originOrbitAltKm
+      : orb.parkingAltKm;
+  const ecc = Math.max(0, Math.min(0.88, options?.originOrbitEcc ?? 0));
+  const nuRad = ((options?.originBurnAnomalyDeg ?? 0) * Math.PI) / 180;
+  const rPeri = orb.radiusKm + Math.max(5, altKm);
+  const { rKm, vParkKmS, cosGamma } = getParkingOrbitStateAtAnomaly(orb.muKm3S2, rPeri, ecc, nuRad);
+  const vHyp = Math.sqrt(vInfKmS * vInfKmS + (2 * orb.muKm3S2) / rKm);
+  return Math.sqrt(Math.max(0, vParkKmS * vParkKmS + vHyp * vHyp - 2 * vParkKmS * vHyp * cosGamma));
+}
+
+function buildLocalConicSpec(
+  body: CelestialBody,
+  vInfKmS: number,
+  burnDvKmS: number,
+  isDeparture: boolean,
+  options?: PlanOptions,
+  periAngleRad = 0,
+): NonNullable<RoutePlan['patchedConics']>['departure'] {
+  const orb = body.orbit;
+  if (!orb || orb.muKm3S2 <= 0) return undefined;
+  if (isDeparture) {
+    const periAltKm =
+      options?.originOrbitAltKm !== undefined && options.originOrbitAltKm > 0
+        ? options.originOrbitAltKm
+        : orb.parkingAltKm;
+    const ecc = Math.max(0, Math.min(0.88, options?.originOrbitEcc ?? 0));
+    const burnAnomalyDeg = Math.max(0, Math.min(180, options?.originBurnAnomalyDeg ?? 0));
+    return {
+      bodyId: body.id,
+      bodyZh: body.zh,
+      bodyRadiusKm: orb.radiusKm,
+      muKm3S2: orb.muKm3S2,
+      periAltKm,
+      ecc,
+      vInfKmS,
+      burnDvKmS,
+      isFlyby: false,
+      isDeparture: true,
+      periAngleRad,
+      burnAnomalyDeg,
+    };
+  }
+  const mode = options?.targetCaptureMode ?? 'auto';
+  const periAltKm =
+    options?.targetOrbitAltKm !== undefined && options.targetOrbitAltKm > 0
+      ? options.targetOrbitAltKm
+      : orb.parkingAltKm;
+  const ecc =
+    mode === 'elliptical'
+      ? Math.max(0, Math.min(0.95, options?.targetOrbitEcc ?? 0.65))
+      : mode === 'auto'
+        ? GAS_GIANT_IDS.has(body.id)
+          ? 0.85
+          : 0
+        : 0;
+  return {
+    bodyId: body.id,
+    bodyZh: body.zh,
+    bodyRadiusKm: orb.radiusKm,
+    muKm3S2: orb.muKm3S2,
+    periAltKm,
+    ecc,
+    vInfKmS,
+    burnDvKmS,
+    isFlyby: mode === 'flyby',
+    isDeparture: false,
+    periAngleRad,
+  };
+}
+
+/**
+ * Exact ICRS light-year offset of a point at true anomaly `nuRad` on a local parking/capture orbit conic.
+ * Ensures transfer trajectories start from the exact departure burn point (NOT the planet's center!)
+ * and arrive at the exact target periapsis Pe!
+ */
+function getConicPointOffsetIcrsLy(
+  conic: NonNullable<NonNullable<RoutePlan['patchedConics']>['departure']>,
+  nuRad: number,
+): Vec3 {
+  const rPeriKm = conic.bodyRadiusKm + Math.max(5, conic.periAltKm);
+  const pKm = rPeriKm * (1 + conic.ecc);
+  const rKm = pKm / Math.max(0.08, 1 + conic.ecc * Math.cos(nuRad));
+  const rLy = rKm / LY_IN_KM;
+  const ang = conic.periAngleRad + nuRad;
+  return eclipticToEquatorial([rLy * Math.cos(ang), rLy * Math.sin(ang), 0]);
+}
+
+/**
+ * Exact Oberth capture burn at `body` respecting user-configured target orbit parameters:
+ * - flyby: 0 km/s (no arrival capture burn)
+ * - circular: e = 0 circular orbit at target altitude
+ * - elliptical: user eccentricity (0..0.95) at target periapsis altitude
+ * - aerobrake: aerocapture on atmospheric worlds (~12% residual periapsis-raise Δv)
+ * - auto: e = 0.85 science capture for gas giants, e = 0 circular for rocky worlds
+ */
+function computeOberthCaptureBurnKmS(
+  body: CelestialBody,
+  vInfKmS: number,
+  options?: Pick<PlanOptions, 'targetCaptureMode' | 'targetOrbitAltKm' | 'targetOrbitEcc'>,
+): number {
+  const mode = options?.targetCaptureMode ?? 'auto';
+  if (mode === 'flyby') return 0;
+
+  const orb = body.orbit;
+  if (!orb || orb.muKm3S2 <= 0) return vInfKmS;
+  const altKm =
+    options?.targetOrbitAltKm !== undefined && options.targetOrbitAltKm > 0
+      ? options.targetOrbitAltKm
+      : orb.parkingAltKm;
+  const rPark = orb.radiusKm + Math.max(5, altKm);
+  const vHyp = Math.sqrt(vInfKmS * vInfKmS + (2 * orb.muKm3S2) / rPark);
+
+  let targetEcc = 0;
+  if (mode === 'elliptical') {
+    targetEcc = Math.max(0, Math.min(0.95, options?.targetOrbitEcc ?? 0.65));
+  } else if (mode === 'auto') {
+    targetEcc = GAS_GIANT_IDS.has(body.id) ? 0.85 : 0;
+  }
+  const vTargetPeri = Math.sqrt((orb.muKm3S2 * (1 + targetEcc)) / rPark);
+  const rawDv = Math.abs(vHyp - vTargetPeri);
+
+  if (mode === 'aerobrake' && ATMOSPHERIC_BODY_IDS.has(body.id)) {
+    // Aerocapture dissipates hyperbolic excess in upper atmosphere; only small periapsis-raise burn remains
+    return rawDv * 0.12;
+  }
+  return rawDv;
+}
+
+function describeCaptureMode(
+  body: CelestialBody,
+  options?: Pick<PlanOptions, 'targetCaptureMode' | 'targetOrbitAltKm' | 'targetOrbitEcc'>,
+): string {
+  const mode = options?.targetCaptureMode ?? 'auto';
+  if (mode === 'flyby') return '飞掠不制动 (0 km/s)';
+  const alt =
+    options?.targetOrbitAltKm !== undefined && options.targetOrbitAltKm > 0
+      ? options.targetOrbitAltKm
+      : (body.orbit?.parkingAltKm ?? 200);
+  if (mode === 'aerobrake') {
+    return ATMOSPHERIC_BODY_IDS.has(body.id)
+      ? `大气减速捕获 (${alt} km)`
+      : `目标无大气 · 常规捕获 (${alt} km)`;
+  }
+  if (mode === 'elliptical') {
+    const ecc = Math.max(0, Math.min(0.95, options?.targetOrbitEcc ?? 0.65));
+    return `椭圆捕获 (近心 ${alt} km · e=${ecc.toFixed(2)})`;
+  }
+  if (mode === 'circular') {
+    return `圆轨停泊 (${alt} km · e=0)`;
+  }
+  return GAS_GIANT_IDS.has(body.id)
+    ? `气态巨星椭圆捕获 (${alt} km · e=0.85)`
+    : `圆轨停泊 (${alt} km)`;
+}
+
+function resolveSolarHostPlanet(body: CelestialBody, allBodies: CelestialBody[]): CelestialBody {
+  if (body.orbit && body.orbit.parentId !== 'sol') {
+    const parent = allBodies.find((b) => b.id === body.orbit!.parentId);
+    if (parent) return parent;
+  }
+  return body;
+}
+
+/**
+ * 4th-order Runge-Kutta two-body ballistic propagator (km, km/s) around central gravity μ (km³/s²).
+ * Used to draw physically authentic post-flyby Keplerian / hyperbolic escape trajectories!
+ */
+function propagateTwoBodyPostFlybyKm(
+  r0Km: Vec3,
+  v0KmS: Vec3,
+  muKm3S2: number,
+  durationSec: number,
+  steps: number,
+): { positionsKm: Vec3[]; timesOffsetSec: number[] } {
+  const dt = durationSec / Math.max(1, steps);
+  const accel = (rx: number, ry: number, rz: number): Vec3 => {
+    const r2 = Math.max(1e4, rx * rx + ry * ry + rz * rz);
+    const invR3 = -muKm3S2 / (r2 * Math.sqrt(r2));
+    return [rx * invR3, ry * invR3, rz * invR3];
+  };
+
+  let rx = r0Km[0];
+  let ry = r0Km[1];
+  let rz = r0Km[2];
+  let vx = v0KmS[0];
+  let vy = v0KmS[1];
+  let vz = v0KmS[2];
+
+  const positionsKm: Vec3[] = [];
+  const timesOffsetSec: number[] = [];
+  const subSteps = 4;
+  const h = dt / subSteps;
+
+  for (let i = 1; i <= steps; i++) {
+    for (let s = 0; s < subSteps; s++) {
+      const a1 = accel(rx, ry, rz);
+      const k1x = vx;
+      const k1y = vy;
+      const k1z = vz;
+
+      const x2 = rx + 0.5 * h * k1x;
+      const y2 = ry + 0.5 * h * k1y;
+      const z2 = rz + 0.5 * h * k1z;
+      const vx2 = vx + 0.5 * h * a1[0];
+      const vy2 = vy + 0.5 * h * a1[1];
+      const vz2 = vz + 0.5 * h * a1[2];
+      const a2 = accel(x2, y2, z2);
+
+      const x3 = rx + 0.5 * h * vx2;
+      const y3 = ry + 0.5 * h * vy2;
+      const z3 = rz + 0.5 * h * vz2;
+      const vx3 = vx + 0.5 * h * a2[0];
+      const vy3 = vy + 0.5 * h * a2[1];
+      const vz3 = vz + 0.5 * h * a2[2];
+      const a3 = accel(x3, y3, z3);
+
+      const x4 = rx + h * vx3;
+      const y4 = ry + h * vy3;
+      const z4 = rz + h * vz3;
+      const vx4 = vx + h * a3[0];
+      const vy4 = vy + h * a3[1];
+      const vz4 = vz + h * a3[2];
+      const a4 = accel(x4, y4, z4);
+
+      rx += (h / 6) * (k1x + 2 * vx2 + 2 * vx3 + vx4);
+      ry += (h / 6) * (k1y + 2 * vy2 + 2 * vy3 + vy4);
+      rz += (h / 6) * (k1z + 2 * vz2 + 2 * vz3 + vz4);
+      vx += (h / 6) * (a1[0] + 2 * a2[0] + 2 * a3[0] + a4[0]);
+      vy += (h / 6) * (a1[1] + 2 * a2[1] + 2 * a3[1] + a4[1]);
+      vz += (h / 6) * (a1[2] + 2 * a2[2] + 2 * a3[2] + a4[2]);
+    }
+    positionsKm.push([rx, ry, rz]);
+    timesOffsetSec.push(i * dt);
+  }
+  return { positionsKm, timesOffsetSec };
+}
+
 /**
  * Helper: build a prograde 3D heliocentric transfer arc between two Solar System bodies
  * from bodyA(tStartMs) -> bodyB(tStartMs + durationSec * 1000).
@@ -110,7 +407,7 @@ function buildHeliocentricArc(
   tStartMs: number,
   durationSec: number,
   stepsN = 48,
-): { pts: Vec3[]; times: number[] } {
+): { pts: Vec3[]; times: number[]; speedsKmS: number[] } {
   const cosE = Math.cos(OBLIQUITY_J2000_RAD);
   const sinE = Math.sin(OBLIQUITY_J2000_RAD);
   const startIcrs = getSolarBodyPosAtMs(idA, tStartMs);
@@ -135,20 +432,34 @@ function buildHeliocentricArc(
   const aPlot = (rStart + rEnd) / 2;
   const pTrans = aPlot * (1 - eTrans * eTrans);
   const outward = rEnd >= rStart;
+  const aLegKm = aPlot * AU_IN_KM;
 
   const pts: Vec3[] = [];
-  const times: number[] = [];
+  const rList: number[] = [];
+  const speedsKmS: number[] = [];
   for (let i = 0; i <= stepsN; i++) {
     const f = i / stepsN;
     const nu = outward ? f * Math.PI : Math.PI + f * Math.PI;
     const r = pTrans / (1 + eTrans * Math.cos(nu));
+    rList.push(r);
+    const rKm = Math.max(1000, r * AU_IN_KM);
+    const vSq = Math.max(0.01, MU_SUN_KM3_S2 * (2 / rKm - 1 / aLegKm));
+    speedsKmS.push(Math.sqrt(vSq));
     const theta = startAngle + f * dTheta;
     const zEcl = ozEcl * (1 - f) + dzEcl * f;
     const eqAU = eclipticToEquatorial([r * Math.cos(theta), r * Math.sin(theta), zEcl]);
     pts.push([eqAU[0] * AU_IN_LY, eqAU[1] * AU_IN_LY, eqAU[2] * AU_IN_LY]);
-    times.push(f * durationSec);
   }
-  return { pts, times };
+  // Exact Kepler's Second Law swept-area timestamps (dt ∝ r² dθ)
+  const cumArea: number[] = [0];
+  for (let i = 1; i < rList.length; i++) {
+    const rPrev = rList[i - 1]!;
+    const rCurr = rList[i]!;
+    cumArea.push(cumArea[i - 1]! + 0.5 * (rPrev * rPrev + rCurr * rCurr));
+  }
+  const totalArea = cumArea[cumArea.length - 1] || 1;
+  const times = cumArea.map((a) => (a / totalArea) * durationSec);
+  return { pts, times, speedsKmS };
 }
 
 /**
@@ -224,14 +535,9 @@ function computeBestGravityAssistRoute(
       legVinfIn.push(Math.abs(vbCirc - vbTrans));
     }
 
-    // Departure burn from origin parking orbit (Oberth effect)
+    // Departure burn from origin parking orbit (respects user departure orbit altitude & eccentricity)
     const vInfDep = legVinfOut[0]!;
-    let dvDep = vInfDep;
-    if (includeWells && origin.orbit.muKm3S2 > 0) {
-      const rPark = origin.orbit.radiusKm + origin.orbit.parkingAltKm;
-      const vPark = Math.sqrt(origin.orbit.muKm3S2 / rPark);
-      dvDep = Math.abs(Math.sqrt(vInfDep * vInfDep + (2 * origin.orbit.muKm3S2) / rPark) - vPark);
-    }
+    const dvDep = includeWells ? computeOberthDepartureBurnKmS(origin, vInfDep, options) : vInfDep;
 
     // Evaluate each Gravity Assist flyby!
     let dvFlybyTotal = 0;
@@ -276,27 +582,24 @@ function computeBestGravityAssistRoute(
       });
     }
 
-    // Arrival capture burn at destination
+    // Arrival capture burn at destination (respects user target orbit settings)
     const vInfArr = legVinfIn[legVinfIn.length - 1]!;
-    let dvArr = vInfArr;
-    if (includeWells && destination.orbit.muKm3S2 > 0) {
-      const rPark = destination.orbit.radiusKm + destination.orbit.parkingAltKm;
-      const vPark = Math.sqrt(destination.orbit.muKm3S2 / rPark);
-      dvArr = Math.abs(Math.sqrt(vInfArr * vInfArr + (2 * destination.orbit.muKm3S2) / rPark) - vPark);
-    }
+    const dvArr = includeWells ? computeOberthCaptureBurnKmS(destination, vInfArr, options) : vInfArr;
 
     const totalDv = dvDep + dvFlybyTotal + dvArr;
     if (totalDv >= bestTotalDv) continue;
     bestTotalDv = totalDv;
 
-    // Build stitched multi-leg 3D trajectory with exact timestamps
+    // Build stitched multi-leg 3D trajectory with exact Kepler-2nd-Law timestamps & exact per-leg vis-viva speeds!
     const allPts: Vec3[] = [];
     const allTimes: number[] = [];
+    const allSpeeds: number[] = [];
     let cumTimeSec = 0;
     let firstFlybyPtIdx = 0;
+    let firstFlybyEpochMs = launchMs;
 
     for (let i = 0; i < seq.length - 1; i++) {
-      const { pts, times } = buildHeliocentricArc(
+      const { pts, times, speedsKmS } = buildHeliocentricArc(
         seq[i]!.id,
         seq[i + 1]!.id,
         launchMs + cumTimeSec * 1000,
@@ -306,11 +609,16 @@ function computeBestGravityAssistRoute(
       if (i > 0) {
         pts.shift();
         times.shift();
+        speedsKmS.shift();
       }
-      if (i === 0) firstFlybyPtIdx = pts.length - 1;
+      if (i === 0) {
+        firstFlybyPtIdx = pts.length - 1;
+        firstFlybyEpochMs = launchMs + legT[0]! * 1000;
+      }
       for (let k = 0; k < pts.length; k++) {
         allPts.push(pts[k]!);
         allTimes.push(cumTimeSec + times[k]!);
+        allSpeeds.push(speedsKmS[k]!);
       }
       cumTimeSec += legT[i]!;
     }
@@ -413,8 +721,17 @@ function computeBestGravityAssistRoute(
       },
       pointsLy: allPts,
       pointTimesSec: allTimes,
+      pointSpeedsKmS: allSpeeds,
       highlightIndex: firstFlybyPtIdx,
-      highlightLabel: `${flybyBodies[0]!.zh}引力弹弓 (+${flybyDetails[0]!.freeDvKmS.toFixed(1)} km/s)`,
+      highlightLabel: `${flybyBodies[0]!.zh}引力弹弓 (${new Date(firstFlybyEpochMs).getUTCFullYear()}-${String(new Date(firstFlybyEpochMs).getUTCMonth() + 1).padStart(2, '0')} · +${flybyDetails[0]!.freeDvKmS.toFixed(1)} km/s)`,
+      patchedConics: {
+        ...(buildLocalConicSpec(origin, vInfDep, dvDep, true, options, 0.4)
+          ? { departure: buildLocalConicSpec(origin, vInfDep, dvDep, true, options, 0.4)! }
+          : {}),
+        ...(buildLocalConicSpec(destination, vInfArr, dvArr, false, options, 2.35)
+          ? { arrival: buildLocalConicSpec(destination, vInfArr, dvArr, false, options, 2.35)! }
+          : {}),
+      },
       steps,
       color: '#10b981',
       notes: [
@@ -439,63 +756,251 @@ export function computeHohmannRoute(
   const shipDv = options.shipDeltaVOverrideKmS ?? computeShipDeltaVKmS(ship);
   const directDistLy = distanceLy(origin.posLy, destination.posLy);
   const includeWells = options.includeGravityWells ?? true;
+  const speedFactor = Math.max(1.0, Math.min(4.0, options.hohmannSpeedFactor ?? 1.0));
+  const isFastTransfer = speedFactor > 1.02;
   const notes: string[] = [];
 
-  // Special case: Earth <-> Moon transfer (geocentric Hohmann)
-  const isEarthMoon =
-    (origin.id === 'earth' && destination.id === 'moon') ||
-    (origin.id === 'moon' && destination.id === 'earth');
+  // Case A: Local Planet-Moon or Moon-Moon Hohmann / Fast Transfer around the same parent planet
+  // (covers Earth<->Moon, Jupiter<->Europa/Io/Ganymede/Callisto, Saturn<->Titan/Enceladus, Mars<->Phobos, Neptune<->Triton!)
+  const origParentId = origin.orbit?.parentId;
+  const destParentId = destination.orbit?.parentId;
+  const sharedPlanetId =
+    destParentId && destParentId === origin.id
+      ? origin.id
+      : origParentId && origParentId === destination.id
+        ? destination.id
+        : origParentId && origParentId !== 'sol' && origParentId === destParentId
+          ? origParentId
+          : null;
+  const sharedPlanet = sharedPlanetId
+    ? allBodies.find((b) => b.id === sharedPlanetId) ??
+      (origin.id === sharedPlanetId ? origin : destination.id === sharedPlanetId ? destination : null)
+    : null;
 
-  if (isEarthMoon) {
-    const muEarth = 398600.4418;
-    const r1 = 6371 + 200; // LEO 200 km
-    const r2 = 384400; // Lunar orbit
+  if (isSolarBody(origin) && isSolarBody(destination) && sharedPlanet && sharedPlanet.orbit && sharedPlanet.orbit.muKm3S2 > 0) {
+    const muParent = sharedPlanet.orbit.muKm3S2;
+    const origAltKm =
+      options.originOrbitAltKm !== undefined && options.originOrbitAltKm > 0
+        ? options.originOrbitAltKm
+        : sharedPlanet.orbit.parkingAltKm;
+    const origEcc = Math.max(0, Math.min(0.88, options.originOrbitEcc ?? 0));
+    const origNuRad = ((options.originBurnAnomalyDeg ?? 0) * Math.PI) / 180;
+    const rPeriParent = sharedPlanet.orbit.radiusKm + Math.max(5, origAltKm);
+    const parentParkState = getParkingOrbitStateAtAnomaly(muParent, rPeriParent, origEcc, origNuRad);
+
+    const r1 = origin.id === sharedPlanet.id ? parentParkState.rKm : (origin.orbit?.aAU ?? 0.00257) * AU_IN_KM;
+    const r2 = destination.id === sharedPlanet.id ? rPeriParent : (destination.orbit?.aAU ?? 0.00257) * AU_IN_KM;
     const aT = (r1 + r2) / 2;
-    const v1Circ = Math.sqrt(muEarth / r1);
-    const vTransPeri = Math.sqrt(muEarth * (2 / r1 - 1 / aT));
-    const dvTLI = Math.abs(vTransPeri - v1Circ); // ~3.13 km/s
+    const tHoh = Math.PI * Math.sqrt(Math.pow(aT, 3) / muParent);
+    const tTransfer = tHoh / speedFactor;
+    const vExtra = isFastTransfer
+      ? (Math.abs(r2 - r1) / tTransfer) * Math.sqrt(1 - 1 / (speedFactor * speedFactor))
+      : 0;
 
-    const vTransApo = Math.sqrt(muEarth * (2 / r2 - 1 / aT));
-    const vMoonOrb = Math.sqrt(muEarth / r2);
-    const vInfMoon = Math.abs(vMoonOrb - vTransApo);
-    const rLlo = 1737.4 + 100;
-    const muMoon = 4902.8;
-    const vHypPeri = Math.sqrt(vInfMoon * vInfMoon + (2 * muMoon) / rLlo);
-    const vLloCirc = Math.sqrt(muMoon / rLlo);
-    const dvLOI = Math.abs(vHypPeri - vLloCirc); // ~0.82 km/s
+    const vTrans1 = Math.sqrt(muParent * (2 / r1 - 1 / aT));
+    const vTrans1Fast = Math.hypot(vTrans1, 0.72 * vExtra);
+    const v1Circ = Math.sqrt(muParent / r1);
+    // Exact vector burn from user's departure orbit (r1, vPark, flight-path angle γ at true anomaly ν)
+    const vInfDep =
+      origin.id === sharedPlanet.id
+        ? Math.sqrt(
+            Math.max(
+              0,
+              parentParkState.vParkKmS * parentParkState.vParkKmS +
+                vTrans1Fast * vTrans1Fast -
+                2 * parentParkState.vParkKmS * vTrans1Fast * parentParkState.cosGamma,
+            ),
+          )
+        : Math.hypot(Math.abs(vTrans1 - v1Circ), 0.72 * vExtra);
 
-    const totalDv = dvTLI + dvLOI;
-    const tTransfer = Math.PI * Math.sqrt(Math.pow(aT, 3) / muEarth); // ~4.98 days
+    const vTrans2 = Math.sqrt(muParent * (2 / r2 - 1 / aT));
+    const v2Circ = Math.sqrt(muParent / r2);
+    const vInfArr = Math.hypot(Math.abs(v2Circ - vTrans2), 0.85 * vExtra);
+
+    // If departing from a moon, include Oberth escape from moon parking orbit; if from parent planet, vInfDep IS the exact burn Δv!
+    const dvDep =
+      includeWells && origin.id !== sharedPlanet.id
+        ? computeOberthDepartureBurnKmS(origin, vInfDep, options)
+        : vInfDep;
+    // If arriving at a moon, include Oberth capture into moon target orbit; if at parent planet, respect flyby/capture mode
+    const dvArr =
+      options.targetCaptureMode === 'flyby'
+        ? 0
+        : includeWells && destination.id !== sharedPlanet.id
+          ? computeOberthCaptureBurnKmS(destination, vInfArr, options)
+          : vInfArr;
+
+    const totalDv = dvDep + dvArr;
     const propNeeded = computePropellantNeededTons(ship, totalDv);
     const feasible = shipDv >= totalDv;
 
-    // Sample curved transfer arc between Earth and Moon
-    const pts: Vec3[] = [];
-    const mid = lerpVec3(origin.posLy, destination.posLy, 0.5);
-    const dir: Vec3 = [
-      destination.posLy[0] - origin.posLy[0],
-      destination.posLy[1] - origin.posLy[1],
-      destination.posLy[2] - origin.posLy[2],
-    ];
-    const perp: Vec3 = [-dir[1] * 0.35, dir[0] * 0.35, dir[2] * 0.1];
-    for (let i = 0; i <= 48; i++) {
-      const t = i / 48;
-      const arc = Math.sin(Math.PI * t);
-      pts.push([
-        origin.posLy[0] + dir[0] * t + perp[0] * arc,
-        origin.posLy[1] + dir[1] * t + perp[1] * arc,
-        origin.posLy[2] + dir[2] * t + perp[2] * arc,
-      ]);
-    }
-    void mid;
+    // Compute exact planet-centered Keplerian transfer ellipse directly from the departure burn point on the parking orbit
+    // to the arrival Pe point on the target capture orbit (zero artificial offset blending!)
+    const cosE = Math.cos(OBLIQUITY_J2000_RAD);
+    const sinE = Math.sin(OBLIQUITY_J2000_RAD);
+    const launchMs = options.launchEpochMs ?? Date.now();
+    const parentLaunch = getSolarBodyPosAtMs(sharedPlanet.id, launchMs);
+    const parentArrive = getSolarBodyPosAtMs(sharedPlanet.id, launchMs + tTransfer * 1000);
+    const origLaunch = getSolarBodyPosAtMs(origin.id, launchMs);
+    const destArrive = getSolarBodyPosAtMs(destination.id, launchMs + tTransfer * 1000);
 
-    const pathDistLy = directDistLy * 1.18;
-    notes.push('地月霍曼转移（含近地轨道 TLI 注入与近月轨道 LOI 捕获），与阿波罗计划地月转移轨道一致。');
+    const rawStartEq: Vec3 = [
+      origLaunch[0] - parentLaunch[0],
+      origLaunch[1] - parentLaunch[1],
+      origLaunch[2] - parentLaunch[2],
+    ];
+    const rawEndEq: Vec3 = [
+      destArrive[0] - parentArrive[0],
+      destArrive[1] - parentArrive[1],
+      destArrive[2] - parentArrive[2],
+    ];
+    const rawEndEcl: Vec3 = [
+      rawEndEq[0],
+      rawEndEq[1] * cosE + rawEndEq[2] * sinE,
+      -rawEndEq[1] * sinE + rawEndEq[2] * cosE,
+    ];
+    const endBaseAngle = Math.atan2(rawEndEcl[1], rawEndEcl[0]);
+    // Exact physical transfer sweep angle: 180° for standard Hohmann (1x), tighter ~100°–140° for fast high-energy transfers!
+    const targetSweep = Math.max(0.56 * Math.PI, Math.min(Math.PI, Math.PI / Math.pow(speedFactor, 0.42)));
+    // Align departure burn point exactly targetSweep behind arrival so the transfer conic leaves Pe 100% tangentially!
+    const depPeriAngle = endBaseAngle - targetSweep - origNuRad;
+    const arrPeriAngle = endBaseAngle;
+    const depConic = buildLocalConicSpec(origin, vInfDep, dvDep, true, options, depPeriAngle);
+    const arrConic = buildLocalConicSpec(destination, vInfArr, dvArr, false, options, arrPeriAngle);
+
+    const depBurnOffset: Vec3 = depConic
+      ? getConicPointOffsetIcrsLy(depConic, ((depConic.burnAnomalyDeg ?? 0) * Math.PI) / 180)
+      : [0, 0, 0];
+    const arrPeOffset: Vec3 = arrConic ? getConicPointOffsetIcrsLy(arrConic, 0) : [0, 0, 0];
+
+    const startRelEq: Vec3 = [
+      rawStartEq[0] + depBurnOffset[0],
+      rawStartEq[1] + depBurnOffset[1],
+      rawStartEq[2] + depBurnOffset[2],
+    ];
+    const endRelEq: Vec3 = [
+      rawEndEq[0] + arrPeOffset[0],
+      rawEndEq[1] + arrPeOffset[1],
+      rawEndEq[2] + arrPeOffset[2],
+    ];
+
+    // Convert true departure & arrival relative positions to parent ecliptic plane and solve EXACT tangential conic!
+    // r(ν) = rStart*(1 + eConic) / (1 + eConic*cos(ν)) for ν ∈ [0, dTheta] -> dr/dν = 0 at Pe (100% tangent, zero kink!)
+    const startEcl: Vec3 = [
+      startRelEq[0],
+      startRelEq[1] * cosE + startRelEq[2] * sinE,
+      -startRelEq[1] * sinE + startRelEq[2] * cosE,
+    ];
+    const endEcl: Vec3 = [
+      endRelEq[0],
+      endRelEq[1] * cosE + endRelEq[2] * sinE,
+      -endRelEq[1] * sinE + endRelEq[2] * cosE,
+    ];
+    const rStartLy = Math.hypot(startEcl[0], startEcl[1]) || r1 / LY_IN_KM;
+    const rEndLy = Math.hypot(endEcl[0], endEcl[1]) || r2 / LY_IN_KM;
+    const startAngle = Math.atan2(startEcl[1], startEcl[0]);
+    const endAngle = Math.atan2(endEcl[1], endEcl[0]);
+    let dTheta = ((endAngle - startAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+    if (dTheta < 0.52 * Math.PI || dTheta > 1.05 * Math.PI) dTheta = targetSweep;
+
+    const outward = rEndLy >= rStartLy;
+    const cosD = Math.cos(dTheta);
+    // Exact analytical conic eccentricity so r(0) = rStart, dr/dν(0) = 0 (tangent at Pe!), and r(dTheta) = rEnd!
+    const eConic = outward
+      ? (rEndLy - rStartLy) / Math.max(1e-12, rStartLy - rEndLy * cosD)
+      : (rStartLy - rEndLy) / Math.max(1e-12, rEndLy - rStartLy * cosD);
+    const pConic = outward ? rStartLy * (1 + eConic) : rEndLy * (1 + eConic);
+
+    const pts: Vec3[] = [];
+    const relPtsEq: Vec3[] = [];
+    const rList: number[] = [];
+    for (let i = 0; i <= 48; i++) {
+      const f = i / 48;
+      const nu = outward ? f * dTheta : (1 - f) * dTheta;
+      const r = pConic / Math.max(1e-6, 1 + eConic * Math.cos(nu));
+      rList.push(r);
+      const theta = startAngle + f * dTheta;
+      const zEcl = startEcl[2] * (1 - f) + endEcl[2] * f;
+      const relEq = eclipticToEquatorial([r * Math.cos(theta), r * Math.sin(theta), zEcl]);
+      relPtsEq.push(relEq);
+    }
+
+    // Exact Kepler's Second Law (dA/dt = const => dt ∝ r² dθ) so ship speed & position follow real orbital timing (no teleporting near Ap!)
+    const cumArea: number[] = [0];
+    for (let i = 1; i < rList.length; i++) {
+      const rPrev = rList[i - 1]!;
+      const rCurr = rList[i]!;
+      cumArea.push(cumArea[i - 1]! + 0.5 * (rPrev * rPrev + rCurr * rCurr));
+    }
+    const totalArea = cumArea[cumArea.length - 1] || 1;
+    const pointTimesSec: number[] = [];
+    for (let i = 0; i < relPtsEq.length; i++) {
+      const tSec = (cumArea[i]! / totalArea) * tTransfer;
+      pointTimesSec.push(tSec);
+      const relEq = relPtsEq[i]!;
+      const parentAtT = getSolarBodyPosAtMs(sharedPlanet.id, launchMs + tSec * 1000);
+      pts.push([parentAtT[0] + relEq[0], parentAtT[1] + relEq[1], parentAtT[2] + relEq[2]]);
+    }
+
+    const isFlyby = options.targetCaptureMode === 'flyby';
+    let totalMissionSec = tTransfer;
+    let flybyHighlightIdx: number | undefined;
+    let flybyHighlightLabel: string | undefined;
+
+    if (isFlyby && relPtsEq.length >= 2) {
+      flybyHighlightIdx = pts.length - 1;
+      flybyHighlightLabel = `${destination.zh} 飞掠 (v∞=${vInfArr.toFixed(2)} km/s)`;
+      const lastRel = relPtsEq[relPtsEq.length - 1]!;
+      const prevRel = relPtsEq[relPtsEq.length - 2]!;
+      const tan: Vec3 = [lastRel[0] - prevRel[0], lastRel[1] - prevRel[1], lastRel[2] - prevRel[2]];
+      const tanLen = Math.hypot(tan[0], tan[1], tan[2]) || 1;
+      const vPostSpeed = Math.hypot(vTrans2, 0.85 * vExtra);
+      const r0Km: Vec3 = [lastRel[0] * LY_IN_KM, lastRel[1] * LY_IN_KM, lastRel[2] * LY_IN_KM];
+      const v0KmS: Vec3 = [
+        (tan[0] / tanLen) * vPostSpeed,
+        (tan[1] / tanLen) * vPostSpeed,
+        (tan[2] / tanLen) * vPostSpeed,
+      ];
+      const postDurationSec = tTransfer * 0.65;
+      const post = propagateTwoBodyPostFlybyKm(r0Km, v0KmS, muParent, postDurationSec, 28);
+      for (let k = 0; k < post.positionsKm.length; k++) {
+        const pKm = post.positionsKm[k]!;
+        const tSec = tTransfer + post.timesOffsetSec[k]!;
+        const parentAtT = getSolarBodyPosAtMs(sharedPlanet.id, launchMs + tSec * 1000);
+        pts.push([
+          parentAtT[0] + pKm[0] / LY_IN_KM,
+          parentAtT[1] + pKm[1] / LY_IN_KM,
+          parentAtT[2] + pKm[2] / LY_IN_KM,
+        ]);
+        pointTimesSec.push(tSec);
+      }
+      totalMissionSec = tTransfer + postDurationSec;
+    }
+
+    const pathDistLy = directDistLy * (1 + 0.18 / speedFactor);
+    const isEM = sharedPlanet.id === 'earth';
+    notes.push(
+      isFlyby
+        ? `${sharedPlanet.zh}系飞掠轨道：在 ${(tTransfer / 86400).toFixed(1)} 天飞掠 ${destination.zh}（无捕获制动），随后沿母星引力场继续惯性滑行 ${((totalMissionSec - tTransfer) / 86400).toFixed(1)} 天。`
+        : isFastTransfer
+          ? `${sharedPlanet.zh}系快速高能转移（${speedFactor.toFixed(1)}× 提速）：将航程从 ${(tHoh / 86400).toFixed(1)} 天压缩至 ${(tTransfer / 86400).toFixed(1)} 天。`
+          : isEM
+            ? '地月霍曼转移（含近地轨道 TLI 注入与近月轨道 LOI 捕获），与阿波罗计划地月转移轨道一致。'
+            : `${sharedPlanet.zh}局部卫星系霍曼转移（以 ${sharedPlanet.zh} 引力常数 μ 精确计算停泊离轨与卫星捕获 Δv）。`,
+    );
 
     return {
       id: `hohmann-${origin.id}-${destination.id}`,
-      title: '霍曼转移轨道 · 地月经典',
-      subtitle: '最小能量椭圆转移 (TLI + LOI)',
+      title: isFlyby
+        ? `飞掠轨道 · ${sharedPlanet.zh}系${isFastTransfer ? ` ${speedFactor.toFixed(1)}×` : ''}`
+        : isFastTransfer
+          ? `快速高能转移 · ${sharedPlanet.zh}系 ${speedFactor.toFixed(1)}×`
+          : `霍曼转移轨道 · ${sharedPlanet.zh}局部系`,
+      subtitle: isFlyby
+        ? `到达飞掠 ${(tTransfer / 86400).toFixed(1)} 天 · 已绘出后续滑行轨迹`
+        : isFastTransfer
+          ? `高能双曲线直飞 · 省时 ${((tHoh - tTransfer) / 86400).toFixed(1)} 天`
+          : '最小能量椭圆转移 (离轨注入 + 近轨捕获)',
       mode: 'hohmann',
       origin,
       destination,
@@ -510,101 +1015,137 @@ export function computeHohmannRoute(
         ? `Δv 充裕（余量 ${(shipDv - totalDv).toFixed(2)} km/s）`
         : `Δv 不足，尚缺 ${(totalDv - shipDv).toFixed(2)} km/s`,
       propellantNeededTons: propNeeded,
-      coordTimeSec: tTransfer,
-      properTimeSec: tTransfer,
-      peakVelKmS: vTransPeri,
-      peakBeta: vTransPeri / C_KM_S,
+      coordTimeSec: totalMissionSec,
+      properTimeSec: totalMissionSec,
+      peakVelKmS: Math.hypot(Math.max(vTrans1, vTrans2), 0.72 * vExtra),
+      peakBeta: Math.hypot(Math.max(vTrans1, vTrans2), 0.72 * vExtra) / C_KM_S,
       peakGamma: 1,
       hohmannInfo: {
-        departureBurnKmS: dvTLI,
-        arrivalBurnKmS: dvLOI,
+        departureBurnKmS: dvDep,
+        arrivalBurnKmS: dvArr,
         planeChangeKmS: 0.05,
         semiMajorAxisAU: aT / AU_IN_KM,
         phaseAngleDeg: 115,
         synodicPeriodDays: 29.53,
       },
       pointsLy: pts,
-      pointTimesSec: sampleLinearTimes(pts.length, tTransfer),
+      pointTimesSec,
+      ...(flybyHighlightIdx !== undefined ? { highlightIndex: flybyHighlightIdx } : {}),
+      ...(flybyHighlightLabel ? { highlightLabel: flybyHighlightLabel } : {}),
+      patchedConics: {
+        ...(depConic ? { departure: depConic } : {}),
+        ...(arrConic ? { arrival: arrConic } : {}),
+      },
       steps: [
         {
-          label: `${origin.zh} 近地停泊轨道 TLI 点火`,
-          detail: `切向加速 Δv = ${dvTLI.toFixed(2)} km/s 进入地月转移椭圆`,
+          label: `${origin.zh} 停泊轨道转移注入点火`,
+          detail: `加速 Δv = ${dvDep.toFixed(2)} km/s 进入${isFastTransfer ? '高能快速' : '局部'}转移轨道`,
           distanceLy: 0,
           distanceKm: 0,
-          deltaVKmS: dvTLI,
+          deltaVKmS: dvDep,
           coordTimeSec: 360,
           properTimeSec: 360,
           kind: 'burn',
         },
         {
-          label: '地月无动力椭圆滑行',
-          detail: '沿近地点 200km → 远地点 384,400km 椭圆轨道滑行',
+          label: isFastTransfer ? `${sharedPlanet.zh}系高能快速滑行` : `${sharedPlanet.zh}系无动力椭圆滑行`,
+          detail: `沿 ${Math.round(r1).toLocaleString()} km → ${Math.round(r2).toLocaleString()} km 局部轨道滑行`,
           distanceLy: pathDistLy,
           distanceKm: pathDistLy * LY_IN_KM,
           deltaVKmS: 0,
-          coordTimeSec: tTransfer - 660,
-          properTimeSec: tTransfer - 660,
+          coordTimeSec: Math.max(60, tTransfer - 660),
+          properTimeSec: Math.max(60, tTransfer - 660),
           kind: 'coast',
         },
-        {
-          label: `${destination.zh} 近轨捕获制动 (LOI)`,
-          detail: `逆向制动 Δv = ${dvLOI.toFixed(2)} km/s 切入 100km 环月圆轨`,
-          distanceLy: 0,
-          distanceKm: 0,
-          deltaVKmS: dvLOI,
-          coordTimeSec: 300,
-          properTimeSec: 300,
-          kind: 'burn',
-        },
+        ...(isFlyby
+          ? [
+              {
+                label: `高速飞掠 ${destination.zh} (无制动)`,
+                detail: `飞掠相对速度 v∞ = ${vInfArr.toFixed(2)} km/s，不消耗捕获燃料，继续沿惯性轨道滑行`,
+                distanceLy: 0,
+                distanceKm: 0,
+                deltaVKmS: 0,
+                coordTimeSec: Math.max(60, totalMissionSec - tTransfer),
+                properTimeSec: Math.max(60, totalMissionSec - tTransfer),
+                kind: 'coast' as const,
+              },
+            ]
+          : [
+              {
+                label: `${destination.zh} 近轨捕获制动`,
+                detail: `逆向制动 Δv = ${dvArr.toFixed(2)} km/s 切入目标停泊圆轨`,
+                distanceLy: 0,
+                distanceKm: 0,
+                deltaVKmS: dvArr,
+                coordTimeSec: 300,
+                properTimeSec: 300,
+                kind: 'burn' as const,
+              },
+            ]),
       ],
-      color: '#38bdf8',
+      color: isFlyby ? '#a855f7' : isFastTransfer ? '#f59e0b' : '#38bdf8',
       notes,
     };
   }
 
-  // Interplanetary Heliocentric Hohmann Transfer
+  // Case B: Interplanetary Heliocentric Hohmann / Fast High-Energy Transfer (supports planets, dwarf planets, AND their moons!)
   if (isSolarBody(origin) && isSolarBody(destination) && origin.id !== 'sol' && destination.id !== 'sol') {
-    const r1AU = origin.orbit?.parentId === 'sol' ? origin.orbit.aAU : 1.0;
-    const r2AU = destination.orbit?.parentId === 'sol' ? destination.orbit.aAU : 1.0;
+    const origHost = resolveSolarHostPlanet(origin, allBodies);
+    const destHost = resolveSolarHostPlanet(destination, allBodies);
+    const r1AU = origHost.orbit?.aAU ?? 1.0;
+    const r2AU = destHost.orbit?.aAU ?? 1.0;
     const r1Km = r1AU * AU_IN_KM;
     const r2Km = r2AU * AU_IN_KM;
     const aTransferKm = (r1Km + r2Km) / 2;
     const aTransferAU = aTransferKm / AU_IN_KM;
+
+    const tHohSec = Math.PI * Math.sqrt(Math.pow(aTransferKm, 3) / MU_SUN_KM3_S2);
+    const tTransferSec = tHohSec / speedFactor;
+    const vExtra = isFastTransfer
+      ? (Math.abs(r2Km - r1Km) / tTransferSec) * Math.sqrt(1 - 1 / (speedFactor * speedFactor))
+      : 0;
 
     const v1Circ = Math.sqrt(MU_SUN_KM3_S2 / r1Km);
     const v2Circ = Math.sqrt(MU_SUN_KM3_S2 / r2Km);
     const vTrans1 = Math.sqrt(MU_SUN_KM3_S2 * (2 / r1Km - 1 / aTransferKm));
     const vTrans2 = Math.sqrt(MU_SUN_KM3_S2 * (2 / r2Km - 1 / aTransferKm));
 
-    const vInf1 = Math.abs(vTrans1 - v1Circ);
-    const vInf2 = Math.abs(v2Circ - vTrans2);
-
-    // Include Oberth effect departure from parking orbit & capture into destination parking orbit
-    let dv1 = vInf1;
-    let dv2 = vInf2;
-    if (includeWells && origin.orbit && origin.orbit.muKm3S2 > 0) {
-      const rPark = origin.orbit.radiusKm + origin.orbit.parkingAltKm;
-      const vPark = Math.sqrt(origin.orbit.muKm3S2 / rPark);
-      const vHyp = Math.sqrt(vInf1 * vInf1 + (2 * origin.orbit.muKm3S2) / rPark);
-      dv1 = Math.abs(vHyp - vPark);
-    }
-    if (includeWells && destination.orbit && destination.orbit.muKm3S2 > 0) {
-      const rPark = destination.orbit.radiusKm + destination.orbit.parkingAltKm;
-      const vPark = Math.sqrt(destination.orbit.muKm3S2 / rPark);
-      const vHyp = Math.sqrt(vInf2 * vInf2 + (2 * destination.orbit.muKm3S2) / rPark);
-      dv2 = Math.abs(vHyp - vPark);
-    }
-
-    // Inclination change estimate
+    // Inclination change combined vectorally into arrival/departure excess velocity (realistic combined burn, not double-counted!)
     const deltaIncRad =
-      (Math.abs((origin.orbit?.iDeg ?? 0) - (destination.orbit?.iDeg ?? 0)) * Math.PI) / 180;
-    const dvPlane = 2 * Math.min(vTrans1, vTrans2) * Math.sin(deltaIncRad / 2);
+      (Math.abs((origHost.orbit?.iDeg ?? 0) - (destHost.orbit?.iDeg ?? 0)) * Math.PI) / 180;
+    const vPlaneRaw = 2 * Math.min(vTrans1, vTrans2) * Math.sin(deltaIncRad / 2);
 
-    const totalDv = dv1 + dv2 + dvPlane;
-    const tTransferSec = Math.PI * Math.sqrt(Math.pow(aTransferKm, 3) / MU_SUN_KM3_S2);
+    const vInf1Hoh = Math.abs(vTrans1 - v1Circ);
+    const vInf2Hoh = Math.abs(v2Circ - vTrans2);
+    const vInf1 = isFastTransfer ? Math.hypot(vInf1Hoh, 0.72 * vExtra) : vInf1Hoh;
+    const vInf2Base = isFastTransfer ? Math.hypot(vInf2Hoh, 0.85 * vExtra) : vInf2Hoh;
+    const vInf2 = Math.hypot(vInf2Base, 0.55 * vPlaneRaw);
+    const dvPlane = Math.max(0, vInf2 - vInf2Base);
 
-    // If Automatic Gravity Assist is enabled, check if a planetary slingshot chain saves significant Δv!
-    if (options.enableGravityAssist && allBodies.length > 0) {
+    // Include Oberth effect departure from host parking orbit & target capture orbit settings
+    const dv1 = includeWells ? computeOberthDepartureBurnKmS(origHost, vInf1, options) : vInf1;
+    let dv2 = includeWells
+      ? computeOberthCaptureBurnKmS(destHost, vInf2, options)
+      : options.targetCaptureMode === 'flyby'
+        ? 0
+        : vInf2;
+    // If destination is a moon of another planet (e.g. Earth -> Europa / Titan), add realistic moon rendezvous & insertion Δv
+    if (
+      destination.id !== destHost.id &&
+      options.targetCaptureMode !== 'flyby' &&
+      includeWells &&
+      destination.orbit &&
+      destination.orbit.muKm3S2 > 0
+    ) {
+      dv2 += computeOberthCaptureBurnKmS(destination, 1.15, options);
+    }
+
+    const totalDv = dv1 + dv2;
+    const captureSummary = describeCaptureMode(destination, options);
+    notes.push(`目标轨道设定：${captureSummary}（到达制动 Δv = ${dv2.toFixed(2)} km/s）。`);
+
+    // If Automatic Gravity Assist is enabled (and user didn't request a fast direct sprint), check slingshot chains!
+    if (!isFastTransfer && options.enableGravityAssist && allBodies.length > 0) {
       const assistPlan = computeBestGravityAssistRoute(
         origin,
         destination,
@@ -623,13 +1164,38 @@ export function computeHohmannRoute(
       Math.abs(1 / T1 - 1 / T2) > 1e-6 ? 365.25 / Math.abs(1 / T1 - 1 / T2) : 0;
     const phaseAngleDeg = 180 * (1 - Math.pow((r1AU + r2AU) / (2 * r2AU), 1.5));
 
-    // Build 3D Heliocentric transfer ellipse from origin(t0) -> destination(t0 + tTransferSec)
-    // so the spacecraft leaves Earth at t=0 and intercepts Mars at its exact arrival position!
+    // Build 3D Heliocentric Keplerian transfer ellipse directly from the true departure burn position -> true arrival Pe position!
     const cosE = Math.cos(OBLIQUITY_J2000_RAD);
     const sinE = Math.sin(OBLIQUITY_J2000_RAD);
     const launchMs = options.launchEpochMs ?? Date.now();
-    const startIcrs = getSolarBodyPosAtMs(origin.id, launchMs);
-    const arriveIcrs = getSolarBodyPosAtMs(destination.id, launchMs + tTransferSec * 1000);
+    const rawStartIcrs = getSolarBodyPosAtMs(origin.id, launchMs);
+    const rawArriveIcrs = getSolarBodyPosAtMs(destination.id, launchMs + tTransferSec * 1000);
+
+    const rawStartAngle = Math.atan2(
+      rawStartIcrs[1] * cosE + rawStartIcrs[2] * sinE,
+      rawStartIcrs[0],
+    );
+    const rawEndAngle = Math.atan2(
+      rawArriveIcrs[1] * cosE + rawArriveIcrs[2] * sinE,
+      rawArriveIcrs[0],
+    );
+    const depConicB = buildLocalConicSpec(origHost, vInf1, dv1, true, options, rawStartAngle + Math.PI * 0.5);
+    const arrConicB = buildLocalConicSpec(destHost, vInf2, dv2, false, options, rawEndAngle - Math.PI * 0.4);
+    const depOffsetB: Vec3 = depConicB
+      ? getConicPointOffsetIcrsLy(depConicB, ((depConicB.burnAnomalyDeg ?? 0) * Math.PI) / 180)
+      : [0, 0, 0];
+    const arrOffsetB: Vec3 = arrConicB ? getConicPointOffsetIcrsLy(arrConicB, 0) : [0, 0, 0];
+
+    const startIcrs: Vec3 = [
+      rawStartIcrs[0] + depOffsetB[0],
+      rawStartIcrs[1] + depOffsetB[1],
+      rawStartIcrs[2] + depOffsetB[2],
+    ];
+    const arriveIcrs: Vec3 = [
+      rawArriveIcrs[0] + arrOffsetB[0],
+      rawArriveIcrs[1] + arrOffsetB[1],
+      rawArriveIcrs[2] + arrOffsetB[2],
+    ];
 
     const oxEcl = startIcrs[0] / AU_IN_LY;
     const oyEcl = (startIcrs[1] * cosE + startIcrs[2] * sinE) / AU_IN_LY;
@@ -643,9 +1209,10 @@ export function computeHohmannRoute(
     const rEnd = Math.hypot(dxEcl, dyEcl) || r2AU;
     const startAngle = Math.atan2(oyEcl, oxEcl);
     const endAngle = Math.atan2(dyEcl, dxEcl);
-    // Prograde (counter-clockwise) angular sweep in [0.45*pi, 1.85*pi]
+    // Fast transfers sweep a tighter direct chord; standard Hohmann sweeps ~180°
+    const minSweep = Math.max(0.18 * Math.PI, (0.45 * Math.PI) / speedFactor);
     let dTheta = ((endAngle - startAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
-    if (dTheta < 0.45 * Math.PI) dTheta += 2 * Math.PI;
+    if (dTheta < minSweep) dTheta += 2 * Math.PI;
 
     const eTrans = Math.abs(rEnd - rStart) / (rStart + rEnd);
     const aPlot = (rStart + rEnd) / 2;
@@ -653,15 +1220,78 @@ export function computeHohmannRoute(
     const outward = rEnd >= rStart;
 
     const pts: Vec3[] = [];
+    const eclPtsAU: Vec3[] = [];
+    const rListB: number[] = [];
     const stepsN = 80;
     for (let i = 0; i <= stepsN; i++) {
       const f = i / stepsN;
       const nu = outward ? f * Math.PI : Math.PI + f * Math.PI;
-      const r = pTrans / (1 + eTrans * Math.cos(nu));
+      const rHoh = pTrans / (1 + eTrans * Math.cos(nu));
+      // Fast high-energy transfers cut a straighter radial chord between rStart and rEnd
+      const rLin = rStart * (1 - f) + rEnd * f;
+      const fastBlend = isFastTransfer ? Math.min(0.65, (speedFactor - 1) * 0.25) : 0;
+      const r = rHoh * (1 - fastBlend) + rLin * fastBlend;
+      rListB.push(r);
       const theta = startAngle + f * dTheta;
       const zEcl = ozEcl * (1 - f) + dzEcl * f;
-      const eqAU = eclipticToEquatorial([r * Math.cos(theta), r * Math.sin(theta), zEcl]);
+      const eclAU: Vec3 = [r * Math.cos(theta), r * Math.sin(theta), zEcl];
+      eclPtsAU.push(eclAU);
+      const eqAU = eclipticToEquatorial(eclAU);
       pts.push([eqAU[0] * AU_IN_LY, eqAU[1] * AU_IN_LY, eqAU[2] * AU_IN_LY]);
+    }
+    // Exact Kepler's Second Law swept-area timestamps (dt ∝ r² dθ)
+    const cumAreaB: number[] = [0];
+    for (let i = 1; i < rListB.length; i++) {
+      const rPrev = rListB[i - 1]!;
+      const rCurr = rListB[i]!;
+      cumAreaB.push(cumAreaB[i - 1]! + 0.5 * (rPrev * rPrev + rCurr * rCurr));
+    }
+    const totalAreaB = cumAreaB[cumAreaB.length - 1] || 1;
+    const pointTimesSec: number[] = cumAreaB.map((a) => (a / totalAreaB) * tTransferSec);
+
+    const isFlyby = options.targetCaptureMode === 'flyby';
+    let totalMissionSec = tTransferSec;
+    let flybyHighlightIdx: number | undefined;
+    let flybyHighlightLabel: string | undefined;
+
+    if (isFlyby && eclPtsAU.length >= 2) {
+      flybyHighlightIdx = pts.length - 1;
+      flybyHighlightLabel = `${destination.zh} 飞掠 (v∞=${vInf2.toFixed(1)} km/s)`;
+
+      const lastEcl = eclPtsAU[eclPtsAU.length - 1]!;
+      const prevEcl = eclPtsAU[eclPtsAU.length - 2]!;
+      const tan: Vec3 = [lastEcl[0] - prevEcl[0], lastEcl[1] - prevEcl[1], lastEcl[2] - prevEcl[2]];
+      const tanLen = Math.hypot(tan[0], tan[1], tan[2]) || 1;
+      let ux = tan[0] / tanLen;
+      let uy = tan[1] / tanLen;
+      const uz = tan[2] / tanLen;
+
+      // Apply realistic hyperbolic gravity-assist bending angle from destination planet's gravity well
+      if (destHost.orbit && destHost.orbit.muKm3S2 > 0) {
+        const rp = destHost.orbit.radiusKm + Math.max(destHost.orbit.parkingAltKm * 3, destHost.orbit.radiusKm * 0.6);
+        const eHyp = 1 + (rp * vInf2 * vInf2) / Math.max(1, destHost.orbit.muKm3S2);
+        const deflectRad = Math.min(0.45, 2 * Math.asin(Math.min(0.95, 1 / eHyp)) * 0.45);
+        const cD = Math.cos(deflectRad);
+        const sD = Math.sin(deflectRad);
+        const rx = ux * cD - uy * sD;
+        const ry = ux * sD + uy * cD;
+        ux = rx;
+        uy = ry;
+      }
+
+      const vHelioPost = Math.hypot(vTrans2, 0.85 * vExtra);
+      const r0Km: Vec3 = [lastEcl[0] * AU_IN_KM, lastEcl[1] * AU_IN_KM, lastEcl[2] * AU_IN_KM];
+      const v0KmS: Vec3 = [ux * vHelioPost, uy * vHelioPost, uz * vHelioPost];
+      const postDurationSec = tTransferSec * 0.65;
+      const post = propagateTwoBodyPostFlybyKm(r0Km, v0KmS, MU_SUN_KM3_S2, postDurationSec, 40);
+
+      for (let k = 0; k < post.positionsKm.length; k++) {
+        const pKm = post.positionsKm[k]!;
+        const eqAU = eclipticToEquatorial([pKm[0] / AU_IN_KM, pKm[1] / AU_IN_KM, pKm[2] / AU_IN_KM]);
+        pts.push([eqAU[0] * AU_IN_LY, eqAU[1] * AU_IN_LY, eqAU[2] * AU_IN_LY]);
+        pointTimesSec.push(tTransferSec + post.timesOffsetSec[k]!);
+      }
+      totalMissionSec = tTransferSec + postDurationSec;
     }
 
     // Approximate semi-ellipse arc length (Ramanujan)
@@ -669,22 +1299,41 @@ export function computeHohmannRoute(
     const h = Math.pow(aTransferAU - bAU, 2) / Math.pow(aTransferAU + bAU, 2);
     const semiPerimeterAU =
       0.5 * Math.PI * (aTransferAU + bAU) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
-    const pathDistLy = semiPerimeterAU * AU_IN_LY;
+    const pathDistLy = semiPerimeterAU * AU_IN_LY * (1 - Math.min(0.28, (speedFactor - 1) * 0.09));
 
     const propNeeded = computePropellantNeededTons(ship, totalDv);
     const feasible = shipDv >= totalDv;
+    const peakVel = Math.hypot(Math.max(vTrans1, vTrans2), 0.72 * vExtra);
 
-    notes.push(
-      `日心霍曼转移半长轴 a = ${aTransferAU.toFixed(3)} AU，发射窗口会合周期约 ${synodicDays.toFixed(0)} 天，目标相位角 ${phaseAngleDeg.toFixed(1)}°。`,
-    );
+    if (isFlyby) {
+      notes.push(
+        `日心飞掠模式：经 ${(tTransferSec / 86400).toFixed(0)} 天高速飞掠 ${destination.zh}（无捕获制动），随后受太阳与目标行星引力偏转，继续沿日心惯性/逃逸轨道滑行 ${((totalMissionSec - tTransferSec) / 86400).toFixed(0)} 天！`,
+      );
+    } else if (isFastTransfer) {
+      notes.push(
+        `快速高能转移（${speedFactor.toFixed(1)}× 提速）：以额外燃料 Δv 换取航程大幅缩短，将标准霍曼 ${(tHohSec / 86400).toFixed(0)} 天压缩至 ${(tTransferSec / 86400).toFixed(0)} 天（省时 ${((tHohSec - tTransferSec) / 86400).toFixed(0)} 天），适合星舰三级或核动力飞船！`,
+      );
+    } else {
+      notes.push(
+        `日心霍曼转移半长轴 a = ${aTransferAU.toFixed(3)} AU，发射窗口会合周期约 ${synodicDays.toFixed(0)} 天，目标相位角 ${phaseAngleDeg.toFixed(1)}°。`,
+      );
+    }
     if (includeWells) {
       notes.push('已计入奥伯特效应（Oberth Effect）从停泊轨道出发及目标轨道捕获制动 Δv。');
     }
 
     return {
       id: `hohmann-${origin.id}-${destination.id}`,
-      title: '霍曼转移轨道 · 最小能量',
-      subtitle: `半长轴 ${aTransferAU.toFixed(2)} AU · 会合周期 ${synodicDays.toFixed(0)} 天`,
+      title: isFlyby
+        ? `日心飞掠轨道 · ${destination.zh}${isFastTransfer ? ` (${speedFactor.toFixed(1)}×)` : ''}`
+        : isFastTransfer
+          ? `快速高能转移 · ${speedFactor.toFixed(1)}× 提速`
+          : '霍曼转移轨道 · 最小能量',
+      subtitle: isFlyby
+        ? `到达飞掠 ${(tTransferSec / 86400).toFixed(0)} 天 · 已绘出飞掠后日心滑行轨迹`
+        : isFastTransfer
+          ? `较标准霍曼省 ${((tHohSec - tTransferSec) / 86400).toFixed(0)} 天 · 高能 Lambert 直飞`
+          : `半长轴 ${aTransferAU.toFixed(2)} AU · 会合周期 ${synodicDays.toFixed(0)} 天`,
       mode: 'hohmann',
       origin,
       destination,
@@ -697,12 +1346,12 @@ export function computeHohmannRoute(
       feasible,
       feasibilityNote: feasible
         ? `Δv 充裕（余量 ${(shipDv - totalDv).toFixed(2)} km/s）`
-        : `Δv 不足，尚缺 ${(totalDv - shipDv).toFixed(2)} km/s（需多级或引力弹弓）`,
+        : `Δv 不足，尚缺 ${(totalDv - shipDv).toFixed(2)} km/s（可调低提速倍率或换装核动力/三级星舰）`,
       propellantNeededTons: propNeeded,
-      coordTimeSec: tTransferSec,
-      properTimeSec: tTransferSec,
-      peakVelKmS: Math.max(vTrans1, vTrans2),
-      peakBeta: Math.max(vTrans1, vTrans2) / C_KM_S,
+      coordTimeSec: totalMissionSec,
+      properTimeSec: totalMissionSec,
+      peakVelKmS: peakVel,
+      peakBeta: peakVel / C_KM_S,
       peakGamma: 1,
       hohmannInfo: {
         departureBurnKmS: dv1,
@@ -713,10 +1362,16 @@ export function computeHohmannRoute(
         synodicPeriodDays: synodicDays,
       },
       pointsLy: pts,
-      pointTimesSec: sampleLinearTimes(pts.length, tTransferSec),
+      pointTimesSec,
+      ...(flybyHighlightIdx !== undefined ? { highlightIndex: flybyHighlightIdx } : {}),
+      ...(flybyHighlightLabel ? { highlightLabel: flybyHighlightLabel } : {}),
+      patchedConics: {
+        ...(depConicB ? { departure: depConicB } : {}),
+        ...(arrConicB ? { arrival: arrConicB } : {}),
+      },
       steps: [
         {
-          label: `${origin.zh} 停泊轨道切入点火`,
+          label: `${origin.zh} 停泊轨道${isFastTransfer ? '高能快速' : ''}切入点火`,
           detail: `双曲线超额速度 v∞ = ${vInf1.toFixed(2)} km/s，实需注入 Δv = ${dv1.toFixed(2)} km/s`,
           distanceLy: 0,
           distanceKm: 0,
@@ -740,8 +1395,8 @@ export function computeHohmannRoute(
             ]
           : []),
         {
-          label: '日心霍曼椭圆无动力滑行',
-          detail: `沿半长轴 ${aTransferAU.toFixed(3)} AU 椭圆轨道巡航至 180° 对侧交会点`,
+          label: '日心转移无动力滑行',
+          detail: `沿半长轴 ${aTransferAU.toFixed(3)} AU 转移轨道巡航至 ${destination.zh} 交会点`,
           distanceLy: pathDistLy,
           distanceKm: pathDistLy * LY_IN_KM,
           deltaVKmS: 0,
@@ -749,18 +1404,33 @@ export function computeHohmannRoute(
           properTimeSec: dvPlane > 0.05 ? tTransferSec * 0.5 - 1800 : tTransferSec - 1800,
           kind: 'coast',
         },
-        {
-          label: `${destination.zh} 捕获制动入轨`,
-          detail: `交会超额速度 v∞ = ${vInf2.toFixed(2)} km/s，轨道捕获制动 Δv = ${dv2.toFixed(2)} km/s`,
-          distanceLy: 0,
-          distanceKm: 0,
-          deltaVKmS: dv2,
-          coordTimeSec: 900,
-          properTimeSec: 900,
-          kind: 'burn',
-        },
+        ...(isFlyby
+          ? [
+              {
+                label: `高速飞掠 ${destination.zh} (无制动)`,
+                detail: `飞掠超额速度 v∞ = ${vInf2.toFixed(2)} km/s，受行星引力偏转后继续沿日心轨道滑行 ${((totalMissionSec - tTransferSec) / 86400).toFixed(0)} 天`,
+                distanceLy: 0,
+                distanceKm: 0,
+                deltaVKmS: 0,
+                coordTimeSec: Math.max(900, totalMissionSec - tTransferSec),
+                properTimeSec: Math.max(900, totalMissionSec - tTransferSec),
+                kind: 'coast' as const,
+              },
+            ]
+          : [
+              {
+                label: `${destination.zh} 捕获制动入轨`,
+                detail: `交会超额速度 v∞ = ${vInf2.toFixed(2)} km/s，轨道捕获制动 Δv = ${dv2.toFixed(2)} km/s`,
+                distanceLy: 0,
+                distanceKm: 0,
+                deltaVKmS: dv2,
+                coordTimeSec: 900,
+                properTimeSec: 900,
+                kind: 'burn' as const,
+              },
+            ]),
       ],
-      color: '#38bdf8',
+      color: isFlyby ? '#a855f7' : isFastTransfer ? '#f59e0b' : '#38bdf8',
       notes,
     };
   }
@@ -1551,4 +2221,169 @@ export function computeRoute(
     case 'wormhole':
       return computeWormholeRoute(origin, destination, ship, allBodies, wormholes);
   }
+}
+
+/**
+ * Sample exact spacecraft position, timestamp, and physical instantaneous speed along a RoutePlan
+ * using elapsed coordinate time `tNow = progress * coordTimeSec` against `pointTimesSec[]` (Kepler's 2nd Law!).
+ */
+export function sampleRouteAtProgress(
+  route: RoutePlan,
+  progress: number,
+  launchEpochMs: number,
+): {
+  posLy: Vec3;
+  tSec: number;
+  epochMs: number;
+  segIndex: number;
+  segFrac: number;
+  p0: Vec3;
+  p1: Vec3;
+  t0Ms: number;
+  t1Ms: number;
+  speedKmS: number;
+  speedBeta: number;
+} {
+  const pts = route.pointsLy;
+  const nPts = pts.length;
+  const pClamped = Math.max(0, Math.min(1, progress));
+  const totalSec = Math.max(1e-6, route.coordTimeSec);
+  const tNow = pClamped * totalSec;
+  const times = route.pointTimesSec;
+
+  if (nPts < 2) {
+    const p = pts[0] ?? route.origin.posLy;
+    return {
+      posLy: p,
+      tSec: tNow,
+      epochMs: launchEpochMs + tNow * 1000,
+      segIndex: 0,
+      segFrac: 0,
+      p0: p,
+      p1: p,
+      t0Ms: launchEpochMs,
+      t1Ms: launchEpochMs,
+      speedKmS: route.peakVelKmS,
+      speedBeta: route.peakBeta,
+    };
+  }
+
+  // Binary search pointTimesSec so motion obeys Kepler's 2nd Law (fast near Pe, slow near Ap!)
+  let i0: number;
+  let frac: number;
+  if (times && times.length === nPts) {
+    let lo = 0;
+    let hi = nPts - 2;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (times[mid]! <= tNow) lo = mid;
+      else hi = mid - 1;
+    }
+    i0 = lo;
+    const tA = times[i0]!;
+    const tB = times[i0 + 1]!;
+    frac = tB > tA + 1e-9 ? Math.max(0, Math.min(1, (tNow - tA) / (tB - tA))) : 0;
+  } else {
+    const fIdx = pClamped * (nPts - 1);
+    i0 = Math.min(nPts - 2, Math.floor(fIdx));
+    frac = fIdx - i0;
+  }
+
+  const p0 = pts[i0]!;
+  const p1 = pts[i0 + 1]!;
+  const posLy: Vec3 = [
+    p0[0] + (p1[0] - p0[0]) * frac,
+    p0[1] + (p1[1] - p0[1]) * frac,
+    p0[2] + (p1[2] - p0[2]) * frac,
+  ];
+  const t0Sec = times && times.length === nPts ? times[i0]! : (i0 / (nPts - 1)) * totalSec;
+  const t1Sec = times && times.length === nPts ? times[i0 + 1]! : ((i0 + 1) / (nPts - 1)) * totalSec;
+  const t0Ms = launchEpochMs + t0Sec * 1000;
+  const t1Ms = launchEpochMs + t1Sec * 1000;
+  const epochMs = launchEpochMs + tNow * 1000;
+
+  // Compute physical instantaneous speed: prefer exact precomputed per-point vis-viva / RK4 speed (strict energy conservation!)
+  let speedKmS = route.peakVelKmS;
+  let speedBeta = route.peakBeta;
+  const dtSeg = Math.abs(t1Sec - t0Sec);
+
+  if (route.pointSpeedsKmS && route.pointSpeedsKmS.length === nPts) {
+    const v0 = route.pointSpeedsKmS[i0]!;
+    const v1 = route.pointSpeedsKmS[i0 + 1]!;
+    speedKmS = v0 + (v1 - v0) * frac;
+    speedBeta = speedKmS / C_KM_S;
+  } else if (route.mode === 'constant_accel') {
+    const tri = 1 - Math.abs(pClamped - 0.5) * 2;
+    speedBeta = route.peakBeta * Math.max(0.02, tri);
+    speedKmS = speedBeta * C_KM_S;
+  } else if (route.mode === 'hohmann' && route.hohmannInfo) {
+    const orig = route.origin;
+    const dest = route.destination;
+    const sharedParentId =
+      dest.orbit?.parentId === orig.id
+        ? orig.id
+        : orig.orbit?.parentId === dest.id
+          ? dest.id
+          : orig.orbit?.parentId &&
+              orig.orbit.parentId !== 'sol' &&
+              orig.orbit.parentId === dest.orbit?.parentId
+            ? orig.orbit.parentId
+            : null;
+    const aKm = route.hohmannInfo.semiMajorAxisAU * AU_IN_KM;
+
+    if (sharedParentId && isSolarSystemEphemerisBody(sharedParentId)) {
+      const parentOrb = orig.id === sharedParentId ? orig.orbit : dest.id === sharedParentId ? dest.orbit : undefined;
+      const muParent = parentOrb?.muKm3S2 ?? (sharedParentId === 'earth' ? 398600.4418 : 0);
+      const rMinKm = (parentOrb?.radiusKm ?? 6371) + 100;
+      const parentAtT = getSolarBodyPosAtMs(sharedParentId, epochMs);
+      const rParentKm = Math.max(
+        rMinKm,
+        Math.hypot(posLy[0] - parentAtT[0], posLy[1] - parentAtT[1], posLy[2] - parentAtT[2]) * LY_IN_KM,
+      );
+      const val = muParent > 0 ? muParent * (2 / rParentKm - 1 / Math.max(1, aKm)) : 0;
+      if (val > 0) {
+        speedKmS = Math.sqrt(val);
+        speedBeta = speedKmS / C_KM_S;
+      } else if (dtSeg > 1e-3) {
+        const p0P = getSolarBodyPosAtMs(sharedParentId, t0Ms);
+        const p1P = getSolarBodyPosAtMs(sharedParentId, t1Ms);
+        speedKmS =
+          (Math.hypot(
+            p1[0] - p1P[0] - (p0[0] - p0P[0]),
+            p1[1] - p1P[1] - (p0[1] - p0P[1]),
+            p1[2] - p1P[2] - (p0[2] - p0P[2]),
+          ) *
+            LY_IN_KM) /
+          dtSeg;
+        speedBeta = speedKmS / C_KM_S;
+      }
+    } else {
+      const rSunKm = Math.max(1000, Math.hypot(posLy[0], posLy[1], posLy[2]) * LY_IN_KM);
+      const val = MU_SUN_KM3_S2 * (2 / rSunKm - 1 / Math.max(1, aKm));
+      if (val > 0 && !route.patchedConics?.arrival?.isFlyby) {
+        speedKmS = Math.sqrt(val);
+        speedBeta = speedKmS / C_KM_S;
+      } else if (dtSeg > 1e-3) {
+        speedKmS = (Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) * LY_IN_KM) / dtSeg;
+        speedBeta = speedKmS / C_KM_S;
+      }
+    }
+  } else if (route.mode === 'nbody_maneuver' && dtSeg > 1e-3) {
+    speedKmS = (Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) * LY_IN_KM) / dtSeg;
+    speedBeta = speedKmS / C_KM_S;
+  }
+
+  return {
+    posLy,
+    tSec: tNow,
+    epochMs,
+    segIndex: i0,
+    segFrac: frac,
+    p0,
+    p1,
+    t0Ms,
+    t1Ms,
+    speedKmS,
+    speedBeta,
+  };
 }

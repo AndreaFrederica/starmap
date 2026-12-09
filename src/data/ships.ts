@@ -18,10 +18,10 @@ export function computeShipDeltaVKmS(
   let dry = Math.max(0.001, ship.dryMassTons);
   let prop = ship.propellantMassTons;
   let bonusDv = 0;
+  let pay = 0;
 
   if (ship.orbitalDepot) {
-    const pay = payloadTons ?? ship.orbitalDepot.defaultPayloadTons;
-    dry += Math.max(0, pay);
+    pay = Math.max(0, payloadTons ?? ship.orbitalDepot.defaultPayloadTons);
     if (depotMode === 'none') {
       prop = ship.orbitalDepot.unrefueledPropTons;
     } else if (depotMode === 'heeo_depot') {
@@ -29,6 +29,20 @@ export function computeShipDeltaVKmS(
     }
   }
 
+  // Exact 2-stage Tsiolkovsky equation when an expendable kick stage is carried inside the cargo bay
+  if (ship.kickStage) {
+    const kickWet = ship.kickStage.dryMassTons + ship.kickStage.propellantMassTons;
+    const stage1Final = dry + kickWet + pay;
+    const stage1Init = stage1Final + prop;
+    const dv1 = ship.exhaustVelKmS * Math.log(stage1Init / stage1Final) + bonusDv;
+
+    const stage2Final = Math.max(0.001, ship.kickStage.dryMassTons + pay);
+    const stage2Init = stage2Final + ship.kickStage.propellantMassTons;
+    const dv2 = ship.kickStage.exhaustVelKmS * Math.log(stage2Init / stage2Final);
+    return dv1 + dv2;
+  }
+
+  dry += pay;
   const m0 = dry + prop;
   const massRatio = m0 / dry;
   return ship.exhaustVelKmS * Math.log(massRatio) + bonusDv;
@@ -57,6 +71,204 @@ export const SHIP_ROSTER: ShipSpec[] = [
     wormholeCapable: false,
     accentColor: '#94a3b8',
     badge: '现实',
+  },
+  {
+    id: 'cz5-heavy',
+    name: 'Long March 5 (CZ-5 · YF-75D LH2 Upper Stage)',
+    zh: '长征五号 CZ-5 (胖五 · 天问/嫦娥现役重型)',
+    franchise: '中国航天 CASC 现役旗舰 (2016–至今)',
+    era: 'realistic',
+    tagline: '中国现役最强重型火箭 · 发射天问一号火星与嫦娥五/六号采样返回',
+    description:
+      '中国现役主力大型低温运载火箭（LEO 25 t、GTO 14 t、地月转移 8.2 t、火星转移 5 t），二级搭载双台 YF-75D 膨胀循环液氢液氧引擎（比冲 442.6 s），配合探测器轨控级可提供约 6.9 km/s 深空转移 Δv，成功执行天问一号火星环绕着陆与嫦娥五/六号月球采样返回任务。',
+    dryMassTons: 5.5,
+    propellantMassTons: 21.5,
+    exhaustVelKmS: 4.342, // 442.6s YF-75D LH2/LOX
+    ispSec: 443,
+    cruiseAccelG: 0.75,
+    maxAccelG: 3.2,
+    maxSublightBeta: 0.00005,
+    supportedModes: ['hohmann', 'nbody_maneuver', 'constant_accel'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    accentColor: '#dc2626',
+    badge: '现役 · 中国',
+  },
+  {
+    id: 'falcon-heavy',
+    name: 'SpaceX Falcon Heavy (Expendable Deep Space)',
+    zh: 'SpaceX 猎鹰重型 Falcon Heavy (现役深空主力)',
+    franchise: 'SpaceX 现役重型火箭 (2018–至今)',
+    era: 'realistic',
+    tagline: '27 台梅林引擎并联 · 发射欧罗巴快船与灵神星探测器',
+    description:
+      '全球现役高频率超重型运载火箭（全一次性 LEO 63.8 t、火星转移 16.8 t）。在完全一次性深空发射模式下，二级真空梅林（M-Vac，348 s）携带充裕余油入轨，可为 6 吨级木星/小行星探测器提供 ~7.65 km/s 逃逸 Δv。',
+    dryMassTons: 10.0,
+    propellantMassTons: 84.0,
+    exhaustVelKmS: 3.414, // 348s Merlin 1D Vacuum
+    ispSec: 348,
+    cruiseAccelG: 1.0,
+    maxAccelG: 4.0,
+    maxSublightBeta: 0.00006,
+    supportedModes: ['hohmann', 'nbody_maneuver', 'constant_accel'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    accentColor: '#cbd5e1',
+    badge: '现役 · 重型',
+  },
+  {
+    id: 'falcon-9',
+    name: 'SpaceX Falcon 9 Block 5',
+    zh: 'SpaceX 猎鹰 9 号 (Block 5 · 现役复用主力)',
+    franchise: 'SpaceX 现役主力火箭 (2010–至今)',
+    era: 'realistic',
+    tagline: '全球发射次数最多的可回收火箭 · 发射 DART / 商业月球着陆器',
+    description:
+      '现代航天主力复用运载火箭（LEO 17.5–22.8 t），二级采用真空梅林 1D 引擎（比冲 348 s），可执行地球同步转移、地月弹道转移（TLI）及近地小行星撞击测试（DART）等任务（可用 Δv ≈ 4.5 km/s）。',
+    dryMassTons: 8.0,
+    propellantMassTons: 22.0,
+    exhaustVelKmS: 3.414,
+    ispSec: 348,
+    cruiseAccelG: 0.9,
+    maxAccelG: 3.8,
+    maxSublightBeta: 0.00004,
+    supportedModes: ['hohmann', 'nbody_maneuver'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    accentColor: '#94a3b8',
+    badge: '现役 · 主力',
+  },
+  {
+    id: 'sls-artemis',
+    name: 'NASA SLS Block 1B (Artemis · EUS + Orion)',
+    zh: 'NASA SLS 重型火箭 (阿尔忒弥斯载人登月)',
+    franchise: 'NASA 现役超重型火箭 (2022–至今)',
+    era: 'realistic',
+    tagline: 'RS-25 液氢芯级 + EUS 四发 RL10 探索上面级 · 载人重返月球',
+    description:
+      'NASA 阿尔忒弥斯计划现役超重型运载火箭（LEO 95–105 t、地月转移 38–42 t），探索上面级（EUS）配备 4 台 RL10C-3 液氢液氧引擎（比冲 460 s），可一次性将 26.5 吨猎户座载人飞船推入地月转移轨道（总 Δv ≈ 6.5 km/s）。',
+    dryMassTons: 40.5,
+    propellantMassTons: 129.0,
+    exhaustVelKmS: 4.512, // 460s 4x RL10C-3 EUS
+    ispSec: 460,
+    cruiseAccelG: 0.65,
+    maxAccelG: 3.0,
+    maxSublightBeta: 0.00005,
+    supportedModes: ['hohmann', 'nbody_maneuver', 'constant_accel'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    accentColor: '#f97316',
+    badge: '现役 · 登月',
+  },
+  {
+    id: 'vulcan-centaur',
+    name: 'ULA Vulcan Centaur VC6',
+    zh: 'ULA 火神半人马座 Vulcan Centaur (高能液氢上面级)',
+    franchise: 'ULA 现役重型火箭 (2024–至今)',
+    era: 'realistic',
+    tagline: '双 BE-4 甲烷芯级 + 半人马座 V 高能液氢上面级 · 擅长高 C3 深空直飞',
+    description:
+      '美国联合发射联盟新一代现役主力火箭（LEO 27.2 t、GTO 14.5 t），凭借极高干质比的半人马座 V（Centaur V，双台 RL10C 引擎，比冲 454 s），在高能深空逃逸（C3）任务中表现卓越，可用深空转移 Δv 高达 8.0 km/s。',
+    dryMassTons: 9.5,
+    propellantMassTons: 48.0,
+    exhaustVelKmS: 4.452, // 453.8s Centaur V RL10C
+    ispSec: 454,
+    cruiseAccelG: 0.7,
+    maxAccelG: 3.5,
+    maxSublightBeta: 0.00006,
+    supportedModes: ['hohmann', 'nbody_maneuver', 'constant_accel'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    accentColor: '#0284c7',
+    badge: '现役 · ULA',
+  },
+  {
+    id: 'ariane-64',
+    name: 'ESA Ariane 64 (Vinci LH2 Upper Stage)',
+    zh: '欧空局 阿丽亚娜 6 号 Ariane 64 (现役欧洲重型)',
+    franchise: 'ESA / Arianespace 现役重型 (2024–至今)',
+    era: 'realistic',
+    tagline: '四助推重型构型 + Vinci 可多次重启膨胀循环液氢上面级',
+    description:
+      '欧洲航天局新一代现役主力重型运载火箭（LEO 21.6 t、GTO 11.5 t），上面级搭载高比冲 Vinci 膨胀循环液氢引擎（457 s，支持多次太空重启），可执行复杂深空与拉格朗日点部署任务（可用 Δv ≈ 6.6 km/s）。',
+    dryMassTons: 9.2,
+    propellantMassTons: 31.0,
+    exhaustVelKmS: 4.483, // 457s Vinci
+    ispSec: 457,
+    cruiseAccelG: 0.55,
+    maxAccelG: 3.0,
+    maxSublightBeta: 0.00005,
+    supportedModes: ['hohmann', 'nbody_maneuver'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    accentColor: '#3b82f6',
+    badge: '现役 · 欧洲',
+  },
+  {
+    id: 'jaxa-h3',
+    name: 'JAXA H3-24L (LE-5B-3 LH2 Upper Stage)',
+    zh: '日本 H3-24L 重型火箭 (火星卫星采样 MMX 运载)',
+    franchise: 'JAXA 现役主力火箭 (2024–至今)',
+    era: 'realistic',
+    tagline: '全液氢低温架构 · 承担火星卫星采样返回（MMX）与探月任务',
+    description:
+      '日本宇宙航空研究开发机构现役旗舰运载火箭，芯级采用膨胀排放循环 LE-9，二级搭载高可靠 LE-5B-3 液氢液氧引擎（比冲 448 s），专为地球同步、地月及火星火卫一采样返回任务打造（可用 Δv ≈ 6.3 km/s）。',
+    dryMassTons: 7.5,
+    propellantMassTons: 24.0,
+    exhaustVelKmS: 4.395, // 448s LE-5B-3
+    ispSec: 448,
+    cruiseAccelG: 0.6,
+    maxAccelG: 3.2,
+    maxSublightBeta: 0.00005,
+    supportedModes: ['hohmann', 'nbody_maneuver'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    accentColor: '#f43f5e',
+    badge: '现役 · 日本',
+  },
+  {
+    id: 'angara-a5',
+    name: 'Roscosmos Angara A5 + Briz-M / Orion',
+    zh: '俄罗斯 安加拉 A5 (现役重型 · 微风-M/猎户座上面级)',
+    franchise: 'Roscosmos 现役重型火箭 (2014–至今)',
+    era: 'realistic',
+    tagline: '模块化通用芯级 URM · 接替质子号承担高轨与探月发射',
+    description:
+      '俄罗斯新一代现役环保重型运载火箭（LEO 24.5 t），采用 5 枚液氧煤油 RD-191 通用芯级并联，配合可多次点火的微风-M / 猎户座上面级执行高轨与地月转移任务（可用 Δv ≈ 5.4 km/s）。',
+    dryMassTons: 6.5,
+    propellantMassTons: 22.0,
+    exhaustVelKmS: 3.65,
+    ispSec: 372,
+    cruiseAccelG: 0.5,
+    maxAccelG: 3.0,
+    maxSublightBeta: 0.00004,
+    supportedModes: ['hohmann', 'nbody_maneuver'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    accentColor: '#64748b',
+    badge: '现役 · 俄航天',
+  },
+  {
+    id: 'isro-lvm3',
+    name: 'ISRO LVM3 (Chandrayaan-3 Cryogenic Upper Stage)',
+    zh: '印度 LVM3 重型火箭 (月船三号南极着陆运载)',
+    franchise: 'ISRO 现役主力火箭 (2017–至今)',
+    era: 'realistic',
+    tagline: 'CE-20 液氢低温上面级 · 成功护送月船三号软着陆月球南极',
+    description:
+      '印度空间研究组织现役最强运载火箭（LEO 8–10 t、GTO 4 t），三级搭载本土研发的 CE-20 液氢液氧引擎（比冲 442 s），配合多圈远地点变轨成功完成月船三号月球南极着陆任务（可用 Δv ≈ 5.35 km/s）。',
+    dryMassTons: 7.8,
+    propellantMassTons: 19.0,
+    exhaustVelKmS: 4.336, // 442s CE-20
+    ispSec: 442,
+    cruiseAccelG: 0.55,
+    maxAccelG: 3.0,
+    maxSublightBeta: 0.00004,
+    supportedModes: ['hohmann', 'nbody_maneuver'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    accentColor: '#f59e0b',
+    badge: '现役 · 印度',
   },
   {
     id: 'starship-v3',
@@ -115,6 +327,173 @@ export const SHIP_ROSTER: ShipSpec[] = [
     },
     accentColor: '#38bdf8',
     badge: '现实 V4',
+  },
+  {
+    id: 'starship-kick-stage',
+    name: 'SpaceX Starship V4 + Expendable LH2 Kick Stage',
+    zh: 'SpaceX 星舰 V4 + 舱内一次性上面级 (深空特快)',
+    franchise: 'SpaceX 深空概念架构 (二级 + 舱内三级)',
+    era: 'realistic',
+    tagline: '星舰满油加速 + 舱内释放百吨级一次性液氢上面级 · Δv 16–21 km/s',
+    description:
+      '设想中的终极化学深空构型：由 9 引擎星舰 V4 经在轨油库满油补给后先提供 ~9.4 km/s 加速，随后打开 9 米整流罩舱门释放内置的 100 吨级一次性液氢液氧高能上面级（比冲 460 s，干重 8.5 t），二次点火再叠加 7–10 km/s Δv！总 Δv 达 16.5–21.7 km/s，可实现 90 天火星快速直飞或木星/土星/天王星直达。',
+    dryMassTons: 115,
+    propellantMassTons: 2560,
+    exhaustVelKmS: 3.756,
+    ispSec: 383,
+    cruiseAccelG: 1.25,
+    maxAccelG: 4.0,
+    maxSublightBeta: 0.00018, // ~54 km/s multi-stage high-energy chemical cap
+    supportedModes: ['hohmann', 'nbody_maneuver', 'constant_accel'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    orbitalDepot: {
+      defaultPayloadTons: 15,
+      maxPayloadTons: 60,
+      unrefueledPropTons: 220,
+      heeoBonusDvKmS: 2.95,
+      tankerFlightsLeo: 14,
+    },
+    kickStage: {
+      name: 'Super-Centaur 100t 一次性液氢上面级',
+      dryMassTons: 8.5,
+      propellantMassTons: 91.5,
+      exhaustVelKmS: 4.512, // 460s RL10-class expander cycle LH2/LOX
+      ispSec: 460,
+    },
+    accentColor: '#0ea5e9',
+    badge: '星舰三级概念',
+  },
+  {
+    id: 'cz9-deep-space',
+    name: 'Long March 9 (CZ-9 · 2040s Reusable + YF-79 LH2 Deep Space)',
+    zh: '长征九号 CZ-9 (远期两级复用 + YF-79 液氢深空级)',
+    franchise: '中国航天 CASC 远期重型方案 (2035–2040s)',
+    era: 'realistic',
+    tagline: '10.6m 巨箭 · 液氧甲烷全流量二级 + 液氢深空三级 · 支持在轨加注',
+    description:
+      '中国航天远期 10.6 米直径超重型完全可重复使用运载火箭（LEO 运力 100–150 t、LTO 50 t、火星转移 44 t）。二级采用液氧甲烷全流量分级燃烧引擎并支持在轨推进剂补给，配合内置 YF-79 膨胀循环液氢液氧深空上面级（比冲 455 s），单发即可直飞地月/火星（Δv ≈ 8.4 km/s），在轨满油后总 Δv 达 13.2–16.0 km/s，支持载人登火与木星/土星深空探测。',
+    dryMassTons: 65,
+    propellantMassTons: 1250,
+    exhaustVelKmS: 3.7, // ~377s YF-215 class methalox
+    ispSec: 377,
+    cruiseAccelG: 0.95,
+    maxAccelG: 3.2,
+    maxSublightBeta: 0.00014, // ~42 km/s heavy methalox + LH2 cap
+    supportedModes: ['hohmann', 'nbody_maneuver', 'constant_accel'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    orbitalDepot: {
+      defaultPayloadTons: 25,
+      maxPayloadTons: 80,
+      unrefueledPropTons: 210,
+      heeoBonusDvKmS: 2.8,
+      tankerFlightsLeo: 8,
+    },
+    kickStage: {
+      name: 'CZ-9 YF-79 液氢液氧深空上面级',
+      dryMassTons: 9.0,
+      propellantMassTons: 85.0,
+      exhaustVelKmS: 4.463, // 455s YF-79 expander LH2/LOX
+      ispSec: 455,
+    },
+    accentColor: '#ef4444',
+    badge: '长征九号',
+  },
+  {
+    id: 'draco-ntr',
+    name: 'NASA / DARPA DRACO NTR Mars Transfer Vehicle',
+    zh: 'DRACO / NERVA 核热推进火星转运舰 (NTR)',
+    franchise: 'NASA / DARPA 近未来核热推进 (2030s)',
+    era: 'realistic',
+    tagline: '裂变堆芯直热液氢 · 900s 高比冲大推力 · 120 天快速火星航线',
+    description:
+      '基于 DARPA/NASA DRACO 计划演进的固体堆芯核热推进（NTP）载人深空转运舰：核裂变反应堆直接加热液氢工质，在保持高推力的同时将真空比冲提升至化学火箭的两倍以上（900 s，总 Δv ≈ 12.2 km/s），可轻松执行快速高能地火转移与高机动地月空间部署。',
+    dryMassTons: 48,
+    propellantMassTons: 142,
+    exhaustVelKmS: 8.826, // 900s solid-core nuclear thermal LH2
+    ispSec: 900,
+    cruiseAccelG: 0.25,
+    maxAccelG: 0.6,
+    maxSublightBeta: 0.00012, // ~36 km/s NTR cap
+    supportedModes: ['hohmann', 'nbody_maneuver', 'constant_accel'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    accentColor: '#14b8a6',
+    badge: '近未来核热',
+  },
+  {
+    id: 'new-glenn-blue-ring',
+    name: 'Blue Origin New Glenn Heavy + Blue Ring Tug',
+    zh: '蓝色起源 新格伦重型 + 蓝环深空拖船',
+    franchise: 'Blue Origin 近未来深空平台 (2028–2035)',
+    era: 'realistic',
+    tagline: '7m 液氢二级 BE-3U + 蓝环高比冲电推/化学混合深空平台',
+    description:
+      '蓝色起源重型可复用火箭「新格伦」高能液氢上面级（BE-3U，比冲 451 s）与「蓝环 Blue Ring」高比冲混合推进深空拖船组合，专为外太阳系旗舰探测、小行星采矿与地月轨道大规模物资投送设计，组合总 Δv 突破 18 km/s。',
+    dryMassTons: 22,
+    propellantMassTons: 165,
+    exhaustVelKmS: 4.424, // 451s BE-3U LH2/LOX
+    ispSec: 451,
+    cruiseAccelG: 0.65,
+    maxAccelG: 2.5,
+    maxSublightBeta: 0.00012, // ~36 km/s
+    supportedModes: ['hohmann', 'nbody_maneuver', 'constant_accel'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    kickStage: {
+      name: 'Blue Ring 高比冲电推/混合深空拖船',
+      dryMassTons: 4.5,
+      propellantMassTons: 12.0,
+      exhaustVelKmS: 18.0, // ~1,835s hybrid Hall-effect SEP/chemical
+      ispSec: 1835,
+    },
+    accentColor: '#2563eb',
+    badge: '近未来重型',
+  },
+  {
+    id: 'princeton-dfd',
+    name: 'Princeton Direct Fusion Drive (DFD · NASA NIAC)',
+    zh: '普林斯顿直驱聚变深空飞船 (DFD · NASA NIAC)',
+    franchise: 'NASA NIAC 近未来紧凑聚变概念 (2040s)',
+    era: 'realistic',
+    tagline: '紧凑 D-³He 核聚变直驱 · 10,000s 比冲 · 2 年抵土星 / 4 年抵冥王星',
+    description:
+      'NASA NIAC 资助研发的紧凑型场反位形（FRC）氘-氦3 直驱聚变火箭，同时输出兆瓦级电力与 10,000 s 超高比冲等离子体推力（总 Δv ≈ 56.4 km/s），无需引力弹弓即可在 60–90 天直抵火星、2 年直抵土星泰坦、4 年直抵冥王星！',
+    dryMassTons: 18,
+    propellantMassTons: 14,
+    exhaustVelKmS: 98.07, // 10,000s D-He3 Direct Fusion Drive
+    ispSec: 10000,
+    cruiseAccelG: 0.008,
+    maxAccelG: 0.05,
+    maxSublightBeta: 0.00035, // ~105 km/s outer-system fusion cap
+    supportedModes: ['hohmann', 'nbody_maneuver', 'constant_accel'],
+    defaultMode: 'constant_accel',
+    wormholeCapable: false,
+    accentColor: '#8b5cf6',
+    badge: '近未来聚变',
+  },
+  {
+    id: 'hermes-martian',
+    name: 'Hermes MTV (The Martian · Nuclear Thermal / VASIMR)',
+    zh: '赫尔墨斯号 (《火星救援》核热/核电火星舰)',
+    franchise: '《火星救援》The Martian (NASA Ares)',
+    era: 'hard_scifi',
+    tagline: '核反应堆高比冲推进 · 离心重力环 · 里奇·珀内尔弹弓救援',
+    description:
+      'NASA 阿瑞斯计划旗舰地火循环飞船，搭载核反应堆驱动高比冲热核/等离子推进系统（等效比冲 2,600 s，总 Δv ≈ 34.3 km/s），配备旋转离心人工重力舱段。支持 90–140 天快速高能地火转移、持续微推恒加速巡航以及经典的「里奇·珀内尔机动」地球引力弹弓折返救援。',
+    dryMassTons: 120,
+    propellantMassTons: 340,
+    exhaustVelKmS: 25.5,
+    ispSec: 2600,
+    cruiseAccelG: 0.002,
+    maxAccelG: 0.15,
+    maxSublightBeta: 0.00022, // ~66 km/s interplanetary nuclear cap
+    supportedModes: ['hohmann', 'nbody_maneuver', 'constant_accel'],
+    defaultMode: 'hohmann',
+    wormholeCapable: false,
+    accentColor: '#f97316',
+    badge: '火星救援 · 核推进',
   },
   {
     id: 'voyager-1',
