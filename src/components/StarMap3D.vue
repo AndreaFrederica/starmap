@@ -1,0 +1,3456 @@
+<template>
+  <div
+    ref="containerRef"
+    class="star-map-root"
+    @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
+    @pointerup="onPointerUp"
+    @pointerleave="onPointerLeave"
+    @dblclick="onDoubleClick"
+    @wheel.prevent="onWheel"
+    @contextmenu.prevent
+  >
+    <canvas ref="canvasRef" class="star-map-canvas" />
+
+    <!-- Clean Projected Labels & Target Reticle Overlay -->
+    <div class="labels-layer">
+      <!-- Selected Target Reticle -->
+      <div
+        v-if="selectedReticle && selectedReticle.visible"
+        class="target-reticle"
+        :style="{ transform: `translate3d(${selectedReticle.x}px, ${selectedReticle.y}px, 0)` }"
+      />
+
+      <!-- Clean Minimal Map Labels (No bulky AI pills; only Origin/Dest have map pins) -->
+      <div
+        v-for="item in projectedLabels"
+        :key="item.id"
+        class="map-label"
+        :class="{
+          'is-origin': item.isOrigin,
+          'is-dest': item.isDest,
+          'is-selected': item.isSelected,
+        }"
+        :style="{
+          transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
+          opacity: item.opacity,
+        }"
+        @click.stop="emit('select-body', item.body)"
+        @dblclick.stop="flyToBody(item.body)"
+        @contextmenu.prevent.stop="emit('context-body', { body: item.body, x: $event.clientX, y: $event.clientY })"
+      >
+        <span v-if="item.isOrigin" class="map-pin origin">起</span>
+        <span v-else-if="item.isDest" class="map-pin dest">终</span>
+        <span v-else-if="item.showDot" class="subpixel-dot" :style="{ backgroundColor: item.color }" />
+        <span class="label-text">{{ item.label }}</span>
+      </div>
+
+      <!-- Midpoint Flip-and-Burn Marker -->
+      <div
+        v-if="midpointLabel && midpointLabel.visible"
+        class="map-label is-midpoint"
+        :style="{ transform: `translate3d(${midpointLabel.x}px, ${midpointLabel.y}px, 0)` }"
+      >
+        <span class="mid-diamond" />
+        <span class="label-text">{{ midpointLabel.text }}</span>
+      </div>
+
+      <!-- 3D KSP Maneuver Node Markers (Clickable to edit handles!) -->
+      <div
+        v-for="mn in projectedManeuverNodes"
+        :key="mn.id"
+        class="maneuver-node-pin"
+        :class="{ active: mn.id === selectedManeuverNodeId }"
+        :style="{ transform: `translate3d(${mn.x}px, ${mn.y}px, 0)` }"
+        @click.stop="emit('select-maneuver-node', mn.id)"
+      >
+        <span class="mn-num">#{{ mn.index }}</span>
+        <span class="mn-dv">{{ mn.deltaVKmS.toFixed(2) }} km/s</span>
+      </div>
+
+      <!-- Target Capture / Rendezvous Intercept Marker (KSP Closest Approach Style) -->
+      <div
+        v-if="captureMarker && captureMarker.visible"
+        class="capture-marker"
+        :style="{ transform: `translate3d(${captureMarker.x}px, ${captureMarker.y}px, 0)` }"
+      >
+        <div class="capture-ring" />
+        <div class="capture-tag">
+          <span class="capture-badge">捕获</span>
+          <span>{{ captureMarker.label }}</span>
+        </div>
+      </div>
+
+      <!-- Interactive Trajectory Curve Hover Probe & Telemetry Tooltip -->
+      <template v-if="curveHover && curveHover.visible">
+        <div
+          class="curve-probe-dot"
+          :style="{ transform: `translate3d(${curveHover.x}px, ${curveHover.y}px, 0)` }"
+        />
+        <div
+          class="curve-tooltip"
+          :style="{ transform: `translate3d(${curveHover.tipX}px, ${curveHover.tipY}px, 0)` }"
+        >
+          <div class="ct-head">
+            <span class="ct-title">轨道点 · {{ curveHover.pct }}%</span>
+            <span class="ct-date">{{ curveHover.dateStr }}</span>
+          </div>
+          <div class="ct-row">
+            <span>飞行时刻</span>
+            <strong>T + {{ curveHover.tPlusStr }}</strong>
+          </div>
+          <div class="ct-row">
+            <span>瞬时速度</span>
+            <strong class="ct-blue">{{ curveHover.speedStr }}</strong>
+          </div>
+          <div class="ct-row">
+            <span>距 {{ curveHover.destName }}</span>
+            <strong>{{ curveHover.distDestStr }}</strong>
+          </div>
+          <div class="ct-row">
+            <span>距太阳</span>
+            <strong>{{ curveHover.distSunStr }}</strong>
+          </div>
+          <div class="ct-coord">
+            {{ curveHover.coordStr }}
+          </div>
+          <div v-if="activeRoute?.mode === 'nbody_maneuver'" class="ct-hint">
+            左键单击曲线可在此处插入新机动节点
+          </div>
+        </div>
+      </template>
+
+      <!-- Active Spacecraft Marker -->
+      <div
+        v-if="shipMarker && shipMarker.visible && !cockpitView"
+        class="ship-marker"
+        :style="{ transform: `translate3d(${shipMarker.x}px, ${shipMarker.y}px, 0)` }"
+      >
+        <div class="ship-arrow" />
+      </div>
+    </div>
+
+    <!-- Relativistic Aberration / Doppler HUD Overlay -->
+    <div
+      v-if="isNavigating && relativisticView && effectiveBeta > 0.03"
+      class="relativistic-vignette"
+      :style="{
+        opacity: Math.min(0.85, effectiveBeta * 0.9),
+        boxShadow: `inset 0 0 ${Math.round(50 + effectiveBeta * 110)}px rgba(59, 130, 246, ${(0.1 + effectiveBeta * 0.24).toFixed(2)})`,
+      }"
+    >
+      <div v-if="cockpitView" class="cockpit-reticle">
+        <div class="reticle-ring" :style="{ transform: `scale(${Math.max(0.32, 1 - effectiveBeta * 0.65)})` }" />
+        <div class="reticle-cross-h" />
+        <div class="reticle-cross-v" />
+      </div>
+      <div class="rel-status-pill">
+        <span>相对论视图</span>
+        <span>β = {{ (effectiveBeta * 100).toFixed(1) }}% c</span>
+        <span>尺缩 1/γ = {{ (1 / Math.max(1, effectiveGamma)).toFixed(3) }}</span>
+        <span>前半球压缩半角 {{ aberrationHalfAngleDeg.toFixed(1) }}°</span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import type {
+  CelestialBody,
+  ReferenceFrameId,
+  RoutePlan,
+  Vec3,
+  WormholeLink,
+} from '@/types/astronomy';
+import {
+  AU_IN_KM,
+  AU_IN_LY,
+  computeOrbitPositionLy,
+  eclipticToEquatorial,
+  getSolarBodyPosAtMs,
+  isSolarSystemEphemerisBody,
+  LY_IN_KM,
+  MU_SUN_KM3_S2,
+  OBLIQUITY_J2000_RAD,
+} from '@/data/solarSystem';
+import { formatDistanceLy, formatDurationSec, formatSpeed } from '@/physics/format';
+import { transformToFrame, type FrameContext } from '@/physics/frames';
+import {
+  getAccretionDiskTexture,
+  getCrispStarTexture,
+  getDeepSpaceSkyboxTexture,
+  getPlanetTexture,
+  getProceduralExoTexture,
+  getSaturnRingTexture,
+  getSolarCoronaTexture,
+  getStarSurfaceTexture,
+  loadRealTexture,
+  type StarVisualKind,
+} from '@/rendering/textures';
+
+export interface CameraTelemetry {
+  camDistLy: number;
+  visibleMeshes: number;
+  culledMeshes: number;
+  visibleStars: number;
+}
+
+const props = defineProps<{
+  stars: CelestialBody[];
+  solarBodies: CelestialBody[];
+  deepSpaceBodies: CelestialBody[];
+  exoplanets: CelestialBody[];
+  wormholes: WormholeLink[];
+  referenceFrame: ReferenceFrameId;
+  viewMode: '3d' | '2d';
+  starSizeScale: number;
+  starBrightnessGain: number;
+  planetScaleBoost: number;
+  hdrEnabled: boolean;
+  hdrBloomEnabled: boolean;
+  hdrBloomStrength: number;
+  origin: CelestialBody | null;
+  destination: CelestialBody | null;
+  selectedBody: CelestialBody | null;
+  activeRoute: RoutePlan | null;
+  showGrid: boolean;
+  showWormholes: boolean;
+  showOrbits: boolean;
+  showLabels: boolean;
+  flightProgress: number;
+  isNavigating: boolean;
+  relativisticView: boolean;
+  cockpitView: boolean;
+  liveBeta: number;
+  simEpochMs: number;
+  navLaunchEpochMs: number;
+  selectedManeuverNodeId?: string | null;
+  parkingAltKm?: number;
+  burnPhaseDeg?: number;
+}>();
+
+const emit = defineEmits<{
+  (e: 'select-body', body: CelestialBody): void;
+  (e: 'context-body', payload: { body: CelestialBody; x: number; y: number }): void;
+  (e: 'select-maneuver-node', nodeId: string): void;
+  (e: 'add-maneuver-at-days', tDays: number): void;
+  (e: 'camera-telemetry', data: CameraTelemetry): void;
+}>();
+
+interface ProjectedLabel {
+  id: string;
+  label: string;
+  color: string;
+  x: number;
+  y: number;
+  opacity: number;
+  isOrigin: boolean;
+  isDest: boolean;
+  isSelected: boolean;
+  showDot: boolean;
+  body: CelestialBody;
+}
+
+const containerRef = ref<HTMLDivElement | null>(null);
+const canvasRef = ref<HTMLCanvasElement | null>(null);
+const projectedLabels = ref<ProjectedLabel[]>([]);
+const selectedReticle = ref<{ visible: boolean; x: number; y: number } | null>(null);
+const midpointLabel = ref<{ visible: boolean; x: number; y: number; text: string } | null>(null);
+const shipMarker = ref<{ visible: boolean; x: number; y: number } | null>(null);
+const captureMarker = ref<{ visible: boolean; x: number; y: number; label: string } | null>(null);
+const projectedManeuverNodes = ref<
+  Array<{ id: string; index: number; deltaVKmS: number; x: number; y: number }>
+>([]);
+
+interface CurveHoverInfo {
+  visible: boolean;
+  x: number;
+  y: number;
+  tipX: number;
+  tipY: number;
+  tDays: number;
+  pct: string;
+  tPlusStr: string;
+  dateStr: string;
+  speedStr: string;
+  destName: string;
+  distDestStr: string;
+  distSunStr: string;
+  coordStr: string;
+}
+const curveHover = ref<CurveHoverInfo | null>(null);
+let hoverMouse: { x: number; y: number } | null = null;
+
+// Effective relativistic beta
+const effectiveBeta = computed(() => {
+  if (!props.isNavigating || !props.relativisticView) return 0;
+  if (props.liveBeta >= 1) return Math.min(0.86, 0.52 + Math.log10(props.liveBeta) * 0.08);
+  return Math.max(0, Math.min(0.996, props.liveBeta));
+});
+
+const effectiveGamma = computed(() => {
+  const b = effectiveBeta.value;
+  return 1 / Math.sqrt(Math.max(1e-5, 1 - b * b));
+});
+
+const aberrationHalfAngleDeg = computed(
+  () => (Math.acos(Math.min(0.9999, effectiveBeta.value)) * 180) / Math.PI,
+);
+
+// ==================== FLOAT64 FLOATING-ORIGIN CAMERA STATE ====================
+// Stored in active-frame light-years for exact 15-order-of-magnitude zoom precision!
+const CAM_DIST_MIN_LY = 1.5e-11; // ~140 km
+const CAM_DIST_MAX_LY = 8.0e7; // 80 million ly
+const CAM_SCENE_RADIUS = 100; // Camera always sits at r=100 in Three.js float32 world!
+
+let targetIcrsLy: Vec3 = [0, 0, 0]; // Frame-invariant ICRS J2000 target (ly)!
+let desiredTargetIcrsLy: Vec3 = [0, 0, 0];
+let targetFrameLy: Vec3 = [0, 0, 0]; // Derived each frame from targetIcrsLy in active Reference Frame
+let lockedBody: CelestialBody | null = null; // Real-time orbital tracking lock when focused on a body!
+let lockSettled = false;
+let camDistLy = 18; // Default 18 ly
+let desiredCamDistLy = 18;
+let yaw = 0.72;
+let desiredYaw = 0.72;
+let pitch = 0.42;
+let desiredPitch = 0.42;
+
+let starBufferDirty = true;
+let galaxyBufferDirty = true;
+let lastTelemetryTime = 0;
+
+// Pointer drag & multi-touch pinch-to-zoom state
+let isDragging = false;
+let isPanning = false;
+let pointerDown = { x: 0, y: 0 };
+let pointerLast = { x: 0, y: 0 };
+const activeTouches = new Map<number, { x: number; y: number }>();
+let lastPinchDist = 0;
+
+// Three.js objects
+let renderer: THREE.WebGLRenderer | null = null;
+let composer: EffectComposer | null = null;
+let bloomPass: UnrealBloomPass | null = null;
+let lastBloomPipelineState: boolean | null = null;
+let scene: THREE.Scene | null = null;
+let camera: THREE.PerspectiveCamera | null = null;
+let animFrameId = 0;
+let clock = new THREE.Clock();
+
+const frustum = new THREE.Frustum();
+const projScreenMatrix = new THREE.Matrix4();
+
+// Skybox
+let skyboxMesh: THREE.Mesh | null = null;
+
+// Lights
+let sunLight: THREE.PointLight | null = null;
+let localStarLight: THREE.PointLight | null = null;
+
+// On-demand procedural 3D models for non-Solar bodies (exoplanets, sci-fi planets, stars, black holes)
+interface DynamicBodyRenderEntry {
+  group: THREE.Group;
+  sphere: THREE.Mesh;
+  radiusKm: number;
+  hdrBaseIntensity?: number;
+  corona?: THREE.Sprite;
+  coronaBaseColor?: THREE.Color;
+  disk?: THREE.Mesh;
+}
+const dynamicBodiesGroup = new THREE.Group();
+const dynamicBodyModels = new Map<string, DynamicBodyRenderEntry>();
+
+// Starfield reusable GPU buffers
+let starPoints: THREE.Points | null = null;
+let starPositionsAttr: THREE.BufferAttribute | null = null;
+let starfieldMat: THREE.ShaderMaterial | null = null;
+let starFrameCache: Vec3[] = []; // Cached stars in active reference frame (ly)
+let smoothedBeta = 0;
+
+// Solar System true 1:1 meshes
+interface PlanetRenderNode {
+  body: CelestialBody;
+  radiusKm: number;
+  group: THREE.Group;
+  sphere: THREE.Mesh;
+  clouds?: THREE.Mesh;
+  ring?: THREE.Mesh;
+  corona?: THREE.Sprite;
+  orbitLine?: THREE.Line;
+  orbitPointsLy?: Vec3[];
+}
+const planetNodes: PlanetRenderNode[] = [];
+const solarRootGroup = new THREE.Group();
+const orbitsGroup = new THREE.Group();
+
+// Milky Way & Andromeda 3D particle clouds (distance-culled!)
+let milkyWayPoints: THREE.Points | null = null;
+let milkyWayBaseEqLy: Float32Array | null = null;
+let milkyWayMat: THREE.PointsMaterial | null = null;
+
+const andromedaGroup = new THREE.Group();
+let andromedaBaseEqLy: { m31: Float32Array; m33: Float32Array } | null = null;
+let m31Points: THREE.Points | null = null;
+let m33Points: THREE.Points | null = null;
+
+// Dynamic grid, wormholes, route, selected-body Principia orbit
+const gridGroup = new THREE.Group();
+const wormholeGroup = new THREE.Group();
+const routeGroup = new THREE.Group();
+let activeRouteLine: THREE.Line | null = null;
+let activeRouteCurvePtsLy: Vec3[] = [];
+let activeRoutePointTimesSec: number[] = [];
+let selectedOrbitLine: THREE.Line | null = null;
+const SELECTED_ORBIT_SAMPLES = 180;
+let parkingOrbitLine: THREE.Line | null = null;
+const PARKING_ORBIT_SAMPLES = 96;
+const exoOrbitsGroup = new THREE.Group();
+const exoOrbitLines = new Map<string, THREE.Line>();
+const exoOrbitRelCache = new Map<string, Vec3[]>();
+const galacticOrbitsGroup = new THREE.Group();
+const galacticOrbitLines = new Map<string, THREE.Line>();
+let bodyLookupMap = new Map<string, CelestialBody>();
+
+function rebuildBodyLookupMap() {
+  const m = new Map<string, CelestialBody>();
+  for (const b of props.solarBodies) m.set(b.id, b);
+  for (const b of props.deepSpaceBodies) m.set(b.id, b);
+  for (const b of props.exoplanets) m.set(b.id, b);
+  for (const b of props.stars) m.set(b.id, b);
+  bodyLookupMap = m;
+}
+
+// Cached frame context
+function getFrameContext(timeMsOverride?: number): FrameContext {
+  const tMs = timeMsOverride ?? props.simEpochMs;
+  const earthPosLy = getSolarBodyPosAtMs('earth', tMs);
+  let shipPosLy: Vec3 | undefined;
+  let routeDirUnit: Vec3 | undefined;
+
+  if (props.activeRoute && props.activeRoute.pointsLy.length >= 2) {
+    const pts = props.activeRoute.pointsLy;
+    const idx = Math.min(pts.length - 1, Math.floor(props.flightProgress * (pts.length - 1)));
+    shipPosLy = pts[idx];
+    const o = props.activeRoute.origin.posLy;
+    const d = props.activeRoute.destination.posLy;
+    routeDirUnit = [d[0] - o[0], d[1] - o[1], d[2] - o[2]];
+  } else if (props.origin) {
+    shipPosLy = props.origin.posLy;
+  }
+  return { earthPosLy, timeMs: tMs, shipPosLy, routeDirUnit };
+}
+
+/**
+ * Convert active-frame light-years -> Three.js float32 scene position relative to targetFrameLy.
+ * Mapping: Frame [X, Y, Z] (+Z north) -> Three.js (X, Z, -Y) (+Y up).
+ */
+function frameLyToScene(f: Vec3, unitLy: number, out = new THREE.Vector3()): THREE.Vector3 {
+  const dx = (f[0] - targetFrameLy[0]) / unitLy;
+  const dy = (f[1] - targetFrameLy[1]) / unitLy;
+  const dz = (f[2] - targetFrameLy[2]) / unitLy;
+  return out.set(dx, dz, -dy);
+}
+
+function icrsToFrameLy(posLy: Vec3, timeMsOverride?: number): Vec3 {
+  return transformToFrame(posLy, props.referenceFrame, getFrameContext(timeMsOverride));
+}
+
+function icrsToScene(
+  posLy: Vec3,
+  unitLy: number,
+  out = new THREE.Vector3(),
+  timeMsOverride?: number,
+): THREE.Vector3 {
+  return frameLyToScene(icrsToFrameLy(posLy, timeMsOverride), unitLy, out);
+}
+
+// ==================== POINTER, TOUCH PINCH & CONTINUOUS WHEEL CONTROLS ====================
+function onPointerDown(e: PointerEvent) {
+  if (e.pointerType === 'touch') {
+    activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activeTouches.size === 2) {
+      const pts = Array.from(activeTouches.values());
+      lastPinchDist = Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
+      isDragging = false;
+      return;
+    }
+  }
+  isDragging = true;
+  // In 2D map mode, left-drag (and 1-finger touch) pans flat across the reference plane instead of 3D orbiting!
+  isPanning = props.viewMode === '2d' || e.button === 2 || e.shiftKey;
+  pointerDown = { x: e.clientX, y: e.clientY };
+  pointerLast = { x: e.clientX, y: e.clientY };
+}
+
+function onPointerMove(e: PointerEvent) {
+  if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
+    activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activeTouches.size === 2) {
+      const pts = Array.from(activeTouches.values());
+      const dist = Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
+      if (lastPinchDist > 5 && dist > 5) {
+        const ratio = lastPinchDist / dist;
+        desiredCamDistLy = Math.max(
+          CAM_DIST_MIN_LY,
+          Math.min(CAM_DIST_MAX_LY, desiredCamDistLy * Math.pow(ratio, 1.35)),
+        );
+      }
+      lastPinchDist = dist;
+      return;
+    }
+  }
+  if (containerRef.value) {
+    const rect = containerRef.value.getBoundingClientRect();
+    hoverMouse = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+  if (!isDragging) return;
+  curveHover.value = null;
+  const dx = e.clientX - pointerLast.x;
+  const dy = e.clientY - pointerLast.y;
+  pointerLast = { x: e.clientX, y: e.clientY };
+
+  if (isPanning && camera) {
+    // Manual pan releases locked body tracking
+    lockedBody = null;
+    lockSettled = false;
+    // Pan targetIcrsLy in camera right/up plane proportional to camDistLy
+    const panScale = camDistLy * 0.0016;
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const moveScene = right.multiplyScalar(-dx * panScale).addScaledVector(up, dy * panScale);
+    desiredTargetIcrsLy = [
+      desiredTargetIcrsLy[0] + moveScene.x,
+      desiredTargetIcrsLy[1] - moveScene.z,
+      desiredTargetIcrsLy[2] + moveScene.y,
+    ];
+  } else if (props.viewMode === '3d') {
+    desiredYaw -= dx * 0.0055;
+    desiredPitch = Math.max(-Math.PI * 0.485, Math.min(Math.PI * 0.485, desiredPitch + dy * 0.0055));
+  }
+}
+
+function onPointerUp(e: PointerEvent) {
+  if (e.pointerType === 'touch') {
+    activeTouches.delete(e.pointerId);
+    if (activeTouches.size < 2) lastPinchDist = 0;
+  }
+  const moved = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y);
+  const wasRight = e.button === 2;
+  isDragging = false;
+  isPanning = false;
+  if (moved < 5) {
+    if (wasRight) {
+      const picked = findNearestBodyAt(e.clientX, e.clientY, 18);
+      if (picked) {
+        emit('context-body', { body: picked, x: e.clientX, y: e.clientY });
+      }
+    } else if (props.activeRoute?.mode === 'nbody_maneuver' && curveHover.value?.visible) {
+      // KSP signature move: click directly on the N-body trajectory curve to drop a new maneuver node!
+      emit('add-maneuver-at-days', Number(curveHover.value.tDays.toFixed(2)));
+    } else {
+      pickNearestBodyAt(e.clientX, e.clientY);
+    }
+  }
+}
+
+function onPointerLeave() {
+  activeTouches.clear();
+  lastPinchDist = 0;
+  hoverMouse = null;
+  curveHover.value = null;
+}
+
+function onDoubleClick(e: MouseEvent) {
+  const picked = findNearestBodyAt(e.clientX, e.clientY, 22);
+  if (picked) {
+    emit('select-body', picked);
+    flyToBody(picked);
+  }
+}
+
+function onWheel(e: WheelEvent) {
+  // Smooth continuous exponential zoom across 15 orders of magnitude
+  const clampedDelta = Math.max(-160, Math.min(160, e.deltaY));
+  const factor = Math.pow(1.0018, clampedDelta);
+  desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, Math.min(CAM_DIST_MAX_LY, desiredCamDistLy * factor));
+}
+
+/**
+ * Frustum-culled screen-space picking across ALL 7,417 renderable stars, planets, moons, and galaxies!
+ */
+function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): CelestialBody | null {
+  if (!camera || !containerRef.value) return null;
+  const rect = containerRef.value.getBoundingClientRect();
+  const mx = clientX - rect.left;
+  const my = clientY - rect.top;
+  const w = rect.width;
+  const h = rect.height;
+  const unitLy = camDistLy / CAM_SCENE_RADIUS;
+
+  let best: CelestialBody | null = null;
+  let bestScore = maxRadiusPx;
+  const tmp = new THREE.Vector3();
+
+  // 1. Check Solar System bodies (highest priority when inside/near Solar System)
+  if (camDistLy < 2) {
+    for (const body of props.solarBodies) {
+      icrsToScene(body.posLy, unitLy, tmp);
+      if (!frustum.containsPoint(tmp)) continue;
+      tmp.project(camera);
+      if (tmp.z < -1 || tmp.z > 1) continue;
+      const sx = (tmp.x * 0.5 + 0.5) * w;
+      const sy = (-tmp.y * 0.5 + 0.5) * h;
+      const d = Math.hypot(sx - mx, sy - my);
+      if (d < bestScore) {
+        bestScore = d;
+        best = body;
+      }
+    }
+  }
+
+  // 1b. Check Exoplanets & Sci-Fi Planets when zoomed near their host star
+  if (camDistLy < 0.25) {
+    for (const body of props.exoplanets) {
+      const distToTarget = Math.hypot(
+        body.posLy[0] - targetIcrsLy[0],
+        body.posLy[1] - targetIcrsLy[1],
+        body.posLy[2] - targetIcrsLy[2],
+      );
+      if (distToTarget > camDistLy * 4) continue;
+      icrsToScene(body.posLy, unitLy, tmp);
+      if (!frustum.containsPoint(tmp)) continue;
+      tmp.project(camera);
+      if (tmp.z < -1 || tmp.z > 1) continue;
+      const sx = (tmp.x * 0.5 + 0.5) * w;
+      const sy = (-tmp.y * 0.5 + 0.5) * h;
+      const d = Math.hypot(sx - mx, sy - my);
+      if (d < bestScore) {
+        bestScore = d;
+        best = body;
+      }
+    }
+  }
+
+  // 2. Check Deep Space & Local Group landmarks
+  for (const body of props.deepSpaceBodies) {
+    icrsToScene(body.posLy, unitLy, tmp);
+    const len = tmp.length();
+    if (len > 36000) tmp.multiplyScalar(32000 / len);
+    if (!frustum.containsPoint(tmp)) continue;
+    tmp.project(camera);
+    if (tmp.z < -1 || tmp.z > 1) continue;
+    const sx = (tmp.x * 0.5 + 0.5) * w;
+    const sy = (-tmp.y * 0.5 + 0.5) * h;
+    const d = Math.hypot(sx - mx, sy - my);
+    if (d < bestScore) {
+      bestScore = d;
+      best = body;
+    }
+  }
+
+  // 3. Check ALL 7,386 real HYG stars (frustum-culled!)
+  const stars = props.stars;
+  for (let i = 0; i < stars.length; i++) {
+    const f = starFrameCache[i];
+    if (!f) continue;
+    frameLyToScene(f, unitLy, tmp);
+    const len = tmp.length();
+    if (len > 36000) tmp.multiplyScalar(32000 / len);
+    if (!frustum.containsPoint(tmp)) continue;
+    tmp.project(camera);
+    if (tmp.z < -1 || tmp.z > 1) continue;
+    const sx = (tmp.x * 0.5 + 0.5) * w;
+    const sy = (-tmp.y * 0.5 + 0.5) * h;
+    const d = Math.hypot(sx - mx, sy - my);
+    if (d < bestScore) {
+      bestScore = d;
+      best = stars[i]!;
+    }
+  }
+
+  return best;
+}
+
+function pickNearestBodyAt(clientX: number, clientY: number) {
+  const picked = findNearestBodyAt(clientX, clientY, 15);
+  if (picked) {
+    emit('select-body', picked);
+  }
+}
+
+// ==================== CAMERA FLY-TO & PRESET CONTROLS ====================
+function flyToBody(body: CelestialBody) {
+  lockedBody = body;
+  lockSettled = false;
+  desiredTargetIcrsLy = [...body.posLy];
+
+  if (body.id === 'sol') {
+    desiredCamDistLy = 0.000045; // ~2.8 AU inner solar system view
+  } else if (body.category === 'exoplanet' || body.category === 'scifi_planet') {
+    // Fly right down to 5.5x true planetary radius so its procedural 3D globe fills the screen!
+    const radiusLy = (body.orbit?.radiusKm ?? 6500) / LY_IN_KM;
+    desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, radiusLy * 5.5);
+  } else if (body.id === 'trappist-1') {
+    desiredCamDistLy = 0.0000022; // ~0.14 AU framing all 7 TRAPPIST-1 planets!
+  } else if (body.id === 'kerbol') {
+    desiredCamDistLy = 0.000018; // ~1.14 AU framing the entire 17-body KSP Kerbol system!
+  } else if (body.id === 'gargantua') {
+    desiredCamDistLy = 0.00022; // ~14 AU framing Gargantua + accretion disk + Miller/Mann/Edmunds!
+  } else if (body.orbit) {
+    // Fly right down to 4.8x true planetary radius!
+    const radiusLy = body.orbit.radiusKm / LY_IN_KM;
+    desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, radiusLy * 4.8);
+  } else if (body.category === 'local_group') {
+    desiredCamDistLy = Math.max(250_000, body.distLy * 0.4);
+  } else if (body.category === 'nebula') {
+    desiredCamDistLy = Math.max(2, Math.min(40, body.distLy * 0.08));
+  } else {
+    // Fly right down to ~6x the star's or black hole's true physical radius so its distinct 3D model fills the view!
+    const rLy = estimateBodyRadiusKm(body) / LY_IN_KM;
+    desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, rLy * 6.2);
+  }
+}
+
+function focusCameraOnRoute() {
+  lockedBody = null;
+  lockSettled = false;
+  if (!props.activeRoute || props.activeRoute.pointsLy.length < 2) {
+    desiredTargetIcrsLy = [0, 0, 0];
+    desiredCamDistLy = 18;
+    return;
+  }
+  const o = props.activeRoute.origin.posLy;
+  const d = props.activeRoute.destination.posLy;
+  desiredTargetIcrsLy = [(o[0] + d[0]) * 0.5, (o[1] + d[1]) * 0.5, (o[2] + d[2]) * 0.5];
+  const span = Math.hypot(d[0] - o[0], d[1] - o[1], d[2] - o[2]);
+  desiredCamDistLy = Math.max(CAM_DIST_MIN_LY * 5, Math.min(CAM_DIST_MAX_LY, span * 1.65));
+}
+
+function jumpToDistanceLy(distLy: number, focusOrigin = false) {
+  if (focusOrigin) {
+    lockedBody = null;
+    lockSettled = false;
+    desiredTargetIcrsLy = [0, 0, 0];
+  }
+  desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, Math.min(CAM_DIST_MAX_LY, distLy));
+}
+
+function zoomByFactor(factor: number) {
+  desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, Math.min(CAM_DIST_MAX_LY, desiredCamDistLy * factor));
+}
+
+defineExpose({
+  focusCameraOnRoute,
+  flyToBody,
+  jumpToDistanceLy,
+  zoomByFactor,
+  recenterCamera: focusCameraOnRoute,
+});
+
+// ==================== SCENE BUILDERS ====================
+function buildSkybox() {
+  if (!scene) return;
+  const geom = new THREE.SphereGeometry(48000, 48, 32);
+  const mat = new THREE.MeshBasicMaterial({
+    map: loadRealTexture('milkyway', getDeepSpaceSkyboxTexture),
+    side: THREE.BackSide,
+    depthWrite: false,
+    transparent: true,
+    opacity: 0.48,
+    color: new THREE.Color('#b8c7e0'),
+  });
+  skyboxMesh = new THREE.Mesh(geom, mat);
+  scene.add(skyboxMesh);
+}
+
+function updateSkyboxOrientation() {
+  if (!skyboxMesh) return;
+  // Align skybox roughly with Galactic vs Equatorial/Ecliptic reference frame
+  if (props.referenceFrame === 'galactocentric' || props.referenceFrame === 'lsr') {
+    skyboxMesh.rotation.set(0, 0, 0);
+  } else if (props.referenceFrame === 'heliocentric_ecliptic') {
+    skyboxMesh.rotation.set(1.05, 0.3, 0.42);
+  } else {
+    skyboxMesh.rotation.set(1.05 + OBLIQUITY_J2000_RAD, 0.3, 0.42);
+  }
+  // Fade skybox smoothly when zooming outside the Milky Way (> 60,000 ly)
+  const mat = skyboxMesh.material as THREE.MeshBasicMaterial;
+  const fade = camDistLy > 40_000 ? Math.max(0.08, 0.48 * Math.exp(-(camDistLy - 40_000) / 180_000)) : 0.48;
+  mat.opacity = fade;
+}
+
+/**
+ * Create realistic Fresnel atmospheric rim mesh
+ */
+function createAtmosphereMesh(colorHex: string, opacity = 0.55): THREE.Mesh {
+  const geom = new THREE.SphereGeometry(1.045, 32, 32);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uOpacity: { value: opacity },
+    },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      void main() {
+        float rim = 1.0 - max(0.0, dot(vNormal, vViewDir));
+        float glow = pow(rim, 3.2) * uOpacity;
+        gl_FragColor = vec4(uColor, glow);
+      }
+    `,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+  });
+  return new THREE.Mesh(geom, mat);
+}
+
+/**
+ * Build Solar System true-1:1 planet meshes ONCE (we scale & position them every frame with LOD culling!)
+ */
+function buildSolarSystemNodes() {
+  for (const body of props.solarBodies) {
+    const radiusKm = body.id === 'sol' ? 696_340 : (body.orbit?.radiusKm ?? 3000);
+    const group = new THREE.Group();
+
+    const sphereGeom = new THREE.SphereGeometry(1, 48, 36);
+    const tex = loadRealTexture(body.id, () => getPlanetTexture(body.id));
+
+    let sphereMat: THREE.Material;
+    if (body.id === 'sol') {
+      sphereMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        color: new THREE.Color().setScalar(props.hdrEnabled ? 2.6 : 1.0),
+        toneMapped: false,
+      });
+    } else {
+      sphereMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: body.id === 'earth' ? 0.58 : 0.88,
+        metalness: 0.04,
+      });
+    }
+    const sphere = new THREE.Mesh(sphereGeom, sphereMat);
+    group.add(sphere);
+
+    let clouds: THREE.Mesh | undefined;
+    if (body.id === 'earth') {
+      const cloudTex = loadRealTexture('earth_clouds');
+      clouds = new THREE.Mesh(
+        new THREE.SphereGeometry(1.014, 48, 36),
+        new THREE.MeshStandardMaterial({
+          map: cloudTex,
+          transparent: true,
+          opacity: 0.65,
+          depthWrite: false,
+          roughness: 0.9,
+        }),
+      );
+      group.add(clouds);
+      group.add(createAtmosphereMesh('#4ea8ff', 0.68));
+    } else if (body.id === 'mars') {
+      group.add(createAtmosphereMesh('#e07a5f', 0.35));
+    } else if (body.id === 'venus') {
+      group.add(createAtmosphereMesh('#f2cc8f', 0.45));
+    } else if (body.id === 'neptune' || body.id === 'uranus') {
+      group.add(createAtmosphereMesh('#60a5fa', 0.42));
+    }
+
+    let ring: THREE.Mesh | undefined;
+    if (body.id === 'saturn') {
+      // Real Saturn ring proportions: inner ~1.24 R_saturn, outer ~2.32 R_saturn
+      const ringGeom = new THREE.RingGeometry(1.24, 2.34, 96);
+      // Remap UVs radially so 1D/radial ring texture maps cleanly from inner -> outer
+      const posAttr = ringGeom.attributes.position as THREE.BufferAttribute;
+      const uvAttr = ringGeom.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vy = posAttr.getY(i);
+        const r = Math.hypot(vx, vy);
+        const u = (r - 1.24) / (2.34 - 1.24);
+        uvAttr.setXY(i, u, 0.5);
+      }
+      const ringTex = loadRealTexture('saturn_ring', getSaturnRingTexture);
+      ring = new THREE.Mesh(
+        ringGeom,
+        new THREE.MeshStandardMaterial({
+          map: ringTex,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.92,
+          roughness: 0.85,
+          depthWrite: false,
+        }),
+      );
+      ring.rotation.x = Math.PI / 2 - 0.466; // Real 26.7° axial tilt
+      group.add(ring);
+    }
+
+    let corona: THREE.Sprite | undefined;
+    if (body.id === 'sol') {
+      corona = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: getSolarCoronaTexture(),
+          color: new THREE.Color('#ffebc2').multiplyScalar(props.hdrEnabled ? 1.55 : 1.0),
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          opacity: 0.78,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
+      corona.scale.set(5.2, 5.2, 1);
+      group.add(corona);
+    }
+
+    // Precompute heliocentric orbit sample points in ICRS ly
+    let orbitLine: THREE.Line | undefined;
+    let orbitPointsLy: Vec3[] | undefined;
+    if (body.orbit && body.orbit.parentId === 'sol') {
+      orbitPointsLy = [];
+      const steps = 128;
+      const now = Date.now();
+      const periodMs = body.orbit.periodYears * 365.25 * 86400 * 1000;
+      for (let i = 0; i <= steps; i++) {
+        const { posLy } = computeOrbitPositionLy(body.orbit, new Date(now + (i / steps) * periodMs));
+        orbitPointsLy.push(posLy);
+      }
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array((steps + 1) * 3), 3));
+      orbitLine = new THREE.Line(
+        geom,
+        new THREE.LineBasicMaterial({
+          color: body.color,
+          transparent: true,
+          opacity: 0.34,
+        }),
+      );
+      orbitsGroup.add(orbitLine);
+    }
+
+    solarRootGroup.add(group);
+    planetNodes.push({
+      body,
+      radiusKm,
+      group,
+      sphere,
+      ...(clouds ? { clouds } : {}),
+      ...(ring ? { ring } : {}),
+      ...(corona ? { corona } : {}),
+      ...(orbitLine ? { orbitLine } : {}),
+      ...(orbitPointsLy ? { orbitPointsLy } : {}),
+    });
+  }
+}
+
+/**
+ * Rebuild Starfield static color/size attributes & frame cache when catalog or referenceFrame changes
+ */
+function rebuildStarCatalogBuffers() {
+  if (!scene) return;
+  if (starPoints) {
+    scene.remove(starPoints);
+    starPoints.geometry.dispose();
+    starfieldMat?.dispose();
+    starPoints = null;
+  }
+
+  const count = props.stars.length;
+  if (count === 0) return;
+
+  const ctx = getFrameContext();
+  starFrameCache = new Array<Vec3>(count);
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const sizes = new Float32Array(count);
+  const hdrLuminances = new Float32Array(count);
+  const col = new THREE.Color();
+
+  for (let i = 0; i < count; i++) {
+    const s = props.stars[i]!;
+    starFrameCache[i] = transformToFrame(s.posLy, props.referenceFrame, ctx);
+    col.set(s.color);
+    colors[i * 3] = col.r;
+    colors[i * 3 + 1] = col.g;
+    colors[i * 3 + 2] = col.b;
+    const mag = s.mag ?? 5.5;
+    // Crisp realistic pinpoint star sizes (not giant fuzzy blobs!)
+    sizes[i] = Math.max(1.4, Math.min(8.5, (6.8 - mag) * 1.15));
+    // Astrophysical HDR linear luminance from apparent magnitude (Pogson-compressed for 16-bit HalfFloat bloom)
+    const sp = (s.spect ?? '').trim();
+    const spectralHdrBoost =
+      /^[OB]|^D[A-Z0-9]?/i.test(sp) ? 1.24 : /(Ia\+|Ia0|Ia|Iab|Ib)/.test(sp) ? 1.16 : /^M/i.test(sp) ? 0.92 : 1.0;
+    const rawLum = Math.pow(10, -0.22 * (mag - 3.2)) * spectralHdrBoost;
+    hdrLuminances[i] = Math.max(0.55, Math.min(11.5, rawLum));
+  }
+
+  const geom = new THREE.BufferGeometry();
+  starPositionsAttr = new THREE.BufferAttribute(positions, 3);
+  geom.setAttribute('position', starPositionsAttr);
+  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geom.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+  geom.setAttribute('aHdrLum', new THREE.BufferAttribute(hdrLuminances, 1));
+
+  starfieldMat = new THREE.ShaderMaterial({
+    uniforms: {
+      pointTexture: { value: getCrispStarTexture() },
+      pixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
+      uBeta: { value: 0.0 },
+      uShipPos: { value: new THREE.Vector3(0, 0, 0) },
+      uShipDir: { value: new THREE.Vector3(1, 0, 0) },
+      uCockpit: { value: 0.0 },
+      uSizeScale: { value: props.starSizeScale },
+      uBrightness: { value: props.starBrightnessGain },
+      uHdrEnabled: { value: props.hdrEnabled ? 1.0 : 0.0 },
+      uInlineToneMap: { value: props.hdrEnabled && !props.hdrBloomEnabled ? 1.0 : 0.0 },
+      uExposure: { value: 0.85 + props.starBrightnessGain * 0.25 },
+    },
+    vertexShader: `
+      attribute float size;
+      attribute float aHdrLum;
+      varying vec3 vColor;
+      varying float vBoost;
+      varying float vHdrLum;
+      uniform float pixelRatio;
+      uniform float uBeta;
+      uniform vec3 uShipPos;
+      uniform vec3 uShipDir;
+      uniform float uCockpit;
+      uniform float uSizeScale;
+
+      void main() {
+        vec3 pos = position;
+        vec3 col = color;
+        float boost = 1.0;
+
+        if (uBeta > 0.005) {
+          vec3 rel = pos - uShipPos;
+          float d = length(rel);
+          if (d > 0.0001) {
+            float para = dot(rel, uShipDir);
+            vec3 perp = rel - para * uShipDir;
+            float cosTheta = clamp(para / d, -0.9999, 0.9999);
+            float gamma = inversesqrt(max(0.002, 1.0 - uBeta * uBeta));
+
+            float cosPrime = clamp((cosTheta + uBeta) / (1.0 + uBeta * cosTheta), -1.0, 1.0);
+            float sinPrime = sqrt(max(0.0, 1.0 - cosPrime * cosPrime));
+            float perpLen = length(perp);
+            vec3 perpDir = perpLen > 0.0001 ? (perp / perpLen) : vec3(0.0, 1.0, 0.0);
+            vec3 aberratedPos = uShipPos + (uShipDir * cosPrime + perpDir * sinPrime) * d;
+            vec3 contractedPos = uShipPos + uShipDir * (para / gamma) + perp;
+
+            pos = mix(contractedPos, aberratedPos, uCockpit);
+
+            float doppler = 1.0 / max(0.08, gamma * (1.0 - uBeta * cosTheta));
+            float logD = log(max(0.05, doppler));
+            if (logD > 0.0) {
+              col = mix(col, vec3(0.58, 0.86, 1.0), clamp(logD * 0.45, 0.0, 0.82));
+            } else {
+              col = mix(col, vec3(1.0, 0.25, 0.08), clamp(-logD * 0.52, 0.0, 0.85));
+            }
+            boost = clamp(pow(doppler, 0.3), 0.42, 2.0);
+          }
+        }
+
+        vColor = col;
+        vBoost = boost;
+        vHdrLum = aHdrLum;
+        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+        float dist = max(12.0, -mvPosition.z);
+        // Subtle distance attenuation while keeping skybox stars crisp pinpoint dots
+        float scaleFactor = mix(1.0, clamp(160.0 / dist, 0.65, 2.1), step(dist, 28000.0));
+        gl_PointSize = clamp(size * scaleFactor * boost * uSizeScale * pixelRatio * 1.45, 1.4, 26.0);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D pointTexture;
+      uniform float uBrightness;
+      uniform float uHdrEnabled;
+      uniform float uInlineToneMap;
+      uniform float uExposure;
+      varying vec3 vColor;
+      varying float vBoost;
+      varying float vHdrLum;
+      vec3 acesFilm(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+      void main() {
+        vec4 tex = texture2D(pointTexture, gl_PointCoord);
+        if (tex.a < 0.02) discard;
+        // Concentrate HDR radiance in the stellar core so ACES Filmic rolls bright cores to white-hot while outer halo keeps spectral tint
+        float core = pow(tex.a, 1.35);
+        float sdrLum = min(1.85, 0.92 + 0.28 * log2(1.0 + vHdrLum));
+        float hdrLum = vHdrLum * (0.62 + 0.88 * core);
+        float lum = mix(sdrLum, hdrLum, uHdrEnabled);
+        vec3 finalCol = vColor * lum * (0.95 + 0.25 * vBoost) * uBrightness;
+        if (uInlineToneMap > 0.5) {
+          finalCol = acesFilm(finalCol * uExposure);
+        }
+        float alpha = tex.a * min(1.0, (0.86 + 0.14 * min(vHdrLum, 2.0)) * vBoost * max(0.55, uBrightness));
+        gl_FragColor = vec4(finalCol, alpha);
+      }
+    `,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    transparent: true,
+    vertexColors: true,
+    toneMapped: false,
+  });
+
+  starPoints = new THREE.Points(geom, starfieldMat);
+  starPoints.frustumCulled = false;
+  scene.add(starPoints);
+  starBufferDirty = true;
+}
+
+/**
+ * Update reusable Float32 starfield positions relative to current floating origin (only when dirty!)
+ */
+function updateStarfieldPositions(unitLy: number) {
+  if (!starPositionsAttr || starFrameCache.length === 0) return;
+  const arr = starPositionsAttr.array as Float32Array;
+  const tx = targetFrameLy[0];
+  const ty = targetFrameLy[1];
+  const tz = targetFrameLy[2];
+  const skyClamp = 32000;
+
+  for (let i = 0; i < starFrameCache.length; i++) {
+    const f = starFrameCache[i]!;
+    let x = (f[0] - tx) / unitLy;
+    let y = (f[2] - tz) / unitLy;
+    let z = -(f[1] - ty) / unitLy;
+
+    // Stars beyond 35,000 units seamlessly project onto celestial sphere (real constellations in Solar System!)
+    const r2 = x * x + y * y + z * z;
+    if (r2 > 35000 * 35000) {
+      const inv = skyClamp / Math.sqrt(r2);
+      x *= inv;
+      y *= inv;
+      z *= inv;
+    }
+
+    arr[i * 3] = x;
+    arr[i * 3 + 1] = y;
+    arr[i * 3 + 2] = z;
+  }
+  starPositionsAttr.needsUpdate = true;
+  starBufferDirty = false;
+}
+
+/**
+ * Build Milky Way 3D spiral & Andromeda M31/M33 particle clouds ONCE (in ICRS Equatorial ly)
+ */
+function buildGalaxyCloudsOnce() {
+  if (!scene || milkyWayPoints) return;
+
+  const GAL_TO_EQ: readonly [Vec3, Vec3, Vec3] = [
+    [-0.0548755604, 0.4941094279, -0.867666149],
+    [-0.8734370902, -0.44482963, -0.1980763734],
+    [-0.4838350155, 0.7469822445, 0.4559837762],
+  ];
+
+  const n = 7000;
+  milkyWayBaseEqLy = new Float32Array(n * 3);
+  const colors = new Float32Array(n * 3);
+  const coreC = new THREE.Color('#ffe4b5');
+  const armC = new THREE.Color('#7cb3ff');
+  const outerC = new THREE.Color('#94a3b8');
+  const tmpC = new THREE.Color();
+
+  let seed = 421337;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  for (let i = 0; i < n; i++) {
+    const isCore = i < n * 0.22;
+    let gx: number;
+    let gy: number;
+    let gz: number;
+    let rNorm: number;
+
+    if (isCore) {
+      const r = Math.pow(rand(), 1.8) * 11000;
+      const th = rand() * Math.PI * 2;
+      gx = r * Math.cos(th) * 1.35;
+      gy = r * Math.sin(th) * 0.72;
+      gz = (rand() - 0.5) * 2800 * Math.exp(-r / 8000);
+      rNorm = r / 52000;
+    } else {
+      const arm = i % 4;
+      const r = 4000 + Math.pow(rand(), 0.85) * 48000;
+      const ang = (arm * Math.PI) / 2 + (r / 12000) * 1.65 + (rand() - 0.5) * 0.7;
+      gx = r * Math.cos(ang);
+      gy = r * Math.sin(ang);
+      gz = (rand() - 0.5) * 1600 * (1 - r / 65000);
+      rNorm = r / 52000;
+    }
+
+    const sx = gx + 26670;
+    milkyWayBaseEqLy[i * 3] = GAL_TO_EQ[0][0] * sx + GAL_TO_EQ[0][1] * gy + GAL_TO_EQ[0][2] * gz;
+    milkyWayBaseEqLy[i * 3 + 1] = GAL_TO_EQ[1][0] * sx + GAL_TO_EQ[1][1] * gy + GAL_TO_EQ[1][2] * gz;
+    milkyWayBaseEqLy[i * 3 + 2] = GAL_TO_EQ[2][0] * sx + GAL_TO_EQ[2][1] * gy + GAL_TO_EQ[2][2] * gz;
+
+    if (rNorm < 0.25) tmpC.copy(coreC).lerp(armC, rNorm / 0.25);
+    else tmpC.copy(armC).lerp(outerC, Math.min(1, (rNorm - 0.25) / 0.75));
+    colors[i * 3] = tmpC.r;
+    colors[i * 3 + 1] = tmpC.g;
+    colors[i * 3 + 2] = tmpC.b;
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  milkyWayMat = new THREE.PointsMaterial({
+    size: 2.2,
+    map: getCrispStarTexture(),
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.65,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  milkyWayPoints = new THREE.Points(geom, milkyWayMat);
+  milkyWayPoints.frustumCulled = false;
+  scene.add(milkyWayPoints);
+
+  // Andromeda M31 & Triangulum M33 Local Group clouds
+  const m31 = props.deepSpaceBodies.find((b) => b.id === 'andromeda');
+  const m33 = props.deepSpaceBodies.find((b) => b.id === 'triangulum');
+  const buildLocalGal = (center: Vec3, radiusLy: number, count: number) => {
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const arm = i % 2;
+      const r = Math.pow(rand(), 0.9) * radiusLy;
+      const ang = arm * Math.PI + (r / radiusLy) * 5.2 + (rand() - 0.5) * 0.7;
+      arr[i * 3] = center[0] + Math.cos(ang) * r;
+      arr[i * 3 + 1] = center[1] + Math.sin(ang) * r * 0.55;
+      arr[i * 3 + 2] = center[2] + (rand() - 0.5) * radiusLy * 0.14;
+    }
+    return arr;
+  };
+  if (m31 && m33) {
+    andromedaBaseEqLy = {
+      m31: buildLocalGal(m31.posLy, 110_000, 1400),
+      m33: buildLocalGal(m33.posLy, 45_000, 700),
+    };
+    const mkPts = (count: number, color: string) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+      return new THREE.Points(
+        g,
+        new THREE.PointsMaterial({
+          size: 2.4,
+          color,
+          map: getCrispStarTexture(),
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+    };
+    m31Points = mkPts(1400, '#e2d4f8');
+    m33Points = mkPts(700, '#c4b5fd');
+    m31Points.frustumCulled = false;
+    m33Points.frustumCulled = false;
+    andromedaGroup.add(m31Points, m33Points);
+    scene.add(andromedaGroup);
+  }
+}
+
+/**
+ * Update Milky Way & Local Group clouds with automatic distance culling!
+ */
+function updateGalaxyClouds(unitLy: number) {
+  if (!milkyWayPoints || !milkyWayBaseEqLy || !milkyWayMat) return;
+
+  // Automatic LOD Culling: completely hide Milky Way particle cloud inside Solar System / < 350 ly
+  const showMW = camDistLy > 350 && camDistLy < 2.5e7;
+  milkyWayPoints.visible = showMW;
+  if (showMW) {
+    milkyWayMat.opacity = Math.min(0.68, (camDistLy - 350) / 3500);
+    if (galaxyBufferDirty) {
+      const posAttr = milkyWayPoints.geometry.attributes.position as THREE.BufferAttribute;
+      const dst = posAttr.array as Float32Array;
+      const ctx = getFrameContext();
+      const tmp = new THREE.Vector3();
+      for (let i = 0; i < milkyWayBaseEqLy.length / 3; i++) {
+        const f = transformToFrame(
+          [milkyWayBaseEqLy[i * 3]!, milkyWayBaseEqLy[i * 3 + 1]!, milkyWayBaseEqLy[i * 3 + 2]!],
+          props.referenceFrame,
+          ctx,
+        );
+        frameLyToScene(f, unitLy, tmp);
+        dst[i * 3] = tmp.x;
+        dst[i * 3 + 1] = tmp.y;
+        dst[i * 3 + 2] = tmp.z;
+      }
+      posAttr.needsUpdate = true;
+    }
+  }
+
+  // Local Group galaxies (M31/M33) culled below 15,000 ly
+  const showLG = camDistLy > 15_000;
+  andromedaGroup.visible = showLG;
+  if (showLG && galaxyBufferDirty && andromedaBaseEqLy && m31Points && m33Points) {
+    const ctx = getFrameContext();
+    const tmp = new THREE.Vector3();
+    const fill = (src: Float32Array, pts: THREE.Points) => {
+      const attr = pts.geometry.attributes.position as THREE.BufferAttribute;
+      const dst = attr.array as Float32Array;
+      for (let i = 0; i < src.length / 3; i++) {
+        const f = transformToFrame([src[i * 3]!, src[i * 3 + 1]!, src[i * 3 + 2]!], props.referenceFrame, ctx);
+        frameLyToScene(f, unitLy, tmp);
+        dst[i * 3] = tmp.x;
+        dst[i * 3 + 1] = tmp.y;
+        dst[i * 3 + 2] = tmp.z;
+      }
+      attr.needsUpdate = true;
+    };
+    fill(andromedaBaseEqLy.m31, m31Points);
+    fill(andromedaBaseEqLy.m33, m33Points);
+  }
+  galaxyBufferDirty = false;
+}
+
+/**
+ * Update Solar System True 1:1 Scale Meshes + Automatic Frustum & Angular-Size LOD Culling!
+ */
+function updateSolarSystemFrame(unitLy: number, dt: number): { visible: number; culled: number } {
+  let visible = 0;
+  let culled = 0;
+  const h = containerRef.value?.clientHeight || 800;
+  const fovRad = ((camera?.fov ?? 50) * Math.PI) / 180;
+  const pxPerRad = h / (2 * Math.tan(fovRad * 0.5));
+
+  const showSolarRange = camDistLy < 0.08; // Beyond ~5,000 AU, cull all planetary 3D meshes!
+  const showOrbitRange = props.showOrbits && camDistLy > 0.0000015 && camDistLy < 0.03;
+  orbitsGroup.visible = showOrbitRange;
+
+  const tmpPos = new THREE.Vector3();
+  const sphereBound = new THREE.Sphere();
+
+  for (const node of planetNodes) {
+    // Update sun point light position
+    if (node.body.id === 'sol' && sunLight) {
+      icrsToScene(node.body.posLy, unitLy, tmpPos);
+      sunLight.position.copy(tmpPos);
+    }
+
+    if (!showSolarRange) {
+      node.group.visible = false;
+      culled++;
+      continue;
+    }
+
+    icrsToScene(node.body.posLy, unitLy, tmpPos);
+    const boost = Math.max(1, props.planetScaleBoost);
+    const rScene = ((node.radiusKm / LY_IN_KM) / unitLy) * (node.body.id === 'sol' ? Math.min(boost, 6) : boost);
+    const distToCam = camera ? Math.max(0.001, tmpPos.distanceTo(camera.position)) : 100;
+    const pxDiameter = (2 * rScene / distToCam) * pxPerRad;
+
+    sphereBound.set(tmpPos, Math.max(rScene * 2.5, 0.2));
+    const inFrustum = frustum.intersectsSphere(sphereBound);
+
+    // True 1:1 LOD culling: only draw 3D textured sphere if in frustum AND >= 1.8px wide!
+    if (inFrustum && pxDiameter >= 1.8) {
+      node.group.visible = true;
+      node.group.position.copy(tmpPos);
+      node.group.scale.setScalar(rScene);
+      node.sphere.rotation.y += dt * (node.body.id === 'sol' ? 0.04 : 0.09);
+      if (node.clouds) node.clouds.rotation.y += dt * 0.12;
+      visible++;
+    } else {
+      node.group.visible = false;
+      culled++;
+    }
+
+    // Update orbital ellipses only when in orbit-visible scale range
+    // Note: In inertial/rotating Principia frames, each sample point is evaluated at its own future timestamp!
+    if (showOrbitRange && node.orbitLine && node.orbitPointsLy && node.body.orbit) {
+      const attr = node.orbitLine.geometry.attributes.position as THREE.BufferAttribute;
+      const dst = attr.array as Float32Array;
+      const isPrincipiaMovingFrame =
+        props.referenceFrame === 'geocentric_equatorial' ||
+        props.referenceFrame === 'earth_moon_rotating' ||
+        props.referenceFrame === 'sun_earth_rotating' ||
+        props.referenceFrame === 'sun_mars_rotating';
+      const periodMs = node.body.orbit.periodYears * 365.25 * 86400 * 1000;
+      const nPts = node.orbitPointsLy.length;
+
+      for (let i = 0; i < nPts; i++) {
+        if (isPrincipiaMovingFrame) {
+          const tSampleMs = props.simEpochMs + (i / (nPts - 1)) * periodMs;
+          const posAtT = getSolarBodyPosAtMs(node.body.id, tSampleMs);
+          icrsToScene(posAtT, unitLy, tmpPos, tSampleMs);
+        } else {
+          icrsToScene(node.orbitPointsLy[i]!, unitLy, tmpPos);
+        }
+        dst[i * 3] = tmpPos.x;
+        dst[i * 3 + 1] = tmpPos.y;
+        dst[i * 3 + 2] = tmpPos.z;
+      }
+      attr.needsUpdate = true;
+      node.orbitLine.geometry.computeBoundingSphere();
+    }
+  }
+
+  return { visible, culled };
+}
+
+/**
+ * Classify a star's visual archetype from its real MK spectral type & luminosity class.
+ */
+function classifyStarVisualKind(body: CelestialBody): StarVisualKind {
+  const sp = (body.spect ?? '').trim();
+  if (/^D[A-Z0-9]?/i.test(sp)) return 'white_dwarf';
+  const isSuperOrGiant = /(Ia\+|Ia0|Ia|Iab|Ib|II|III)/.test(sp);
+  if (isSuperOrGiant && /^[KM]/i.test(sp)) return 'supergiant_red';
+  if (/^[OB]/i.test(sp)) return 'blue_hot';
+  if (/^M/i.test(sp) && !isSuperOrGiant) return 'red_dwarf';
+  return 'main_seq';
+}
+
+/**
+ * Estimate physical radius (km) for any non-Solar body using authentic MK spectral & luminosity classes!
+ */
+function estimateBodyRadiusKm(body: CelestialBody): number {
+  if (body.orbit?.radiusKm) return body.orbit.radiusKm;
+  if (body.category === 'black_hole') {
+    if (body.id === 'gargantua') return 150_000_000;
+    if (body.id === 'sgr-a') return 12_000_000;
+    return 1_500_000;
+  }
+
+  const R_SUN = 696_340;
+  const sp = (body.spect ?? '').trim();
+
+  // White Dwarf (Earth-sized!)
+  if (/^D[A-Z0-9]?/i.test(sp)) return 8_500;
+
+  // Luminosity Class I (Hypergiants & Supergiants — Betelgeuse, Rigel, Stephenson 2-18, UY Scuti)
+  if (/Ia\+|Ia0/.test(sp)) {
+    if (/^[KM]/i.test(sp)) return R_SUN * 1200; // Extreme red hypergiant
+    return R_SUN * 180; // Yellow/blue hypergiant (Rho Cas / Pistol Star)
+  }
+  if (/Iab|Ia|Ib|\bI\b/.test(sp) || /[0-9]I($|[^IV])/.test(sp)) {
+    if (/^M/i.test(sp)) return R_SUN * 750; // Red supergiant (Betelgeuse, Antares)
+    if (/^K/i.test(sp)) return R_SUN * 220;
+    if (/^[FG]/i.test(sp)) return R_SUN * 80; // Polaris, Canopus-like
+    return R_SUN * 65; // Blue supergiant (Rigel, Deneb)
+  }
+
+  // Luminosity Class II / III (Bright Giants & Giants — Arcturus, Aldebaran, Capella)
+  if (/II($|[^I])/.test(sp)) return R_SUN * 45;
+  if (/III/.test(sp)) {
+    if (/^M/i.test(sp)) return R_SUN * 55;
+    if (/^K/i.test(sp)) return R_SUN * 25;
+    return R_SUN * 12;
+  }
+
+  // Luminosity Class IV (Subgiants)
+  if (/IV/.test(sp)) return R_SUN * 2.4;
+
+  // Main Sequence (V) by spectral letter
+  if (/^O/i.test(sp)) return R_SUN * 12;
+  if (/^B/i.test(sp)) return R_SUN * 4.5;
+  if (/^A/i.test(sp)) return R_SUN * 1.85;
+  if (/^F/i.test(sp)) return R_SUN * 1.3;
+  if (/^G/i.test(sp)) return R_SUN * 1.0;
+  if (/^K/i.test(sp)) return R_SUN * 0.74;
+  if (/^M/i.test(sp)) return R_SUN * 0.24;
+  return R_SUN;
+}
+
+/**
+ * Lazily build a procedural 3D model for any star, exoplanet, sci-fi planet, or black hole!
+ */
+function getOrCreateDynamicBodyModel(body: CelestialBody): DynamicBodyRenderEntry {
+  const existing = dynamicBodyModels.get(body.id);
+  if (existing) return existing;
+
+  const radiusKm = estimateBodyRadiusKm(body);
+  const group = new THREE.Group();
+  let sphere: THREE.Mesh;
+  let hdrBaseIntensity: number | undefined;
+  let corona: THREE.Sprite | undefined;
+  let coronaBaseColor: THREE.Color | undefined;
+  let disk: THREE.Mesh | undefined;
+
+  if (body.category === 'black_hole') {
+    // Pitch-black Event Horizon + HDR Glowing Accretion Disk + Photon Ring
+    sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 40, 32),
+      new THREE.MeshBasicMaterial({ color: '#000000' }),
+    );
+    group.add(sphere);
+
+    const diskGeom = new THREE.RingGeometry(1.45, 4.6, 96);
+    const posAttr = diskGeom.attributes.position as THREE.BufferAttribute;
+    const uvAttr = diskGeom.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < posAttr.count; i++) {
+      const r = Math.hypot(posAttr.getX(i), posAttr.getY(i));
+      uvAttr.setXY(i, (r - 1.45) / (4.6 - 1.45), 0.5);
+    }
+    hdrBaseIntensity = 2.4;
+    disk = new THREE.Mesh(
+      diskGeom,
+      new THREE.MeshBasicMaterial({
+        map: getAccretionDiskTexture(),
+        color: new THREE.Color().setScalar(props.hdrEnabled ? hdrBaseIntensity : 1.0),
+        side: THREE.DoubleSide,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    disk.rotation.x = Math.PI / 2 - 0.25;
+    group.add(disk);
+
+    // Lensed vertical photon halo (Interstellar Gargantua signature!)
+    coronaBaseColor = new THREE.Color('#fb923c');
+    corona = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: getSolarCoronaTexture(),
+        color: coronaBaseColor.clone().multiplyScalar(props.hdrEnabled ? 1.65 : 1.0),
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    corona.scale.set(4.2, 4.2, 1);
+    group.add(corona);
+  } else if (body.category === 'exoplanet' || body.category === 'scifi_planet') {
+    // Procedural lit 3D planet globe + subtle atmospheric rim
+    sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 40, 32),
+      new THREE.MeshStandardMaterial({
+        map: getProceduralExoTexture(body.id, body.color),
+        roughness: 0.76,
+        metalness: 0.06,
+      }),
+    );
+    group.add(sphere);
+    group.add(createAtmosphereMesh(body.color || '#60a5fa', 0.45));
+  } else {
+    // Star modeled by authentic MK Spectral & Luminosity Class with physical HDR radiance!
+    const kind = classifyStarVisualKind(body);
+    hdrBaseIntensity =
+      kind === 'white_dwarf'
+        ? 4.2
+        : kind === 'blue_hot'
+          ? 3.6
+          : kind === 'supergiant_red'
+            ? 2.65
+            : kind === 'red_dwarf'
+              ? 1.75
+              : 2.55;
+    const starTex = getStarSurfaceTexture(kind, body.color || '#ffe4b5');
+    sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 44, 32),
+      new THREE.MeshBasicMaterial({
+        map: starTex,
+        color: new THREE.Color().setScalar(props.hdrEnabled ? hdrBaseIntensity : 1.0),
+        toneMapped: false,
+      }),
+    );
+    group.add(sphere);
+
+    // Chromosphere / Extended Stellar Envelope for Supergiants & Hot O/B Stars
+    if (kind === 'supergiant_red') {
+      group.add(createAtmosphereMesh('#ff5a1f', 0.72));
+    } else if (kind === 'blue_hot') {
+      group.add(createAtmosphereMesh('#60a5fa', 0.8));
+    } else if (kind === 'white_dwarf') {
+      group.add(createAtmosphereMesh('#e0f2fe', 0.85));
+    }
+
+    const coronaScale =
+      kind === 'white_dwarf' ? 7.5 : kind === 'blue_hot' ? 6.2 : kind === 'supergiant_red' ? 4.4 : 4.8;
+    coronaBaseColor = new THREE.Color(body.color || '#ffe4b5');
+    corona = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: getSolarCoronaTexture(),
+        color: coronaBaseColor.clone().multiplyScalar(props.hdrEnabled ? 1.55 : 1.0),
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: kind === 'red_dwarf' ? 0.62 : 0.82,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    corona.scale.set(coronaScale, coronaScale, 1);
+    group.add(corona);
+  }
+
+  dynamicBodiesGroup.add(group);
+  const entry: DynamicBodyRenderEntry = {
+    group,
+    sphere,
+    radiusKm,
+    ...(hdrBaseIntensity !== undefined ? { hdrBaseIntensity } : {}),
+    ...(corona ? { corona } : {}),
+    ...(coronaBaseColor ? { coronaBaseColor } : {}),
+    ...(disk ? { disk } : {}),
+  };
+  dynamicBodyModels.set(body.id, entry);
+  return entry;
+}
+
+/**
+ * On-demand Frustum & LOD-culled 3D model updater for non-Solar stars, exoplanets, sci-fi worlds, and black holes!
+ */
+function updateDynamicBodyModels(unitLy: number, dt: number): number {
+  let visibleCount = 0;
+  // First hide all existing dynamic models
+  for (const m of dynamicBodyModels.values()) {
+    m.group.visible = false;
+  }
+  if (localStarLight) localStarLight.intensity = 0;
+
+  // Only inspect when zoomed close enough (< 1.0 ly) to potentially resolve a star/planet/black hole
+  if (camDistLy > 1.0) return 0;
+
+  const h = containerRef.value?.clientHeight || 800;
+  const fovRad = ((camera?.fov ?? 50) * Math.PI) / 180;
+  const pxPerRad = h / (2 * Math.tan(fovRad * 0.5));
+  const tmpPos = new THREE.Vector3();
+  const sphereBound = new THREE.Sphere();
+
+  const candidates: CelestialBody[] = [...props.exoplanets, ...props.deepSpaceBodies];
+  if (lockedBody && !candidates.some((c) => c.id === lockedBody!.id) && lockedBody.orbit?.parentId !== 'sol') {
+    candidates.push(lockedBody);
+  }
+  if (
+    props.selectedBody &&
+    !candidates.some((c) => c.id === props.selectedBody!.id) &&
+    props.selectedBody.orbit?.parentId !== 'sol'
+  ) {
+    candidates.push(props.selectedBody);
+  }
+
+  // Also include the host star of any nearby exoplanet so it illuminates its planets!
+  for (const exo of props.exoplanets) {
+    const dToCam = Math.hypot(
+      exo.posLy[0] - targetIcrsLy[0],
+      exo.posLy[1] - targetIcrsLy[1],
+      exo.posLy[2] - targetIcrsLy[2],
+    );
+    if (dToCam < camDistLy * 4 && exo.orbit) {
+      const host = bodyLookupMap.get(exo.orbit.parentId);
+      if (host && !candidates.some((c) => c.id === host.id)) {
+        candidates.push(host);
+      }
+      if (host && localStarLight) {
+        icrsToScene(host.posLy, unitLy, tmpPos);
+        localStarLight.position.copy(tmpPos);
+        localStarLight.color.set(host.color || '#fff4e0');
+        localStarLight.intensity = 3.2;
+      }
+    }
+  }
+
+  for (const body of candidates) {
+    if (body.id === 'sol' || body.orbit?.parentId === 'sol' || body.orbit?.parentId === 'earth') continue;
+    if (body.category === 'local_group' || body.category === 'nebula') continue;
+
+    const dToTarget = Math.hypot(
+      body.posLy[0] - targetIcrsLy[0],
+      body.posLy[1] - targetIcrsLy[1],
+      body.posLy[2] - targetIcrsLy[2],
+    );
+    if (dToTarget > camDistLy * 6) continue;
+
+    icrsToScene(body.posLy, unitLy, tmpPos);
+    const radiusKm = estimateBodyRadiusKm(body);
+    const isPlanet = body.category === 'exoplanet' || body.category === 'scifi_planet';
+    const rScene = ((radiusKm / LY_IN_KM) / unitLy) * (isPlanet ? Math.max(1, props.planetScaleBoost) : 1);
+    const distToCam = camera ? Math.max(0.001, tmpPos.distanceTo(camera.position)) : 100;
+    const pxDiameter = ((2 * rScene) / distToCam) * pxPerRad;
+
+    sphereBound.set(tmpPos, Math.max(rScene * 4.0, 0.25));
+    if (pxDiameter >= 1.8 && frustum.intersectsSphere(sphereBound)) {
+      const model = getOrCreateDynamicBodyModel(body);
+      model.group.visible = true;
+      model.group.position.copy(tmpPos);
+      model.group.scale.setScalar(rScene);
+      model.sphere.rotation.y += dt * 0.08;
+      visibleCount++;
+    }
+  }
+
+  return visibleCount;
+}
+
+const GAL_TO_EQ_MAT: readonly [Vec3, Vec3, Vec3] = [
+  [-0.0548755604, 0.4941094279, -0.867666149],
+  [-0.8734370902, -0.44482963, -0.1980763734],
+  [-0.4838350155, 0.7469822445, 0.4559837762],
+];
+
+const EQ_TO_GAL_MAT: readonly [Vec3, Vec3, Vec3] = [
+  [-0.0548755604, -0.8734370902, -0.4838350155],
+  [0.4941094279, -0.44482963, 0.7469822445],
+  [-0.867666149, -0.1980763734, 0.4559837762],
+];
+
+/**
+ * Sample a realistic 3D galactic orbit (azimuthal rotation + vertical disk oscillation) around Sagittarius A*
+ * for any star in the Milky Way (including Sol's 230 Myr Galactic Year orbit!).
+ */
+function sampleGalacticStarOrbitIcrs(starPosIcrs: Vec3, samples = 128): Vec3[] {
+  // Convert star position to Sun-centered Galactic, then shift to Galactic-Center-centered (Sgr A* at +26670, 0, 0)
+  const gx = EQ_TO_GAL_MAT[0][0] * starPosIcrs[0] + EQ_TO_GAL_MAT[0][1] * starPosIcrs[1] + EQ_TO_GAL_MAT[0][2] * starPosIcrs[2];
+  const gy = EQ_TO_GAL_MAT[1][0] * starPosIcrs[0] + EQ_TO_GAL_MAT[1][1] * starPosIcrs[1] + EQ_TO_GAL_MAT[1][2] * starPosIcrs[2];
+  const gz = EQ_TO_GAL_MAT[2][0] * starPosIcrs[0] + EQ_TO_GAL_MAT[2][1] * starPosIcrs[1] + EQ_TO_GAL_MAT[2][2] * starPosIcrs[2];
+
+  const cx = gx - 26670;
+  const cy = gy;
+  const rCyl = Math.max(500, Math.hypot(cx, cy));
+  const phi0 = Math.atan2(cy, cx);
+  const zAmp = Math.max(320, Math.abs(gz) + 280);
+
+  const out: Vec3[] = [];
+  for (let i = 0; i <= samples; i++) {
+    const f = i / samples;
+    const phi = phi0 + f * Math.PI * 2;
+    // Subtle radial epicycle (~3%) + ~3.5 vertical disk oscillations per galactic year
+    const r = rCyl * (1 + 0.03 * Math.sin(f * Math.PI * 2 * 1.41));
+    const sx = r * Math.cos(phi) + 26670;
+    const sy = r * Math.sin(phi);
+    const sz = zAmp * Math.cos(f * Math.PI * 2 * 3.5);
+
+    out.push([
+      GAL_TO_EQ_MAT[0][0] * sx + GAL_TO_EQ_MAT[0][1] * sy + GAL_TO_EQ_MAT[0][2] * sz,
+      GAL_TO_EQ_MAT[1][0] * sx + GAL_TO_EQ_MAT[1][1] * sy + GAL_TO_EQ_MAT[1][2] * sz,
+      GAL_TO_EQ_MAT[2][0] * sx + GAL_TO_EQ_MAT[2][1] * sy + GAL_TO_EQ_MAT[2][2] * sz,
+    ]);
+  }
+  return out;
+}
+
+/**
+ * Sample a 3D eccentric halo orbit for a satellite dwarf galaxy around a parent galaxy center (Milky Way Sgr A* or Andromeda M31).
+ */
+function sampleSatelliteGalaxyOrbitIcrs(
+  satPosIcrs: Vec3,
+  parentPosIcrs: Vec3,
+  eccentricity = 0.25,
+  samples = 96,
+): Vec3[] {
+  const rx = satPosIcrs[0] - parentPosIcrs[0];
+  const ry = satPosIcrs[1] - parentPosIcrs[1];
+  const rz = satPosIcrs[2] - parentPosIcrs[2];
+  const r0 = Math.max(1000, Math.hypot(rx, ry, rz));
+
+  // Build orbital plane basis containing vector (parent -> satellite) and an inclined pole
+  const ux = rx / r0;
+  const uy = ry / r0;
+  const uz = rz / r0;
+  const ref: Vec3 = Math.abs(uz) < 0.85 ? [0, 0.35, 0.94] : [0.94, 0.35, 0];
+  let vx = ref[1] * uz - ref[2] * uy;
+  let vy = ref[2] * ux - ref[0] * uz;
+  let vz = ref[0] * uy - ref[1] * ux;
+  const vLen = Math.hypot(vx, vy, vz) || 1;
+  vx /= vLen;
+  vy /= vLen;
+  vz /= vLen;
+
+  const a = r0 / (1 - eccentricity * 0.5);
+  const p = a * (1 - eccentricity * eccentricity);
+
+  const out: Vec3[] = [];
+  for (let i = 0; i <= samples; i++) {
+    const nu = (i / samples) * Math.PI * 2;
+    const r = p / (1 + eccentricity * Math.cos(nu));
+    const c = Math.cos(nu);
+    const s = Math.sin(nu);
+    out.push([
+      parentPosIcrs[0] + r * (ux * c + vx * s),
+      parentPosIcrs[1] + r * (uy * c + vy * s),
+      parentPosIcrs[2] + r * (uz * c + vz * s),
+    ]);
+  }
+  return out;
+}
+
+function updateGalacticAndHaloOrbits(unitLy: number) {
+  const showGalactic = props.showOrbits && camDistLy > 8_000 && camDistLy < 4_500_000;
+  galacticOrbitsGroup.visible = showGalactic;
+  if (!showGalactic) return;
+
+  const sgrA = props.deepSpaceBodies.find((b) => b.id === 'sgr-a');
+  const m31 = props.deepSpaceBodies.find((b) => b.id === 'andromeda');
+  if (!sgrA) return;
+
+  const activeSpecs: Array<{ id: string; color: string; opacity: number; pts: Vec3[] }> = [];
+
+  // 1. Sun's 230 Myr Galactic Orbit around Sgr A*
+  if (camDistLy > 8_000 && camDistLy < 320_000) {
+    activeSpecs.push({
+      id: 'gal-sol',
+      color: '#fbbf24',
+      opacity: 0.34,
+      pts: sampleGalacticStarOrbitIcrs([0, 0, 0], 128),
+    });
+  }
+
+  // 2. Milky Way Satellite Dwarf Galaxies (LMC, SMC, Sgr dSph, Draco, Ursa Minor)
+  if (camDistLy > 30_000 && camDistLy < 3_000_000) {
+    const mwSats: Array<{ id: string; ecc: number }> = [
+      { id: 'lmc', ecc: 0.32 },
+      { id: 'smc', ecc: 0.38 },
+      { id: 'sgr-dsph', ecc: 0.45 },
+      { id: 'draco-dwarf', ecc: 0.28 },
+      { id: 'umi-dwarf', ecc: 0.25 },
+    ];
+    for (const sat of mwSats) {
+      const b = props.deepSpaceBodies.find((d) => d.id === sat.id);
+      if (b) {
+        activeSpecs.push({
+          id: `sat-${b.id}`,
+          color: b.color,
+          opacity: 0.32,
+          pts: sampleSatelliteGalaxyOrbitIcrs(b.posLy, sgrA.posLy, sat.ecc, 96),
+        });
+      }
+    }
+  }
+
+  // 3. Andromeda Satellite Galaxies (M32, M110) + Milky Way <-> Andromeda Infall Line
+  if (m31 && camDistLy > 250_000) {
+    for (const satId of ['m32', 'm110']) {
+      const b = props.deepSpaceBodies.find((d) => d.id === satId);
+      if (b) {
+        activeSpecs.push({
+          id: `sat-${b.id}`,
+          color: b.color,
+          opacity: 0.35,
+          pts: sampleSatelliteGalaxyOrbitIcrs(b.posLy, m31.posLy, 0.24, 72),
+        });
+      }
+    }
+    // Mutual Local Group infall trajectory (4.5 Gyr collision course!)
+    const infallPts: Vec3[] = [];
+    for (let i = 0; i <= 32; i++) {
+      const f = i / 32;
+      infallPts.push([
+        sgrA.posLy[0] + (m31.posLy[0] - sgrA.posLy[0]) * f,
+        sgrA.posLy[1] + (m31.posLy[1] - sgrA.posLy[1]) * f,
+        sgrA.posLy[2] + (m31.posLy[2] - sgrA.posLy[2]) * f,
+      ]);
+    }
+    activeSpecs.push({
+      id: 'infall-mw-m31',
+      color: '#c084fc',
+      opacity: 0.3,
+      pts: infallPts,
+    });
+  }
+
+  // Hide unused lines
+  const activeIds = new Set(activeSpecs.map((s) => s.id));
+  for (const [k, line] of galacticOrbitLines.entries()) {
+    if (!activeIds.has(k)) line.visible = false;
+  }
+
+  const tmp = new THREE.Vector3();
+  for (const spec of activeSpecs) {
+    let line = galacticOrbitLines.get(spec.id);
+    if (!line || (line.geometry.attributes.position as THREE.BufferAttribute).count !== spec.pts.length) {
+      if (line) {
+        galacticOrbitsGroup.remove(line);
+        line.geometry.dispose();
+        (line.material as THREE.Material).dispose();
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(spec.pts.length * 3), 3));
+      line = new THREE.Line(
+        g,
+        new THREE.LineBasicMaterial({
+          color: spec.color,
+          transparent: true,
+          opacity: spec.opacity,
+        }),
+      );
+      line.frustumCulled = false;
+      galacticOrbitLines.set(spec.id, line);
+      galacticOrbitsGroup.add(line);
+    }
+    line.visible = true;
+    const attr = line.geometry.attributes.position as THREE.BufferAttribute;
+    const dst = attr.array as Float32Array;
+    for (let i = 0; i < spec.pts.length; i++) {
+      icrsToScene(spec.pts[i]!, unitLy, tmp);
+      dst[i * 3] = tmp.x;
+      dst[i * 3 + 1] = tmp.y;
+      dst[i * 3 + 2] = tmp.z;
+    }
+    attr.needsUpdate = true;
+  }
+}
+
+/**
+ * Rebuild crisp hairline trajectory, selected-body Principia orbit, & wormholes relative to current floating origin
+ */
+function updateDynamicVectors(unitLy: number) {
+  // 1. Crisp Hairline Route Line (Principia timestamped frame transform!)
+  if (activeRouteLine && activeRouteCurvePtsLy.length >= 2) {
+    const attr = activeRouteLine.geometry.attributes.position as THREE.BufferAttribute;
+    const dst = attr.array as Float32Array;
+    const tmp = new THREE.Vector3();
+    const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
+    const useTimestampTransform =
+      props.referenceFrame === 'geocentric_equatorial' ||
+      props.referenceFrame === 'earth_moon_rotating' ||
+      props.referenceFrame === 'sun_earth_rotating' ||
+      props.referenceFrame === 'sun_mars_rotating';
+
+    for (let i = 0; i < activeRouteCurvePtsLy.length; i++) {
+      const tOffsetSec = activeRoutePointTimesSec[i] ?? 0;
+      const tSampleMs = useTimestampTransform ? baseEpochMs + tOffsetSec * 1000 : props.simEpochMs;
+      icrsToScene(activeRouteCurvePtsLy[i]!, unitLy, tmp, tSampleMs);
+      dst[i * 3] = tmp.x;
+      dst[i * 3 + 1] = tmp.y;
+      dst[i * 3 + 2] = tmp.z;
+    }
+    attr.needsUpdate = true;
+    activeRouteLine.geometry.computeBoundingSphere();
+  }
+
+  // 1b. Selected Celestial Body Highlighted Orbit (Solar planets/Moon Principia orbit OR Star proper-motion trail!)
+  if (selectedOrbitLine) {
+    const sel = props.selectedBody;
+    if (!sel) {
+      selectedOrbitLine.visible = false;
+    } else if (sel.orbit) {
+      const isSolarOrbit =
+        sel.orbit.parentId === 'sol' || sel.orbit.parentId === 'earth';
+      selectedOrbitLine.visible = camDistLy < 0.15;
+      if (selectedOrbitLine.visible) {
+        const attr = selectedOrbitLine.geometry.attributes.position as THREE.BufferAttribute;
+        const dst = attr.array as Float32Array;
+        const tmp = new THREE.Vector3();
+        const periodMs = sel.orbit.periodYears * 365.25 * 86400 * 1000;
+        if (isSolarOrbit) {
+          const isMovingFrame =
+            props.referenceFrame === 'geocentric_equatorial' ||
+            props.referenceFrame === 'earth_moon_rotating' ||
+            props.referenceFrame === 'sun_earth_rotating' ||
+            props.referenceFrame === 'sun_mars_rotating';
+          const spanMs = isMovingFrame && sel.id !== 'moon' ? periodMs * 2.2 : periodMs;
+          for (let i = 0; i < SELECTED_ORBIT_SAMPLES; i++) {
+            const frac = i / (SELECTED_ORBIT_SAMPLES - 1);
+            const tSampleMs = props.simEpochMs + frac * spanMs;
+            const posAtT = getSolarBodyPosAtMs(sel.id, tSampleMs);
+            icrsToScene(posAtT, unitLy, tmp, isMovingFrame ? tSampleMs : props.simEpochMs);
+            dst[i * 3] = tmp.x;
+            dst[i * 3 + 1] = tmp.y;
+            dst[i * 3 + 2] = tmp.z;
+          }
+        } else {
+          // Exoplanet / Sci-Fi planet (or moon of an exoplanet!) Keplerian orbit around its host!
+          const host = bodyLookupMap.get(sel.orbit.parentId);
+          if (host) {
+            for (let i = 0; i < SELECTED_ORBIT_SAMPLES; i++) {
+              const frac = i / (SELECTED_ORBIT_SAMPLES - 1);
+              const { posLy: rel } = computeOrbitPositionLy(
+                sel.orbit,
+                new Date(props.simEpochMs + frac * periodMs),
+              );
+              icrsToScene(
+                [host.posLy[0] + rel[0], host.posLy[1] + rel[1], host.posLy[2] + rel[2]],
+                unitLy,
+                tmp,
+              );
+              dst[i * 3] = tmp.x;
+              dst[i * 3 + 1] = tmp.y;
+              dst[i * 3 + 2] = tmp.z;
+            }
+          }
+        }
+        attr.needsUpdate = true;
+        selectedOrbitLine.geometry.computeBoundingSphere();
+        (selectedOrbitLine.material as THREE.LineBasicMaterial).color.set(sel.color || '#38bdf8');
+      }
+    } else if (sel.category === 'local_group' && sel.id !== 'andromeda' && sel.id !== 'm87') {
+      // Selected Satellite Dwarf Galaxy -> highlight its 3D halo orbit around Milky Way (or M31 for M32/M110)!
+      const parent =
+        sel.id === 'm32' || sel.id === 'm110'
+          ? props.deepSpaceBodies.find((d) => d.id === 'andromeda')
+          : props.deepSpaceBodies.find((d) => d.id === 'sgr-a');
+      if (parent && camDistLy > 5_000) {
+        selectedOrbitLine.visible = true;
+        const pts = sampleSatelliteGalaxyOrbitIcrs(sel.posLy, parent.posLy, 0.34, SELECTED_ORBIT_SAMPLES - 1);
+        const attr = selectedOrbitLine.geometry.attributes.position as THREE.BufferAttribute;
+        const dst = attr.array as Float32Array;
+        const tmp = new THREE.Vector3();
+        for (let i = 0; i < SELECTED_ORBIT_SAMPLES; i++) {
+          icrsToScene(pts[i]!, unitLy, tmp);
+          dst[i * 3] = tmp.x;
+          dst[i * 3 + 1] = tmp.y;
+          dst[i * 3 + 2] = tmp.z;
+        }
+        attr.needsUpdate = true;
+        selectedOrbitLine.geometry.computeBoundingSphere();
+        (selectedOrbitLine.material as THREE.LineBasicMaterial).color.set(sel.color || '#60a5fa');
+      } else {
+        selectedOrbitLine.visible = false;
+      }
+    } else if (
+      (sel.id === 'sol' ||
+        sel.category === 'nearby_star' ||
+        sel.category === 'bright_star' ||
+        sel.category === 'exoplanet_host') &&
+      camDistLy > 300
+    ) {
+      // Selected Star at Galactic scale -> highlight its full 3D Galactic Orbit around Sagittarius A*!
+      selectedOrbitLine.visible = true;
+      const pts = sampleGalacticStarOrbitIcrs(sel.posLy, SELECTED_ORBIT_SAMPLES - 1);
+      const attr = selectedOrbitLine.geometry.attributes.position as THREE.BufferAttribute;
+      const dst = attr.array as Float32Array;
+      const tmp = new THREE.Vector3();
+      for (let i = 0; i < SELECTED_ORBIT_SAMPLES; i++) {
+        icrsToScene(pts[i]!, unitLy, tmp);
+        dst[i * 3] = tmp.x;
+        dst[i * 3 + 1] = tmp.y;
+        dst[i * 3 + 2] = tmp.z;
+      }
+      attr.needsUpdate = true;
+      selectedOrbitLine.geometry.computeBoundingSphere();
+      (selectedOrbitLine.material as THREE.LineBasicMaterial).color.set(sel.color || '#fbbf24');
+    } else if (sel.velKmS && Math.hypot(sel.velKmS[0], sel.velKmS[1], sel.velKmS[2]) > 0.5) {
+      // Nearby star real 3D space-velocity proper motion trajectory (±25,000 years)
+      selectedOrbitLine.visible = camDistLy > 0.1 && camDistLy < 5000;
+      if (selectedOrbitLine.visible) {
+        const attr = selectedOrbitLine.geometry.attributes.position as THREE.BufferAttribute;
+        const dst = attr.array as Float32Array;
+        const tmp = new THREE.Vector3();
+        const kmSPerLyYr = 3.33564e-6; // 1 km/s = 3.33564e-6 ly/yr
+        for (let i = 0; i < SELECTED_ORBIT_SAMPLES; i++) {
+          const dtYr = ((i / (SELECTED_ORBIT_SAMPLES - 1)) - 0.5) * 50_000;
+          const p: Vec3 = [
+            sel.posLy[0] + sel.velKmS[0] * kmSPerLyYr * dtYr,
+            sel.posLy[1] + sel.velKmS[1] * kmSPerLyYr * dtYr,
+            sel.posLy[2] + sel.velKmS[2] * kmSPerLyYr * dtYr,
+          ];
+          icrsToScene(p, unitLy, tmp);
+          dst[i * 3] = tmp.x;
+          dst[i * 3 + 1] = tmp.y;
+          dst[i * 3 + 2] = tmp.z;
+        }
+        attr.needsUpdate = true;
+        selectedOrbitLine.geometry.computeBoundingSphere();
+        (selectedOrbitLine.material as THREE.LineBasicMaterial).color.set('#60a5fa');
+      }
+    } else {
+      selectedOrbitLine.visible = false;
+    }
+  }
+
+  // 1c. Nearby Exoplanet / Sci-Fi Planetary System Orbits (auto-culled unless zoomed into that star system!)
+  exoOrbitsGroup.visible = props.showOrbits && camDistLy < 0.08;
+  if (exoOrbitsGroup.visible) {
+    const tmp = new THREE.Vector3();
+    for (const exo of props.exoplanets) {
+      if (!exo.orbit) continue;
+      const distToTarget = Math.hypot(
+        exo.posLy[0] - targetIcrsLy[0],
+        exo.posLy[1] - targetIcrsLy[1],
+        exo.posLy[2] - targetIcrsLy[2],
+      );
+      let line = exoOrbitLines.get(exo.id);
+      if (distToTarget > camDistLy * 4.5) {
+        if (line) line.visible = false;
+        continue;
+      }
+      const host = bodyLookupMap.get(exo.orbit.parentId);
+      if (!host) continue;
+
+      if (!line) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(73 * 3), 3));
+        line = new THREE.Line(
+          g,
+          new THREE.LineBasicMaterial({
+            color: exo.color,
+            transparent: true,
+            opacity: 0.45,
+          }),
+        );
+        line.frustumCulled = false;
+        exoOrbitLines.set(exo.id, line);
+        exoOrbitsGroup.add(line);
+      }
+      line.visible = true;
+
+      // Cache relative Keplerian ellipse points ONCE per exoplanet (zero per-frame Kepler solves!)
+      let relPts = exoOrbitRelCache.get(exo.id);
+      if (!relPts) {
+        relPts = [];
+        const periodMs = exo.orbit.periodYears * 365.25 * 86400 * 1000;
+        const baseMs = Date.UTC(2000, 0, 1, 12, 0, 0);
+        for (let i = 0; i <= 72; i++) {
+          const { posLy: rel } = computeOrbitPositionLy(
+            exo.orbit,
+            new Date(baseMs + (i / 72) * periodMs),
+          );
+          relPts.push(rel);
+        }
+        exoOrbitRelCache.set(exo.id, relPts);
+      }
+
+      const attr = line.geometry.attributes.position as THREE.BufferAttribute;
+      const dst = attr.array as Float32Array;
+      const hx = host.posLy[0];
+      const hy = host.posLy[1];
+      const hz = host.posLy[2];
+      for (let i = 0; i <= 72; i++) {
+        const rel = relPts[i]!;
+        icrsToScene([hx + rel[0], hy + rel[1], hz + rel[2]], unitLy, tmp);
+        dst[i * 3] = tmp.x;
+        dst[i * 3 + 1] = tmp.y;
+        dst[i * 3 + 2] = tmp.z;
+      }
+      attr.needsUpdate = true;
+    }
+  }
+
+  // 1d. Parked Spacecraft Circular Orbit Ring around Origin (visible in nbody_maneuver mode!)
+  if (parkingOrbitLine) {
+    const showPark =
+      props.activeRoute?.mode === 'nbody_maneuver' &&
+      Boolean(props.origin) &&
+      camDistLy < 0.005;
+    parkingOrbitLine.visible = showPark;
+    if (showPark && props.origin) {
+      const originRadiusKm =
+        props.origin.orbit?.radiusKm ?? (props.origin.id === 'sol' ? 696_340 : 6371);
+      const rParkLy = (originRadiusKm + Math.max(100, props.parkingAltKm ?? 400)) / LY_IN_KM;
+      const originPosLy = props.origin.orbit
+        ? getSolarBodyPosAtMs(props.origin.id, props.simEpochMs)
+        : props.origin.posLy;
+      const attr = parkingOrbitLine.geometry.attributes.position as THREE.BufferAttribute;
+      const dst = attr.array as Float32Array;
+      const tmp = new THREE.Vector3();
+      for (let i = 0; i <= PARKING_ORBIT_SAMPLES; i++) {
+        const ang = (i / PARKING_ORBIT_SAMPLES) * Math.PI * 2;
+        const relEq = eclipticToEquatorial([rParkLy * Math.cos(ang), rParkLy * Math.sin(ang), 0]);
+        icrsToScene(
+          [originPosLy[0] + relEq[0], originPosLy[1] + relEq[1], originPosLy[2] + relEq[2]],
+          unitLy,
+          tmp,
+        );
+        dst[i * 3] = tmp.x;
+        dst[i * 3 + 1] = tmp.y;
+        dst[i * 3 + 2] = tmp.z;
+      }
+      attr.needsUpdate = true;
+      parkingOrbitLine.geometry.computeBoundingSphere();
+    }
+  }
+
+  // 2. Dynamic Scale Concentric Distance Rings (10x power-of-10 nice ring!)
+  gridGroup.visible = props.showGrid;
+  if (props.showGrid) {
+    const niceStepLy = Math.pow(10, Math.floor(Math.log10(camDistLy * 0.45)));
+    const ringScale = niceStepLy / unitLy;
+    gridGroup.scale.setScalar(ringScale);
+    // Keep grid centered on reference frame origin (0,0,0) in active frame!
+    frameLyToScene([0, 0, 0], unitLy, gridGroup.position);
+  }
+
+  // 3. Wormholes (culled when zoomed deep inside Solar System < 0.005 ly)
+  wormholeGroup.visible = props.showWormholes && camDistLy > 0.005;
+  if (wormholeGroup.visible) {
+    const tmpA = new THREE.Vector3();
+    const tmpB = new THREE.Vector3();
+    for (const child of wormholeGroup.children) {
+      const ud = child.userData as { aLy?: Vec3; bLy?: Vec3 };
+      if (!ud.aLy || !ud.bLy) continue;
+      icrsToScene(ud.aLy, unitLy, tmpA);
+      icrsToScene(ud.bLy, unitLy, tmpB);
+      const mid = tmpA.clone().lerp(tmpB, 0.5);
+      mid.y += tmpA.distanceTo(tmpB) * 0.1;
+      const curve = new THREE.QuadraticBezierCurve3(tmpA, mid, tmpB);
+      const pts = curve.getPoints(24);
+      const line = child as THREE.Line;
+      const attr = line.geometry.attributes.position as THREE.BufferAttribute;
+      const dst = attr.array as Float32Array;
+      for (let i = 0; i < pts.length; i++) {
+        dst[i * 3] = pts[i]!.x;
+        dst[i * 3 + 1] = pts[i]!.y;
+        dst[i * 3 + 2] = pts[i]!.z;
+      }
+      attr.needsUpdate = true;
+      line.computeLineDistances();
+    }
+  }
+}
+
+function buildStaticGrid() {
+  const radii = [1, 2, 5, 10];
+  for (const r of radii) {
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 96; i++) {
+      const a = (i / 96) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+    }
+    gridGroup.add(
+      new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: '#475569', transparent: true, opacity: 0.22 }),
+      ),
+    );
+  }
+  const axis = (to: THREE.Vector3, color: string) =>
+    new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), to]),
+      new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.28 }),
+    );
+  gridGroup.add(axis(new THREE.Vector3(11, 0, 0), '#3b82f6'));
+  gridGroup.add(axis(new THREE.Vector3(0, 0, -11), '#64748b'));
+  gridGroup.add(axis(new THREE.Vector3(0, 4.5, 0), '#f59e0b'));
+}
+
+function rebuildWormholeLines() {
+  while (wormholeGroup.children.length > 0) {
+    const c = wormholeGroup.children[0] as THREE.Line;
+    wormholeGroup.remove(c);
+    c.geometry.dispose();
+    (c.material as THREE.Material).dispose();
+  }
+  const all = [...props.solarBodies, ...props.stars, ...props.deepSpaceBodies];
+  const findBody = (idOrName: string) => {
+    const low = idOrName.toLowerCase();
+    return (
+      all.find((b) => b.id.toLowerCase() === low) ||
+      all.find((b) => b.name.toLowerCase().includes(low)) ||
+      (low === 'hyg-8096' ? all.find((b) => b.name.toLowerCase().includes('tau ceti')) : undefined)
+    );
+  };
+  for (const wh of props.wormholes) {
+    const a = findBody(wh.fromId);
+    const b = findBody(wh.toId);
+    if (!a || !b) continue;
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(25 * 3), 3));
+    const line = new THREE.Line(
+      geom,
+      new THREE.LineDashedMaterial({
+        color: '#8b5cf6',
+        dashSize: 2.2,
+        gapSize: 1.6,
+        transparent: true,
+        opacity: 0.36,
+      }),
+    );
+    line.userData = { aLy: a.posLy, bLy: b.posLy };
+    line.frustumCulled = false;
+    wormholeGroup.add(line);
+  }
+}
+
+function rebuildRouteLine() {
+  if (activeRouteLine) {
+    routeGroup.remove(activeRouteLine);
+    activeRouteLine.geometry.dispose();
+    (activeRouteLine.material as THREE.Material).dispose();
+    activeRouteLine = null;
+  }
+  activeRouteCurvePtsLy = props.activeRoute?.pointsLy ?? [];
+  activeRoutePointTimesSec = props.activeRoute?.pointTimesSec ?? [];
+  if (activeRouteCurvePtsLy.length < 2 || !props.activeRoute) return;
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(activeRouteCurvePtsLy.length * 3), 3));
+  activeRouteLine = new THREE.Line(
+    geom,
+    new THREE.LineBasicMaterial({
+      color: props.activeRoute.color,
+      transparent: true,
+      opacity: 0.92,
+    }),
+  );
+  activeRouteLine.frustumCulled = false;
+  routeGroup.add(activeRouteLine);
+}
+
+// ==================== CLEAN PROJECTED LABELS & RETICLE ====================
+function updateProjectedOverlay(unitLy: number) {
+  if (!camera || !containerRef.value) return;
+  const w = containerRef.value.clientWidth;
+  const h = containerRef.value.clientHeight;
+  if (w === 0 || h === 0) return;
+
+  const tmp = new THREE.Vector3();
+
+  // Selected target reticle
+  if (props.selectedBody) {
+    icrsToScene(props.selectedBody.posLy, unitLy, tmp);
+    const len = tmp.length();
+    if (len > 36000) tmp.multiplyScalar(32000 / len);
+    const inF = frustum.containsPoint(tmp);
+    tmp.project(camera);
+    selectedReticle.value = {
+      visible: inF && tmp.z >= -1 && tmp.z <= 1,
+      x: Math.round((tmp.x * 0.5 + 0.5) * w),
+      y: Math.round((-tmp.y * 0.5 + 0.5) * h),
+    };
+  } else {
+    selectedReticle.value = null;
+  }
+
+  // Adaptive label candidates based on continuous camDistLy (automatic clutter culling!)
+  const candidates: CelestialBody[] = [];
+  if (camDistLy < 0.05) {
+    // Only show Solar System labels when near Sol, or exoplanet labels when near their host star!
+    const distFromSol = Math.hypot(targetIcrsLy[0], targetIcrsLy[1], targetIcrsLy[2]);
+    if (distFromSol < 0.1) {
+      candidates.push(...props.solarBodies);
+    }
+    for (const exo of props.exoplanets) {
+      const d = Math.hypot(
+        exo.posLy[0] - targetIcrsLy[0],
+        exo.posLy[1] - targetIcrsLy[1],
+        exo.posLy[2] - targetIcrsLy[2],
+      );
+      if (d < camDistLy * 4.5) candidates.push(exo);
+    }
+  } else if (camDistLy < 120) {
+    const sol = props.solarBodies.find((b) => b.id === 'sol');
+    if (sol) candidates.push(sol);
+    for (const s of props.stars) {
+      if (s.featured && s.distLy <= camDistLy * 2.2) candidates.push(s);
+    }
+    for (const d of props.deepSpaceBodies) {
+      if (d.distLy <= camDistLy * 2.2) candidates.push(d);
+    }
+  } else if (camDistLy < 130_000) {
+    const sol = props.solarBodies.find((b) => b.id === 'sol');
+    if (sol) candidates.push(sol);
+    for (const s of props.stars) {
+      if (s.featured && s.distLy > 3000 && s.distLy <= camDistLy * 2.5) candidates.push(s);
+    }
+    for (const d of props.deepSpaceBodies) {
+      if (d.distLy <= camDistLy * 2.5) candidates.push(d);
+    }
+  } else {
+    const sol = props.solarBodies.find((b) => b.id === 'sol');
+    if (sol) candidates.push(sol);
+    for (const d of props.deepSpaceBodies) {
+      if (d.category === 'local_group' || d.id === 'sgr-a') candidates.push(d);
+    }
+  }
+
+  const ensure = (b: CelestialBody | null) => {
+    if (b && !candidates.some((c) => c.id === b.id)) candidates.push(b);
+  };
+  ensure(props.origin);
+  ensure(props.destination);
+  ensure(props.selectedBody);
+
+  candidates.sort((a, b) => {
+    const rank = (x: CelestialBody) =>
+      x.id === props.origin?.id || x.id === props.destination?.id
+        ? 100
+        : x.id === props.selectedBody?.id
+          ? 90
+          : x.featured
+            ? 50
+            : 10;
+    return rank(b) - rank(a);
+  });
+
+  const labels: ProjectedLabel[] = [];
+  const occupied: Array<{ x: number; y: number }> = [];
+
+  for (const body of candidates) {
+    const isOrigin = body.id === props.origin?.id;
+    const isDest = body.id === props.destination?.id;
+    const isSelected = body.id === props.selectedBody?.id;
+    if (!props.showLabels && !isOrigin && !isDest && !isSelected) continue;
+
+    icrsToScene(body.posLy, unitLy, tmp);
+    const len = tmp.length();
+    if (len > 36000) tmp.multiplyScalar(32000 / len);
+    if (!frustum.containsPoint(tmp)) continue;
+    tmp.project(camera);
+    if (tmp.z < -1 || tmp.z > 1) continue;
+
+    const sx = (tmp.x * 0.5 + 0.5) * w;
+    const sy = (-tmp.y * 0.5 + 0.5) * h;
+    if (sx < -30 || sx > w + 30 || sy < -30 || sy > h + 30) continue;
+
+    if (!isOrigin && !isDest && !isSelected) {
+      if (occupied.some((o) => Math.abs(o.x - sx) < 76 && Math.abs(o.y - sy) < 22)) continue;
+    }
+    occupied.push({ x: sx, y: sy });
+
+    // Show tiny subpixel dot for planets whose 3D mesh is currently LOD-culled
+    const node = planetNodes.find((n) => n.body.id === body.id);
+    const showDot =
+      Boolean(node && !node.group.visible) ||
+      body.category === 'local_group' ||
+      body.category === 'exoplanet' ||
+      body.category === 'scifi_planet';
+
+    labels.push({
+      id: body.id,
+      label: body.zh || body.name,
+      color: body.color,
+      x: Math.round(sx),
+      y: Math.round(sy),
+      opacity: isOrigin || isDest || isSelected ? 1 : 0.82,
+      isOrigin,
+      isDest,
+      isSelected,
+      showDot,
+      body,
+    });
+    if (labels.length >= 24) break;
+  }
+  projectedLabels.value = labels;
+
+  // Midpoint flip-and-burn tick
+  if (props.activeRoute?.highlightIndex !== undefined && props.activeRoute.highlightLabel) {
+    const pt = props.activeRoute.pointsLy[props.activeRoute.highlightIndex];
+    if (pt) {
+      icrsToScene(pt, unitLy, tmp);
+      const inF = frustum.containsPoint(tmp);
+      tmp.project(camera);
+      midpointLabel.value = {
+        visible: inF && tmp.z >= -1 && tmp.z <= 1,
+        x: Math.round((tmp.x * 0.5 + 0.5) * w),
+        y: Math.round((-tmp.y * 0.5 + 0.5) * h),
+        text: props.activeRoute.highlightLabel,
+      };
+    }
+  } else {
+    midpointLabel.value = null;
+  }
+
+  // Project 3D Maneuver Node Markers along N-body flight plan
+  if (props.activeRoute?.maneuverMarkers && props.activeRoute.maneuverMarkers.length > 0) {
+    const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
+    const isMovingFrame =
+      props.referenceFrame === 'geocentric_equatorial' ||
+      props.referenceFrame === 'earth_moon_rotating' ||
+      props.referenceFrame === 'sun_earth_rotating' ||
+      props.referenceFrame === 'sun_mars_rotating';
+    const mnList: Array<{ id: string; index: number; deltaVKmS: number; x: number; y: number }> = [];
+    for (const mn of props.activeRoute.maneuverMarkers) {
+      const tMs = isMovingFrame ? baseEpochMs + mn.tSec * 1000 : props.simEpochMs;
+      icrsToScene(mn.posLy, unitLy, tmp, tMs);
+      if (!frustum.containsPoint(tmp)) continue;
+      tmp.project(camera);
+      if (tmp.z < -1 || tmp.z > 1) continue;
+      mnList.push({
+        id: mn.id,
+        index: mn.index,
+        deltaVKmS: mn.deltaVKmS,
+        x: Math.round((tmp.x * 0.5 + 0.5) * w),
+        y: Math.round((-tmp.y * 0.5 + 0.5) * h),
+      });
+    }
+    projectedManeuverNodes.value = mnList;
+  } else {
+    projectedManeuverNodes.value = [];
+  }
+
+  // Target Capture / Rendezvous Intercept Marker at arrival endpoint
+  if (props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
+    const lastIdx = activeRouteCurvePtsLy.length - 1;
+    const endPtLy = activeRouteCurvePtsLy[lastIdx]!;
+    const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
+    const arrivalMs = baseEpochMs + props.activeRoute.coordTimeSec * 1000;
+    const isMovingFrame =
+      props.referenceFrame === 'geocentric_equatorial' ||
+      props.referenceFrame === 'earth_moon_rotating' ||
+      props.referenceFrame === 'sun_earth_rotating' ||
+      props.referenceFrame === 'sun_mars_rotating';
+    icrsToScene(endPtLy, unitLy, tmp, isMovingFrame ? arrivalMs : props.simEpochMs);
+    const inF = frustum.containsPoint(tmp);
+    tmp.project(camera);
+
+    const arrDate = new Date(arrivalMs);
+    const arrStr =
+      props.activeRoute.coordTimeSec < 365.25 * 86400 * 500
+        ? `${arrDate.getUTCFullYear()}-${String(arrDate.getUTCMonth() + 1).padStart(2, '0')}-${String(arrDate.getUTCDate()).padStart(2, '0')}`
+        : `+${formatDurationSec(props.activeRoute.coordTimeSec)}`;
+    const dvCap = props.activeRoute.hohmannInfo?.arrivalBurnKmS;
+    const capText = dvCap
+      ? `${props.activeRoute.destination.zh} 交会 (${arrStr} · 制动 ${dvCap.toFixed(2)} km/s)`
+      : `${props.activeRoute.destination.zh} 交会捕获 (${arrStr})`;
+
+    captureMarker.value = {
+      visible: inF && tmp.z >= -1 && tmp.z <= 1,
+      x: Math.round((tmp.x * 0.5 + 0.5) * w),
+      y: Math.round((-tmp.y * 0.5 + 0.5) * h),
+      label: capText,
+    };
+  } else {
+    captureMarker.value = null;
+  }
+
+  // Interactive Hover Probe along the active trajectory curve
+  if (!isDragging && hoverMouse && activeRouteLine && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
+    const attr = activeRouteLine.geometry.attributes.position as THREE.BufferAttribute;
+    const nPts = activeRouteCurvePtsLy.length;
+    const screenPts: Array<{ x: number; y: number; ok: boolean }> = new Array(nPts);
+    for (let i = 0; i < nPts; i++) {
+      tmp.set(attr.getX(i), attr.getY(i), attr.getZ(i));
+      const inF = frustum.containsPoint(tmp);
+      tmp.project(camera);
+      screenPts[i] = {
+        x: (tmp.x * 0.5 + 0.5) * w,
+        y: (-tmp.y * 0.5 + 0.5) * h,
+        ok: inF && tmp.z >= -1 && tmp.z <= 1,
+      };
+    }
+
+    let bestDistSq = 15 * 15; // 15px hover snap radius
+    let bestSeg = -1;
+    let bestU = 0;
+    let bestSx = 0;
+    let bestSy = 0;
+    const mx = hoverMouse.x;
+    const my = hoverMouse.y;
+
+    for (let i = 0; i < nPts - 1; i++) {
+      const a = screenPts[i]!;
+      const b = screenPts[i + 1]!;
+      if (!a.ok || !b.ok) continue;
+      const abx = b.x - a.x;
+      const aby = b.y - a.y;
+      const abLenSq = abx * abx + aby * aby;
+      let u = 0;
+      if (abLenSq > 1e-4) {
+        u = Math.max(0, Math.min(1, ((mx - a.x) * abx + (my - a.y) * aby) / abLenSq));
+      }
+      const px = a.x + abx * u;
+      const py = a.y + aby * u;
+      const d2 = (mx - px) * (mx - px) + (my - py) * (my - py);
+      if (d2 < bestDistSq) {
+        bestDistSq = d2;
+        bestSeg = i;
+        bestU = u;
+        bestSx = px;
+        bestSy = py;
+      }
+    }
+
+    if (bestSeg >= 0) {
+      const p0 = activeRouteCurvePtsLy[bestSeg]!;
+      const p1 = activeRouteCurvePtsLy[bestSeg + 1]!;
+      const posIcrs: Vec3 = [
+        p0[0] + (p1[0] - p0[0]) * bestU,
+        p0[1] + (p1[1] - p0[1]) * bestU,
+        p0[2] + (p1[2] - p0[2]) * bestU,
+      ];
+      const fracTotal = (bestSeg + bestU) / (nPts - 1);
+      const t0 = activeRoutePointTimesSec[bestSeg] ?? fracTotal * props.activeRoute.coordTimeSec;
+      const t1 = activeRoutePointTimesSec[bestSeg + 1] ?? t0;
+      const tSec = t0 + (t1 - t0) * bestU;
+
+      const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
+      const sampleMs = baseEpochMs + tSec * 1000;
+      const sampleDate = new Date(sampleMs);
+      const dateStr =
+        tSec < 365.25 * 86400 * 500
+          ? `${sampleDate.getUTCFullYear()}-${String(sampleDate.getUTCMonth() + 1).padStart(2, '0')}-${String(sampleDate.getUTCDate()).padStart(2, '0')}`
+          : `+${formatDurationSec(tSec)}`;
+
+      // Frame coordinates at that sample point
+      const framePos = icrsToFrameLy(posIcrs, sampleMs);
+      const coordStr =
+        camDistLy < 0.05
+          ? `X ${(framePos[0] / AU_IN_LY).toFixed(3)} · Y ${(framePos[1] / AU_IN_LY).toFixed(3)} · Z ${(framePos[2] / AU_IN_LY).toFixed(3)} AU`
+          : `X ${framePos[0].toFixed(2)} · Y ${framePos[1].toFixed(2)} · Z ${framePos[2].toFixed(2)} ly`;
+
+      // Distance to Sun & Destination at that instant
+      const distSunLy = Math.hypot(posIcrs[0], posIcrs[1], posIcrs[2]);
+      const destPosAtT = isSolarSystemEphemerisBody(props.activeRoute.destination.id)
+        ? getSolarBodyPosAtMs(props.activeRoute.destination.id, sampleMs)
+        : props.activeRoute.destination.posLy;
+      const distDestLy = Math.hypot(
+        posIcrs[0] - destPosAtT[0],
+        posIcrs[1] - destPosAtT[1],
+        posIcrs[2] - destPosAtT[2],
+      );
+
+      // Estimate instantaneous speed at this point along the curve
+      let speedKmS = props.activeRoute.peakVelKmS;
+      let speedBeta = props.activeRoute.peakBeta;
+      if (props.activeRoute.mode === 'hohmann' && props.activeRoute.hohmannInfo) {
+        const rKm = Math.max(1000, distSunLy * LY_IN_KM);
+        const aKm = props.activeRoute.hohmannInfo.semiMajorAxisAU * AU_IN_KM;
+        if (props.activeRoute.origin.id !== 'earth' || props.activeRoute.destination.id !== 'moon') {
+          const val = MU_SUN_KM3_S2 * (2 / rKm - 1 / aKm);
+          if (val > 0) {
+            speedKmS = Math.sqrt(val);
+            speedBeta = speedKmS / 299_792.458;
+          }
+        }
+      } else if (props.activeRoute.mode === 'constant_accel') {
+        const tri = 1 - Math.abs(fracTotal - 0.5) * 2;
+        speedBeta = props.activeRoute.peakBeta * Math.max(0.01, tri);
+        speedKmS = speedBeta * 299_792.458;
+      }
+
+      const tipX = bestSx + 18 + 230 > w ? bestSx - 242 : bestSx + 18;
+      const tipY = bestSy + 140 > h ? bestSy - 135 : bestSy - 16;
+
+      curveHover.value = {
+        visible: true,
+        x: Math.round(bestSx),
+        y: Math.round(bestSy),
+        tipX: Math.round(Math.max(12, tipX)),
+        tipY: Math.round(Math.max(12, tipY)),
+        tDays: tSec / 86400,
+        pct: (fracTotal * 100).toFixed(1),
+        tPlusStr: formatDurationSec(tSec),
+        dateStr,
+        speedStr: formatSpeed(speedKmS, speedBeta),
+        destName: props.activeRoute.destination.zh,
+        distDestStr: formatDistanceLy(distDestLy),
+        distSunStr: formatDistanceLy(distSunLy),
+        coordStr,
+      };
+    } else {
+      curveHover.value = null;
+    }
+  } else {
+    curveHover.value = null;
+  }
+
+  // Ship marker during active navigation
+  if (props.isNavigating && activeRouteCurvePtsLy.length >= 2) {
+    const fIdx = props.flightProgress * (activeRouteCurvePtsLy.length - 1);
+    const i0 = Math.min(activeRouteCurvePtsLy.length - 2, Math.floor(fIdx));
+    const frac = fIdx - i0;
+    const p0 = activeRouteCurvePtsLy[i0]!;
+    const p1 = activeRouteCurvePtsLy[i0 + 1]!;
+    const shipLy: Vec3 = [
+      p0[0] + (p1[0] - p0[0]) * frac,
+      p0[1] + (p1[1] - p0[1]) * frac,
+      p0[2] + (p1[2] - p0[2]) * frac,
+    ];
+    icrsToScene(shipLy, unitLy, tmp);
+    tmp.project(camera);
+    shipMarker.value = {
+      visible: tmp.z >= -1 && tmp.z <= 1,
+      x: Math.round((tmp.x * 0.5 + 0.5) * w),
+      y: Math.round((-tmp.y * 0.5 + 0.5) * h),
+    };
+  } else {
+    shipMarker.value = null;
+  }
+}
+
+// ==================== MAIN RENDER LOOP ====================
+function animate() {
+  animFrameId = requestAnimationFrame(animate);
+  const dt = Math.min(0.05, clock.getDelta());
+
+  // Smooth damped interpolation of Float64 camera state (logarithmic interpolation for camDistLy!)
+  const lerpK = Math.min(1, dt * 8.5);
+  const prevDist = camDistLy;
+  const prevTarget: Vec3 = [...targetFrameLy];
+
+  const logCurr = Math.log(camDistLy);
+  const logGoal = Math.log(desiredCamDistLy);
+  camDistLy = Math.exp(logCurr + (logGoal - logCurr) * lerpK);
+
+  // Real-time camera lock onto focused orbiting body (zero drift even under heavy Time Warp!)
+  if (lockedBody) {
+    desiredTargetIcrsLy = [...lockedBody.posLy];
+    const err = Math.hypot(
+      desiredTargetIcrsLy[0] - targetIcrsLy[0],
+      desiredTargetIcrsLy[1] - targetIcrsLy[1],
+      desiredTargetIcrsLy[2] - targetIcrsLy[2],
+    );
+    if (lockSettled || err < camDistLy * 0.015) {
+      lockSettled = true;
+      targetIcrsLy = [...desiredTargetIcrsLy];
+    } else {
+      targetIcrsLy = [
+        targetIcrsLy[0] + (desiredTargetIcrsLy[0] - targetIcrsLy[0]) * lerpK,
+        targetIcrsLy[1] + (desiredTargetIcrsLy[1] - targetIcrsLy[1]) * lerpK,
+        targetIcrsLy[2] + (desiredTargetIcrsLy[2] - targetIcrsLy[2]) * lerpK,
+      ];
+    }
+  } else {
+    targetIcrsLy = [
+      targetIcrsLy[0] + (desiredTargetIcrsLy[0] - targetIcrsLy[0]) * lerpK,
+      targetIcrsLy[1] + (desiredTargetIcrsLy[1] - targetIcrsLy[1]) * lerpK,
+      targetIcrsLy[2] + (desiredTargetIcrsLy[2] - targetIcrsLy[2]) * lerpK,
+    ];
+  }
+  targetFrameLy = icrsToFrameLy(targetIcrsLy);
+  yaw += (desiredYaw - yaw) * lerpK;
+  pitch += (desiredPitch - pitch) * lerpK;
+
+  if (
+    Math.abs(camDistLy - prevDist) / Math.max(1e-12, prevDist) > 1e-4 ||
+    Math.hypot(
+      targetFrameLy[0] - prevTarget[0],
+      targetFrameLy[1] - prevTarget[1],
+      targetFrameLy[2] - prevTarget[2],
+    ) >
+      camDistLy * 1e-4
+  ) {
+    starBufferDirty = true;
+    galaxyBufferDirty = true;
+  }
+
+  const unitLy = camDistLy / CAM_SCENE_RADIUS;
+
+  // Sync star size, brightness gain & HDR radiance across ALL stars (catalog, Sun, 3D stars, galaxy clouds)
+  const hdrGain = 0.72 + 0.35 * props.starBrightnessGain;
+  const exposure = 0.85 + props.starBrightnessGain * 0.25;
+  const useBloomPipeline = props.hdrBloomEnabled && Boolean(composer && bloomPass);
+  const toneMapChanged = lastBloomPipelineState !== useBloomPipeline;
+  lastBloomPipelineState = useBloomPipeline;
+  const matToneMapped = !useBloomPipeline;
+
+  if (starfieldMat) {
+    starfieldMat.uniforms.uSizeScale!.value = props.starSizeScale;
+    starfieldMat.uniforms.uBrightness!.value = props.starBrightnessGain;
+    starfieldMat.uniforms.uHdrEnabled!.value = props.hdrEnabled ? 1.0 : 0.0;
+    starfieldMat.uniforms.uInlineToneMap!.value = props.hdrEnabled && !useBloomPipeline ? 1.0 : 0.0;
+    starfieldMat.uniforms.uExposure!.value = exposure;
+  }
+  if (milkyWayMat) {
+    milkyWayMat.color.setScalar(props.hdrEnabled ? 1.35 * hdrGain : 1.0);
+  }
+  // Sync Sun HDR radiance
+  const solNode = planetNodes[0];
+  if (solNode && solNode.body.id === 'sol') {
+    const solMat = solNode.sphere.material as THREE.MeshBasicMaterial;
+    solMat.color.setScalar(props.hdrEnabled ? 2.6 * hdrGain : 1.0);
+    if (toneMapChanged && solMat.toneMapped !== matToneMapped) {
+      solMat.toneMapped = matToneMapped;
+      solMat.needsUpdate = true;
+    }
+    if (solNode.corona) {
+      solNode.corona.material.color.set('#ffebc2').multiplyScalar(props.hdrEnabled ? 1.55 * hdrGain : 1.0);
+      if (toneMapChanged && solNode.corona.material.toneMapped !== matToneMapped) {
+        solNode.corona.material.toneMapped = matToneMapped;
+        solNode.corona.material.needsUpdate = true;
+      }
+    }
+  }
+  // Sync all foreground 3D stars & black hole accretion disks HDR radiance
+  for (const m of dynamicBodyModels.values()) {
+    if (m.hdrBaseIntensity !== undefined) {
+      const scale = props.hdrEnabled ? m.hdrBaseIntensity * hdrGain : 1.0;
+      const targetMat = (m.disk ? m.disk.material : m.sphere.material) as THREE.MeshBasicMaterial;
+      targetMat.color.setScalar(scale);
+      if (targetMat.toneMapped !== matToneMapped) {
+        targetMat.toneMapped = matToneMapped;
+        targetMat.needsUpdate = true;
+      }
+      if (m.corona && m.coronaBaseColor) {
+        m.corona.material.color
+          .copy(m.coronaBaseColor)
+          .multiplyScalar(props.hdrEnabled ? 1.55 * hdrGain : 1.0);
+        if (m.corona.material.toneMapped !== matToneMapped) {
+          m.corona.material.toneMapped = matToneMapped;
+          m.corona.material.needsUpdate = true;
+        }
+      }
+    }
+  }
+  if (renderer) {
+    renderer.toneMappingExposure = exposure;
+  }
+
+  // Relativistic shader uniforms & Cockpit camera
+  smoothedBeta += (effectiveBeta.value - smoothedBeta) * Math.min(1, dt * 6);
+
+  if (camera) {
+    const targetFov =
+      props.isNavigating && props.relativisticView && props.cockpitView
+        ? 50 + smoothedBeta * 38
+        : 50;
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5);
+      camera.updateProjectionMatrix();
+    }
+
+    if (props.isNavigating && props.cockpitView && activeRouteCurvePtsLy.length >= 2) {
+      const fIdx = props.flightProgress * (activeRouteCurvePtsLy.length - 1);
+      const i0 = Math.min(activeRouteCurvePtsLy.length - 2, Math.floor(fIdx));
+      const frac = fIdx - i0;
+      const p0 = activeRouteCurvePtsLy[i0]!;
+      const p1 = activeRouteCurvePtsLy[i0 + 1]!;
+      const shipLy: Vec3 = [
+        p0[0] + (p1[0] - p0[0]) * frac,
+        p0[1] + (p1[1] - p0[1]) * frac,
+        p0[2] + (p1[2] - p0[2]) * frac,
+      ];
+      targetIcrsLy = [...shipLy];
+      desiredTargetIcrsLy = [...shipLy];
+      targetFrameLy = icrsToFrameLy(shipLy);
+      starBufferDirty = true;
+
+      const s0 = icrsToScene(p0, unitLy);
+      const s1 = icrsToScene(p1, unitLy);
+      const dir = s1.sub(s0).normalize();
+      camera.position.copy(dir).multiplyScalar(-1.2);
+      camera.lookAt(dir.clone().multiplyScalar(100));
+
+      if (starfieldMat) {
+        starfieldMat.uniforms.uBeta!.value = smoothedBeta;
+        starfieldMat.uniforms.uCockpit!.value = 1.0;
+        (starfieldMat.uniforms.uShipPos!.value as THREE.Vector3).set(0, 0, 0);
+        (starfieldMat.uniforms.uShipDir!.value as THREE.Vector3).copy(dir);
+      }
+    } else {
+      // Standard Float64 orbital camera at radius 100 around (0,0,0)
+      const cosP = Math.cos(pitch);
+      camera.position.set(
+        CAM_SCENE_RADIUS * cosP * Math.cos(yaw),
+        CAM_SCENE_RADIUS * Math.sin(pitch),
+        CAM_SCENE_RADIUS * cosP * Math.sin(yaw),
+      );
+      camera.lookAt(0, 0, 0);
+
+      if (starfieldMat) {
+        starfieldMat.uniforms.uBeta!.value = smoothedBeta;
+        starfieldMat.uniforms.uCockpit!.value = 0.0;
+        if (activeRouteCurvePtsLy.length >= 2) {
+          const s0 = icrsToScene(activeRouteCurvePtsLy[0]!, unitLy);
+          const s1 = icrsToScene(activeRouteCurvePtsLy[activeRouteCurvePtsLy.length - 1]!, unitLy);
+          (starfieldMat.uniforms.uShipPos!.value as THREE.Vector3).copy(s0);
+          (starfieldMat.uniforms.uShipDir!.value as THREE.Vector3).copy(s1.sub(s0).normalize());
+        }
+      }
+    }
+
+    camera.updateMatrixWorld();
+    projScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(projScreenMatrix);
+  }
+
+  updateSkyboxOrientation();
+  if (starBufferDirty) updateStarfieldPositions(unitLy);
+  updateGalaxyClouds(unitLy);
+  const { visible, culled } = updateSolarSystemFrame(unitLy, dt);
+  const dynVisible = updateDynamicBodyModels(unitLy, dt);
+  updateGalacticAndHaloOrbits(unitLy);
+  updateDynamicVectors(unitLy);
+
+  if (renderer && scene && camera) {
+    if (useBloomPipeline && composer && bloomPass) {
+      bloomPass.strength = props.hdrBloomStrength;
+      bloomPass.threshold = props.hdrEnabled ? 0.95 : 0.78;
+      composer.render();
+    } else {
+      renderer.render(scene, camera);
+    }
+    updateProjectedOverlay(unitLy);
+  }
+
+  // Throttle telemetry emission to ~8 Hz for bottom dynamic scale bar
+  const now = performance.now();
+  if (now - lastTelemetryTime > 120) {
+    lastTelemetryTime = now;
+    emit('camera-telemetry', {
+      camDistLy,
+      visibleMeshes: visible + dynVisible,
+      culledMeshes: culled,
+      visibleStars: props.stars.length,
+    });
+  }
+}
+
+function handleResize() {
+  if (!containerRef.value || !renderer || !camera) return;
+  const w = containerRef.value.clientWidth;
+  const h = containerRef.value.clientHeight;
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer?.setSize(w, h);
+  bloomPass?.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
+}
+
+onMounted(() => {
+  if (!containerRef.value || !canvasRef.value) return;
+  const w = containerRef.value.clientWidth || window.innerWidth;
+  const h = containerRef.value.clientHeight || window.innerHeight;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color('#03060d');
+
+  camera = new THREE.PerspectiveCamera(50, w / h, 0.05, 65000);
+
+  renderer = new THREE.WebGLRenderer({
+    canvas: canvasRef.value,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(w, h);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+
+  // Lightweight 16-bit HalfFloat Bloom Pipeline (only executed when hdrBloomEnabled is ON; half-res bloom for high FPS)
+  const hdrTarget = new THREE.WebGLRenderTarget(w, h, {
+    type: THREE.HalfFloatType,
+    samples: 0,
+  });
+  composer = new EffectComposer(renderer, hdrTarget);
+  composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+  composer.setSize(w, h);
+  composer.addPass(new RenderPass(scene, camera));
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5))),
+    props.hdrBloomStrength, // strength
+    0.52, // radius
+    0.95, // true HDR threshold (>0.95 linear radiance blooms; SDR planets/orbits stay razor-sharp)
+  );
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+
+  // Real Solar Directional Lighting + Dynamic Host-Star Lighting (for Exoplanet Systems!) + Ambient Fill
+  sunLight = new THREE.PointLight('#fff6e5', 3.4, 0, 0);
+  scene.add(sunLight);
+  localStarLight = new THREE.PointLight('#fff4e0', 0, 0, 0);
+  scene.add(localStarLight);
+  scene.add(new THREE.AmbientLight('#4b5d7a', 0.42));
+
+  buildSkybox();
+  buildStaticGrid();
+  buildSolarSystemNodes();
+  buildGalaxyCloudsOnce();
+
+  scene.add(
+    gridGroup,
+    orbitsGroup,
+    exoOrbitsGroup,
+    galacticOrbitsGroup,
+    solarRootGroup,
+    dynamicBodiesGroup,
+    wormholeGroup,
+    routeGroup,
+  );
+
+  // Selected-body highlighted Principia orbit line
+  const selGeom = new THREE.BufferGeometry();
+  selGeom.setAttribute(
+    'position',
+    new THREE.BufferAttribute(new Float32Array(SELECTED_ORBIT_SAMPLES * 3), 3),
+  );
+  selectedOrbitLine = new THREE.Line(
+    selGeom,
+    new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.92 }),
+  );
+  selectedOrbitLine.frustumCulled = false;
+  selectedOrbitLine.visible = false;
+  scene.add(selectedOrbitLine);
+
+  // Parked spacecraft circular orbit ring around origin body
+  const parkGeom = new THREE.BufferGeometry();
+  parkGeom.setAttribute(
+    'position',
+    new THREE.BufferAttribute(new Float32Array((PARKING_ORBIT_SAMPLES + 1) * 3), 3),
+  );
+  parkingOrbitLine = new THREE.Line(
+    parkGeom,
+    new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.9 }),
+  );
+  parkingOrbitLine.frustumCulled = false;
+  parkingOrbitLine.visible = false;
+  scene.add(parkingOrbitLine);
+
+  rebuildBodyLookupMap();
+  rebuildStarCatalogBuffers();
+  rebuildWormholeLines();
+  rebuildRouteLine();
+
+  if (props.viewMode === '2d') {
+    desiredPitch = Math.PI * 0.494;
+    desiredYaw = Math.PI * 0.5;
+    pitch = desiredPitch;
+    yaw = desiredYaw;
+  }
+
+  window.addEventListener('resize', handleResize);
+  clock = new THREE.Clock();
+  animate();
+});
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(animFrameId);
+  window.removeEventListener('resize', handleResize);
+  composer?.dispose();
+  renderer?.dispose();
+});
+
+watch(
+  () => [props.stars.length, props.exoplanets.length, props.referenceFrame],
+  () => {
+    rebuildBodyLookupMap();
+    rebuildStarCatalogBuffers();
+    rebuildWormholeLines();
+    galaxyBufferDirty = true;
+  },
+);
+
+// When time ticks in a rotating reference frame, update starfield orientation smoothly!
+watch(
+  () => props.simEpochMs,
+  () => {
+    if (
+      props.referenceFrame === 'earth_moon_rotating' ||
+      props.referenceFrame === 'sun_earth_rotating' ||
+      props.referenceFrame === 'sun_mars_rotating'
+    ) {
+      const ctx = getFrameContext();
+      for (let i = 0; i < props.stars.length; i++) {
+        starFrameCache[i] = transformToFrame(props.stars[i]!.posLy, props.referenceFrame, ctx);
+      }
+      starBufferDirty = true;
+    }
+  },
+);
+
+watch(
+  () => props.viewMode,
+  (mode) => {
+    if (mode === '2d') {
+      // Smoothly swing straight overhead to top-down 2D map view!
+      desiredPitch = Math.PI * 0.494;
+      desiredYaw = Math.PI * 0.5;
+    } else {
+      // Smoothly tilt back into comfortable 3D perspective
+      desiredPitch = 0.42;
+      desiredYaw = 0.72;
+    }
+  },
+);
+
+watch(
+  () => props.activeRoute,
+  () => {
+    rebuildRouteLine();
+  },
+);
+</script>
+
+<style scoped lang="scss">
+.star-map-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #03060d;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.star-map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.labels-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.target-reticle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  margin-top: -14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(22, 119, 255, 0.65);
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* Clean, minimal astronomical text labels (no bulky bordered pills!) */
+.map-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin-left: 7px;
+  margin-top: -9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: rgba(241, 245, 249, 0.92);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85);
+  pointer-events: auto;
+  cursor: pointer;
+
+  &:hover {
+    color: #ffffff;
+    z-index: 25;
+  }
+
+  &.is-selected {
+    color: #93c5fd;
+    font-weight: 600;
+    z-index: 24;
+  }
+
+  &.is-origin,
+  &.is-dest {
+    margin-left: -10px;
+    margin-top: -12px;
+    padding: 2px 8px 2px 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #111827;
+    font-weight: 600;
+    font-size: 12px;
+    text-shadow: none;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    z-index: 26;
+  }
+
+  &.is-midpoint {
+    pointer-events: none;
+    color: #bae6fd;
+    font-size: 11px;
+    z-index: 20;
+  }
+}
+
+.map-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffffff;
+
+  &.origin {
+    background: #10b981;
+  }
+  &.dest {
+    background: #ef4444;
+  }
+}
+
+.subpixel-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 6px currentColor;
+}
+
+.mid-diamond {
+  width: 7px;
+  height: 7px;
+  background: #38bdf8;
+  transform: rotate(45deg);
+  display: inline-block;
+}
+
+/* 3D KSP Maneuver Node Pin */
+.maneuver-node-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin-left: -12px;
+  margin-top: -12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid #38bdf8;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 28;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+
+  &.active {
+    background: #1677ff;
+    border-color: #ffffff;
+    z-index: 32;
+  }
+}
+
+.mn-num {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 10px;
+}
+
+.mn-dv {
+  white-space: nowrap;
+}
+
+.ct-hint {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed #e5e7eb;
+  font-size: 10.5px;
+  color: #1677ff;
+  font-weight: 500;
+}
+
+/* Target Capture / Rendezvous Intercept Marker */
+.capture-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 23;
+}
+
+.capture-ring {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px dashed #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+}
+
+.capture-tag {
+  position: absolute;
+  left: 13px;
+  top: -11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 3px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fef3c7;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+
+.capture-badge {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #f59e0b;
+  color: #111827;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* Interactive Curve Hover Probe & Telemetry Card */
+.curve-probe-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #1677ff;
+  box-shadow: 0 0 10px rgba(22, 119, 255, 0.85);
+  pointer-events: none;
+  z-index: 38;
+}
+
+.curve-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 228px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #111827;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  pointer-events: none;
+  z-index: 40;
+}
+
+.ct-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.ct-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.ct-date {
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #6b7280;
+}
+
+.ct-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #6b7280;
+  line-height: 1.65;
+
+  strong {
+    color: #111827;
+    font-weight: 600;
+  }
+
+  .ct-blue {
+    color: #1677ff;
+  }
+}
+
+.ct-coord {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid #f3f4f6;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: #4b5563;
+}
+
+.ship-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin-left: -8px;
+  margin-top: -8px;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+}
+
+.ship-arrow {
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 12px solid #ffffff;
+  filter: drop-shadow(0 0 5px #1677ff);
+}
+
+.relativistic-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 18;
+}
+
+.cockpit-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 132px;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reticle-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(147, 197, 253, 0.45);
+  transition: transform 0.12s linear;
+}
+
+.reticle-cross-h {
+  position: absolute;
+  width: 20px;
+  height: 1px;
+  background: rgba(147, 197, 253, 0.55);
+}
+
+.reticle-cross-v {
+  position: absolute;
+  width: 1px;
+  height: 20px;
+  background: rgba(147, 197, 253, 0.55);
+}
+
+.rel-status-pill {
+  position: absolute;
+  bottom: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 500;
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+</style>

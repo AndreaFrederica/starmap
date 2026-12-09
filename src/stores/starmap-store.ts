@@ -1,0 +1,132 @@
+import { defineStore, acceptHMRUpdate } from 'pinia';
+import type { ManeuverNodeSpec, PropulsionMode, ReferenceFrameId } from '@/types/astronomy';
+import type { DepotRefuelMode } from '@/data/ships';
+
+export const STARMAP_STORAGE_KEY = 'astronav_pinia_starmap_v1';
+
+export interface StarMapSettingsState {
+  referenceFrame: ReferenceFrameId;
+  viewMode: '3d' | '2d';
+  starSizeScale: number;
+  starBrightnessGain: number;
+  planetScaleBoost: number;
+  hdrEnabled: boolean;
+  hdrBloomEnabled: boolean;
+  hdrBloomStrength: number;
+  showGrid: boolean;
+  showWormholes: boolean;
+  showOrbits: boolean;
+  showLabels: boolean;
+  panelCollapsed: boolean;
+  showDetails: boolean;
+  originId: string;
+  destId: string;
+  selectedShipId: string;
+  propulsionMode: PropulsionMode;
+  customAccelG: number;
+  customWarp: number;
+  customHyperClass: number;
+  includeGravityWells: boolean;
+  enableGravityAssist: boolean;
+  depotRefuelMode: DepotRefuelMode;
+  starshipPayloadTons: number;
+  nbodyParkingAltKm: number;
+  nbodyBurnPhaseDeg: number;
+  nbodyHorizonDays: number;
+  maneuverNodes: ManeuverNodeSpec[];
+  activeManeuverNodeId: string;
+  simSpeed: number;
+  voiceEnabled: boolean;
+  relativisticView: boolean;
+  cockpitView: boolean;
+  timeWarpSecPerSec: number;
+}
+
+function getDefaultState(): StarMapSettingsState {
+  return {
+    referenceFrame: 'heliocentric_ecliptic',
+    viewMode: '3d',
+    starSizeScale: 1.0,
+    starBrightnessGain: 1.0,
+    planetScaleBoost: 1,
+    hdrEnabled: true,
+    hdrBloomEnabled: false,
+    hdrBloomStrength: 0.55,
+    showGrid: true,
+    showWormholes: false,
+    showOrbits: true,
+    showLabels: true,
+    panelCollapsed: false,
+    showDetails: false,
+    originId: 'earth',
+    destId: 'mars',
+    selectedShipId: 'starship-v3',
+    propulsionMode: 'hohmann',
+    customAccelG: 0.9,
+    customWarp: 6.0,
+    customHyperClass: 0.5,
+    includeGravityWells: true,
+    enableGravityAssist: true,
+    depotRefuelMode: 'leo_depot',
+    starshipPayloadTons: 100,
+    nbodyParkingAltKm: 400,
+    nbodyBurnPhaseDeg: 0,
+    nbodyHorizonDays: 30,
+    maneuverNodes: [
+      { id: 'mn-1', label: '离轨', tDays: 0, progradeKmS: 3.12, normalKmS: 0, radialKmS: 0 },
+      { id: 'mn-2', label: '修正', tDays: 4.5, progradeKmS: -0.65, normalKmS: 0, radialKmS: 0 },
+    ],
+    activeManeuverNodeId: 'mn-1',
+    simSpeed: 1,
+    voiceEnabled: true,
+    relativisticView: true,
+    cockpitView: false,
+    timeWarpSecPerSec: 86400,
+  };
+}
+
+function loadHydratedState(): StarMapSettingsState {
+  const defaults = getDefaultState();
+  if (typeof window === 'undefined') return defaults;
+  try {
+    const raw = window.localStorage.getItem(STARMAP_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<StarMapSettingsState>;
+    return {
+      ...defaults,
+      ...parsed,
+      maneuverNodes:
+        Array.isArray(parsed.maneuverNodes) && parsed.maneuverNodes.length > 0
+          ? parsed.maneuverNodes
+          : defaults.maneuverNodes,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export const useStarMapStore = defineStore('starmap', {
+  state: (): StarMapSettingsState => loadHydratedState(),
+
+  actions: {
+    persist() {
+      if (typeof window === 'undefined') return;
+      try {
+        window.localStorage.setItem(STARMAP_STORAGE_KEY, JSON.stringify(this.$state));
+      } catch {
+        // Ignore storage quota errors
+      }
+    },
+
+    resetAll() {
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem(STARMAP_STORAGE_KEY);
+      }
+      this.$patch(getDefaultState());
+    },
+  },
+});
+
+if (import.meta.hot) {
+  import.meta.hot.accept(acceptHMRUpdate(useStarMapStore, import.meta.hot));
+}

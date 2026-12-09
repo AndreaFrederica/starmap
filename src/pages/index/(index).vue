@@ -1,17 +1,3149 @@
 <template>
-  <q-page class="flex flex-center">
-    <div class="column items-center">
-      <img
-        alt="Quasar logo"
-        src="~@/assets/quasar-logo-vertical.svg"
-        style="width: 200px; height: 200px"
-      />
+  <q-page class="map-page">
+    <!-- Full-Bleed Continuous-Zoom 3D Real Star Map -->
+    <StarMap3D
+      ref="mapRef"
+      :stars="hygStars"
+      :solar-bodies="solarBodies"
+      :deep-space-bodies="deepSpaceBodies"
+      :exoplanets="exoplanetBodies"
+      :wormholes="WORMHOLE_NETWORK"
+      :reference-frame="referenceFrame"
+      :view-mode="viewMode"
+      :star-size-scale="starSizeScale"
+      :star-brightness-gain="starBrightnessGain"
+      :planet-scale-boost="planetScaleBoost"
+      :hdr-enabled="hdrEnabled"
+      :hdr-bloom-enabled="hdrBloomEnabled"
+      :hdr-bloom-strength="hdrBloomStrength"
+      :origin="originBody"
+      :destination="destBody"
+      :selected-body="selectedBody"
+      :active-route="activeRoute"
+      :show-grid="showGrid"
+      :show-wormholes="showWormholes"
+      :show-orbits="showOrbits"
+      :show-labels="showLabels"
+      :flight-progress="flightProgress"
+      :is-navigating="isNavigating"
+      :relativistic-view="relativisticView"
+      :cockpit-view="cockpitView"
+      :live-beta="liveSpeedBeta"
+      :sim-epoch-ms="simEpochMs"
+      :nav-launch-epoch-ms="navLaunchEpochMs"
+      :selected-maneuver-node-id="activeManeuverNodeId"
+      :parking-alt-km="nbodyParkingAltKm"
+      :burn-phase-deg="nbodyBurnPhaseDeg"
+      @select-body="onSelectBody"
+      @context-body="onContextBody"
+      @select-maneuver-node="activeManeuverNodeId = $event"
+      @add-maneuver-at-days="addManeuverNodeAtDays"
+      @camera-telemetry="onCameraTelemetry"
+    />
 
-      <q-btn class="q-mt-md" color="primary" to="/second" label="Go to Second Page" no-caps />
+    <!-- Top-Left: Clean Navigation Map Panel (Collapsible, White Card like Amap / StarRouteX) -->
+    <div class="left-dock" :class="{ collapsed: panelCollapsed }">
+      <!-- Search Bar Header -->
+      <div class="search-card">
+        <q-icon name="search" size="20px" color="grey-6" />
+        <input
+          v-model="searchQuery"
+          class="search-input"
+          placeholder="搜索恒星、行星、黑洞、本星系群..."
+          @focus="searchOpen = true"
+        />
+        <q-icon
+          v-if="searchQuery"
+          name="close"
+          size="18px"
+          class="clear-btn"
+          @click="searchQuery = ''"
+        />
+        <button
+          class="collapse-btn"
+          :title="panelCollapsed ? '展开路线面板' : '收起路线面板'"
+          @click="panelCollapsed = !panelCollapsed"
+        >
+          <q-icon :name="panelCollapsed ? 'expand_more' : 'expand_less'" size="20px" />
+        </button>
+
+        <!-- Search Autocomplete -->
+        <div v-if="searchOpen && searchResults.length > 0" class="search-dropdown">
+          <div
+            v-for="item in searchResults"
+            :key="item.id"
+            class="search-row"
+            @mousedown.prevent="pickSearchResult(item)"
+          >
+            <span class="row-dot" :style="{ backgroundColor: item.color }" />
+            <div class="row-main">
+              <div class="row-name">
+                {{ item.zh }}
+                <span v-if="item.zh !== item.name" class="row-en">{{ item.name }}</span>
+              </div>
+              <div class="row-meta">
+                {{ categoryLabel(item.category) }} · 距太阳 {{ formatDistanceLy(item.distLy) }}
+              </div>
+            </div>
+            <div class="row-actions">
+              <button class="mini-tag origin" @mousedown.stop.prevent="setAsOrigin(item)">起</button>
+              <button class="mini-tag dest" @mousedown.stop.prevent="setAsDest(item)">终</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Route Planner / Active Navigation Card -->
+      <div v-if="!panelCollapsed" class="planner-card">
+        <!-- ACTIVE NAVIGATION HUD -->
+        <template v-if="isNavigating && activeRoute">
+          <div class="nav-header-banner">
+            <q-icon :name="currentNavStepIcon" size="26px" color="white" />
+            <div class="nav-header-text">
+              <div class="nav-step-title">{{ currentNavStep?.label ?? '巡航中' }}</div>
+              <div class="nav-step-sub">{{ currentNavStep?.detail }}</div>
+            </div>
+          </div>
+
+          <div class="nav-section">
+            <div class="progress-row">
+              <span>航程进度 {{ (flightProgress * 100).toFixed(1) }}%</span>
+              <span>剩余 {{ formatDistanceLy(activeRoute.directDistanceLy * (1 - flightProgress)) }}</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" :style="{ width: `${flightProgress * 100}%` }" />
+            </div>
+
+            <div class="metric-grid q-mt-md">
+              <div class="metric-box">
+                <div class="metric-k">瞬时航速</div>
+                <div class="metric-v primary">{{ formatSpeed(liveSpeedKmS, liveSpeedBeta) }}</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-k">洛伦兹因子 / 尺缩</div>
+                <div class="metric-v">γ = {{ liveGamma.toFixed(2) }} ({{ (1 / Math.max(1, liveGamma)).toFixed(3) }}×)</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-k">船上固有时已过</div>
+                <div class="metric-v">{{ formatDurationSec(activeRoute.properTimeSec * flightProgress) }}</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-k">地球参考系已过</div>
+                <div class="metric-v">{{ formatDurationSec(activeRoute.coordTimeSec * flightProgress) }}</div>
+              </div>
+              <div class="metric-box span-2">
+                <div class="metric-k">尺缩表观剩余距离</div>
+                <div class="metric-v success">
+                  {{ formatDistanceLy((activeRoute.directDistanceLy * (1 - flightProgress)) / Math.max(1, liveGamma)) }}
+                </div>
+              </div>
+            </div>
+
+            <div class="nav-toggle-row">
+              <button
+                class="seg-btn"
+                :class="{ active: relativisticView }"
+                @click="relativisticView = !relativisticView"
+              >
+                相对论视图压缩
+              </button>
+              <button
+                class="seg-btn"
+                :class="{ active: cockpitView }"
+                @click="toggleCockpitView"
+              >
+                {{ cockpitView ? '舱窗第一人称' : '全览上帝视角' }}
+              </button>
+            </div>
+
+            <div class="nav-action-row">
+              <button class="btn-danger flex-1" @click="stopNavigation">退出导航</button>
+              <button class="btn-outline" @click="cycleSimSpeed">{{ simSpeed }}× 倍速</button>
+              <button class="btn-outline" @click="voiceEnabled = !voiceEnabled">
+                <q-icon :name="voiceEnabled ? 'volume_up' : 'volume_off'" size="18px" />
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <!-- ROUTE PLANNER MODE -->
+        <template v-else>
+          <!-- Propulsion Mode Tabs (like Amap Driving/Transit/Walk tabs) -->
+          <div class="mode-tab-bar">
+            <button
+              v-for="m in propulsionModes"
+              :key="m.id"
+              class="mode-tab"
+              :class="{ active: propulsionMode === m.id }"
+              @click="propulsionMode = m.id"
+            >
+              {{ m.label }}
+            </button>
+          </div>
+
+          <!-- Origin / Destination Card -->
+          <div class="od-section">
+            <div class="od-inputs">
+              <div class="od-line" @click="focusSearchFor('origin')">
+                <span class="dot-pin origin">起</span>
+                <span class="od-text">{{ originBody?.zh || '选择起点' }}</span>
+                <span class="od-sub">{{ originBody ? formatDistanceLy(originBody.distLy) : '' }}</span>
+              </div>
+              <div class="od-sep" />
+              <div class="od-line" @click="focusSearchFor('destination')">
+                <span class="dot-pin dest">终</span>
+                <span class="od-text">{{ destBody?.zh || '选择终点' }}</span>
+                <span class="od-sub">{{ destBody ? formatDistanceLy(destBody.distLy) : '' }}</span>
+              </div>
+            </div>
+            <button class="swap-btn" title="交换起终点" @click="swapOD">
+              <q-icon name="swap_vert" size="20px" />
+            </button>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="preset-row">
+            <button
+              v-for="p in routePresets"
+              :key="p.label"
+              class="preset-tag"
+              @click="applyPreset(p)"
+            >
+              {{ p.label }}
+            </button>
+          </div>
+
+          <!-- Selected Ship Row -->
+          <div class="ship-selector-row" @click="shipDialogOpen = true">
+            <div class="ship-info">
+              <div class="ship-title">{{ selectedShip.zh }}</div>
+              <div class="ship-meta">
+                可用 Δv <strong>{{ formatDeltaV(shipAvailableDv) }}</strong> · 巡航 {{ selectedShip.cruiseAccelG }}g
+              </div>
+            </div>
+            <span class="ship-action">更换 <q-icon name="chevron_right" size="16px" /></span>
+          </div>
+
+          <!-- Starship V3/V4 Orbital Depot Refuel Controls -->
+          <div v-if="selectedShip.orbitalDepot" class="param-panel">
+            <div class="param-title-row">
+              <span>油库星舰在轨补给</span>
+              <span class="param-muted">
+                {{
+                  depotRefuelMode === 'none'
+                    ? '单发残余推进剂'
+                    : depotRefuelMode === 'leo_depot'
+                      ? `需约 ${selectedShip.orbitalDepot.tankerFlightsLeo} 次油轮加注`
+                      : `HEEO 二次补给 (+${selectedShip.orbitalDepot.heeoBonusDvKmS} km/s)`
+                }}
+              </span>
+            </div>
+            <div class="seg-group q-mt-xs">
+              <button
+                class="seg-btn"
+                :class="{ active: depotRefuelMode === 'none' }"
+                @click="depotRefuelMode = 'none'"
+              >
+                无补给
+              </button>
+              <button
+                class="seg-btn"
+                :class="{ active: depotRefuelMode === 'leo_depot' }"
+                @click="depotRefuelMode = 'leo_depot'"
+              >
+                LEO 油库满油
+              </button>
+              <button
+                class="seg-btn"
+                :class="{ active: depotRefuelMode === 'heeo_depot' }"
+                @click="depotRefuelMode = 'heeo_depot'"
+              >
+                HEEO 二次补给
+              </button>
+            </div>
+            <div class="param-title-row q-mt-sm">
+              <span>有效载荷</span>
+              <strong>{{ starshipPayloadTons }} t</strong>
+            </div>
+            <q-slider
+              v-model="starshipPayloadTons"
+              :min="0"
+              :max="selectedShip.orbitalDepot.maxPayloadTons"
+              :step="10"
+              color="primary"
+              dense
+            />
+          </div>
+
+          <!-- Propulsion Parameter Slider -->
+          <div v-if="propulsionMode === 'constant_accel'" class="param-panel">
+            <div class="param-title-row">
+              <span>恒定推力加速度</span>
+              <strong>{{ customAccelG.toFixed(2) }} g</strong>
+            </div>
+            <q-slider v-model="customAccelG" :min="0.05" :max="10" :step="0.05" color="primary" dense />
+          </div>
+
+          <div v-else-if="propulsionMode === 'warp'" class="param-panel">
+            <div class="param-title-row">
+              <span>曲速级别 (TNG)</span>
+              <strong>Warp {{ customWarp.toFixed(1) }} ({{ warpFactorToSpeedC(customWarp).toFixed(0) }} c)</strong>
+            </div>
+            <q-slider v-model="customWarp" :min="1" :max="9.9" :step="0.1" color="primary" dense />
+          </div>
+
+          <div v-else-if="propulsionMode === 'hyperspace'" class="param-panel">
+            <div class="param-title-row">
+              <span>超空间等级 (越小越快)</span>
+              <strong>Class {{ customHyperClass.toFixed(1) }}</strong>
+            </div>
+            <q-slider v-model="customHyperClass" :min="0.3" :max="4.0" :step="0.1" color="primary" dense />
+          </div>
+
+          <div v-else-if="propulsionMode === 'nbody_maneuver'" class="param-panel">
+            <div class="param-title-row">
+              <span>停泊轨道 ({{ originBody?.zh || '地球' }})</span>
+              <strong>{{ nbodyParkingAltKm }} km · 相位 {{ nbodyBurnPhaseDeg }}°</strong>
+            </div>
+            <div class="nbody-dual-sliders">
+              <q-slider v-model="nbodyParkingAltKm" :min="200" :max="25000" :step="200" color="grey-7" dense />
+              <q-slider v-model="nbodyBurnPhaseDeg" :min="0" :max="360" :step="2" color="grey-7" dense />
+            </div>
+
+            <!-- Multi-Node Selector Bar -->
+            <div class="node-list-bar">
+              <button
+                v-for="(node, idx) in maneuverNodes"
+                :key="node.id"
+                class="node-pill"
+                :class="{ active: node.id === activeManeuverNodeId }"
+                @click="activeManeuverNodeId = node.id"
+              >
+                #{{ idx + 1 }} {{ node.label }}
+              </button>
+              <button class="node-add-btn" @click="addManeuverNodeAtDays()">+ 添加节点</button>
+            </div>
+
+            <!-- Active Maneuver Node 3-Axis KSP Handles -->
+            <div v-if="activeManeuverNode" class="active-node-editor">
+              <div class="param-title-row">
+                <span>点火时刻 (T+ 天)</span>
+                <strong>T + {{ activeManeuverNode.tDays.toFixed(1) }} 天</strong>
+              </div>
+              <q-slider
+                v-model="activeManeuverNode.tDays"
+                :min="0"
+                :max="nbodyHorizonDays"
+                :step="0.2"
+                color="primary"
+                dense
+              />
+
+              <div class="param-title-row">
+                <span class="handle-lbl pro">顺行 / 逆行 (Prograde)</span>
+                <strong>{{ activeManeuverNode.progradeKmS >= 0 ? '+' : '' }}{{ activeManeuverNode.progradeKmS.toFixed(2) }} km/s</strong>
+              </div>
+              <q-slider v-model="activeManeuverNode.progradeKmS" :min="-6" :max="12" :step="0.05" color="green-7" dense />
+
+              <div class="param-title-row">
+                <span class="handle-lbl norm">法向 / 反法向 (Normal)</span>
+                <strong>{{ activeManeuverNode.normalKmS >= 0 ? '+' : '' }}{{ activeManeuverNode.normalKmS.toFixed(2) }} km/s</strong>
+              </div>
+              <q-slider v-model="activeManeuverNode.normalKmS" :min="-5" :max="5" :step="0.05" color="purple-6" dense />
+
+              <div class="param-title-row">
+                <span class="handle-lbl rad">径向向外 / 向内 (Radial)</span>
+                <strong>{{ activeManeuverNode.radialKmS >= 0 ? '+' : '' }}{{ activeManeuverNode.radialKmS.toFixed(2) }} km/s</strong>
+              </div>
+              <q-slider v-model="activeManeuverNode.radialKmS" :min="-5" :max="5" :step="0.05" color="cyan-7" dense />
+
+              <div class="node-footer-actions">
+                <button class="nbody-preset" @click="zeroActiveNode">本节点归零</button>
+                <button
+                  v-if="maneuverNodes.length > 1"
+                  class="nbody-preset danger"
+                  @click="removeActiveNode"
+                >
+                  删除节点
+                </button>
+              </div>
+            </div>
+
+            <div class="param-title-row q-mt-xs">
+              <span>多体推演时长</span>
+              <div class="horizon-pills">
+                <button
+                  v-for="d in [7, 30, 180, 365, 900]"
+                  :key="d"
+                  class="h-chip"
+                  :class="{ active: nbodyHorizonDays === d }"
+                  @click="nbodyHorizonDays = d"
+                >
+                  {{ d >= 365 ? `${(d / 365).toFixed(0)}年` : `${d}天` }}
+                </button>
+              </div>
+            </div>
+
+            <div class="nbody-quick-row">
+              <button class="nbody-preset" @click="applyNBodyExperiment('lunar')">地月 2 节点</button>
+              <button class="nbody-preset" @click="applyNBodyExperiment('mars')">地火 3 节点</button>
+              <button class="nbody-preset" @click="applyNBodyExperiment('jupiter')">木星 2 节点</button>
+            </div>
+          </div>
+
+          <div v-else-if="propulsionMode === 'hohmann'" class="param-panel">
+            <div class="param-title-row">
+              <span>计入停泊轨道奥伯特效应 Δv</span>
+              <q-toggle v-model="includeGravityWells" color="primary" dense />
+            </div>
+            <div class="param-title-row q-mt-xs">
+              <span>自动引力弹弓寻路 (木星/金星借力)</span>
+              <q-toggle v-model="enableGravityAssist" color="positive" dense />
+            </div>
+          </div>
+
+          <!-- Route Summary Card -->
+          <div v-if="activeRoute" class="route-result">
+            <div class="result-head">
+              <div>
+                <div class="result-time">{{ formatDurationSec(activeRoute.properTimeSec) }}</div>
+                <div class="result-sub">
+                  {{ formatDistanceLy(activeRoute.directDistanceLy) }}
+                  <template v-if="activeRoute.peakGamma > 1.02">
+                    · 地球耗时 {{ formatDurationSec(activeRoute.coordTimeSec) }}
+                  </template>
+                </div>
+              </div>
+              <span class="status-tag" :class="activeRoute.feasible ? 'ok' : 'warn'">
+                {{ activeRoute.feasible ? 'Δv 充裕' : '超包线' }}
+              </span>
+            </div>
+
+            <!-- Delta-V Budget -->
+            <div class="dv-block">
+              <div class="dv-row">
+                <span>所需 Δv: <strong>{{ formatDeltaV(activeRoute.requiredDeltaVKmS) }}</strong></span>
+                <span :class="activeRoute.feasible ? 'txt-ok' : 'txt-warn'">
+                  {{ Math.min(999, Math.round(activeRoute.deltaVUtilization * 100)) }}%
+                </span>
+              </div>
+              <div class="dv-bar">
+                <div
+                  class="dv-bar-fill"
+                  :class="activeRoute.feasible ? 'ok' : 'warn'"
+                  :style="{ width: `${Math.min(100, activeRoute.deltaVUtilization * 100)}%` }"
+                />
+              </div>
+              <div class="dv-caption">
+                {{ activeRoute.feasibilityNote }} · 峰值 {{ formatSpeed(activeRoute.peakVelKmS, activeRoute.peakBeta) }}
+              </div>
+            </div>
+
+            <!-- Expandable Turn-by-Turn Details -->
+            <div class="details-toggle" @click="showDetails = !showDetails">
+              <span>航段详情与物理说明 ({{ activeRoute.steps.length }} 步)</span>
+              <q-icon :name="showDetails ? 'expand_less' : 'expand_more'" size="18px" />
+            </div>
+
+            <div v-if="showDetails" class="details-body">
+              <div v-for="(n, i) in activeRoute.notes" :key="`n-${i}`" class="note-item">
+                {{ n }}
+              </div>
+              <div v-for="(s, idx) in activeRoute.steps" :key="`s-${idx}`" class="step-row">
+                <span class="step-idx">{{ idx + 1 }}</span>
+                <div>
+                  <div class="step-name">{{ s.label }}</div>
+                  <div class="step-desc">{{ s.detail }}</div>
+                </div>
+              </div>
+            </div>
+
+            <button class="btn-primary full-w q-mt-sm" @click="startNavigation">
+              <q-icon name="navigation" size="18px" />
+              <span>开始模拟导航</span>
+            </button>
+          </div>
+        </template>
+      </div>
     </div>
+
+    <!-- Top Horizontal Category Quick-Jump Pills (Clean White Floating Pills) -->
+    <div class="top-bar-right">
+      <div class="cat-pill-group">
+        <button
+          v-for="cat in quickScaleJumps"
+          :key="cat.id"
+          class="white-pill"
+          @click="jumpToPresetScale(cat)"
+        >
+          {{ cat.label }}
+        </button>
+      </div>
+
+      <!-- Reference Frame Selector (Inertial + KSP Principia Rotating Frames) -->
+      <div class="frame-card">
+        <span class="frame-label">参考系</span>
+        <div class="frame-seg">
+          <button
+            v-for="f in primaryFrames"
+            :key="f.id"
+            class="frame-item"
+            :class="{ active: referenceFrame === f.id }"
+            :title="`${f.zh}：${f.description}`"
+            @click="referenceFrame = f.id"
+          >
+            {{ f.shortZh }}
+          </button>
+          <button
+            class="frame-item more-btn"
+            :class="{ active: isSecondaryFrameActive }"
+            @click="frameMenuOpen = !frameMenuOpen"
+          >
+            {{ isSecondaryFrameActive ? currentFrameInfo.shortZh : '更多' }}
+            <q-icon name="expand_more" size="14px" />
+          </button>
+        </div>
+
+        <div v-if="frameMenuOpen" class="frame-dropdown">
+          <div class="frame-drop-title">惯性参考系 / 银河系</div>
+          <div
+            v-for="f in REFERENCE_FRAMES"
+            :key="f.id"
+            class="frame-drop-row"
+            :class="{ active: referenceFrame === f.id }"
+            @click="selectFrame(f.id)"
+          >
+            <div class="fd-name">{{ f.zh }}</div>
+            <div class="fd-desc">{{ f.description }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right-Edge Vertical Map Toolbar (Amap / Google Maps Style) -->
+    <div class="right-map-tools">
+      <button
+        class="tool-item"
+        :class="{ active: viewMode === '2d' }"
+        :title="viewMode === '2d' ? '当前 2D 俯视平面模式，点击切回 3D' : '当前 3D 自由视角，点击切换 2D 平面地图'"
+        @click="viewMode = viewMode === '3d' ? '2d' : '3d'"
+      >
+        <q-icon :name="viewMode === '2d' ? 'map' : 'view_in_ar'" size="18px" />
+        <span>{{ viewMode === '2d' ? '2D' : '3D' }}</span>
+      </button>
+      <div class="tool-divider" />
+      <button class="tool-item" :class="{ active: showOrbits }" title="显示/隐藏行星轨道" @click="showOrbits = !showOrbits">
+        <q-icon name="track_changes" size="18px" />
+        <span>轨道</span>
+      </button>
+      <button class="tool-item" :class="{ active: showGrid }" title="显示/隐藏参考系网格" @click="showGrid = !showGrid">
+        <q-icon name="grid_on" size="18px" />
+        <span>网格</span>
+      </button>
+      <button class="tool-item" :class="{ active: showWormholes }" title="显示/隐藏虫洞网络" @click="showWormholes = !showWormholes">
+        <q-icon name="hub" size="18px" />
+        <span>虫洞</span>
+      </button>
+      <button class="tool-item" :class="{ active: showLabels }" title="显示/隐藏天体标注" @click="showLabels = !showLabels">
+        <q-icon name="label" size="18px" />
+        <span>标注</span>
+      </button>
+      <button
+        class="tool-item"
+        :class="{ active: displayPopoverOpen }"
+        title="调节星体大小与亮度增益"
+        @click.stop="displayPopoverOpen = !displayPopoverOpen"
+      >
+        <q-icon name="tune" size="18px" />
+        <span>显示</span>
+      </button>
+      <div class="tool-divider" />
+      <button class="tool-item" title="放大" @click="mapRef?.zoomByFactor(0.6)">
+        <q-icon name="add" size="20px" />
+      </button>
+      <button class="tool-item" title="缩小" @click="mapRef?.zoomByFactor(1.65)">
+        <q-icon name="remove" size="20px" />
+      </button>
+      <button class="tool-item" title="居中航线" @click="mapRef?.focusCameraOnRoute()">
+        <q-icon name="my_location" size="18px" />
+      </button>
+      <div class="tool-divider" />
+      <button class="tool-item" title="重置所有已保存设置" @click="resetSavedSettings">
+        <q-icon name="settings_backup_restore" size="17px" />
+        <span>重置</span>
+      </button>
+
+      <!-- Display Settings Popover (Star Size, Brightness Gain, Planet Scale) -->
+      <div v-if="displayPopoverOpen" class="display-popover" @click.stop>
+        <div class="dp-head">
+          <span>显示与亮度增益</span>
+          <button class="dp-reset" @click="resetDisplaySliders">默认</button>
+        </div>
+        <div class="dp-row">
+          <span>恒星显示大小</span>
+          <strong>{{ starSizeScale.toFixed(2) }}×</strong>
+        </div>
+        <q-slider v-model="starSizeScale" :min="0.5" :max="2.5" :step="0.05" color="primary" dense />
+
+        <div class="dp-row q-mt-xs">
+          <span>星体亮度增益</span>
+          <strong>{{ starBrightnessGain.toFixed(2) }}×</strong>
+        </div>
+        <q-slider v-model="starBrightnessGain" :min="0.4" :max="2.5" :step="0.05" color="amber-8" dense />
+
+        <div class="dp-row q-mt-xs">
+          <span>行星模型放大</span>
+          <strong>{{ planetScaleBoost === 1 ? '1× (真实比例)' : `${planetScaleBoost}×` }}</strong>
+        </div>
+        <q-slider v-model="planetScaleBoost" :min="1" :max="50" :step="1" color="indigo-6" dense />
+
+        <div class="dp-row q-mt-sm items-center">
+          <span>HDR 高动态亮度</span>
+          <q-toggle v-model="hdrEnabled" color="primary" dense />
+        </div>
+        <div class="dp-row items-center">
+          <span>星体辉光 (Bloom · 较耗性能)</span>
+          <q-toggle v-model="hdrBloomEnabled" color="amber-8" dense />
+        </div>
+        <template v-if="hdrBloomEnabled">
+          <div class="dp-row">
+            <span>辉光强度</span>
+            <strong>{{ hdrBloomStrength.toFixed(2) }}</strong>
+          </div>
+          <q-slider v-model="hdrBloomStrength" :min="0" :max="1.5" :step="0.05" color="amber-8" dense />
+        </template>
+      </div>
+    </div>
+
+    <!-- Bottom Dynamic Continuous Scale Bar & Time Warp Clock -->
+    <div class="bottom-status-bar">
+      <div class="time-warp-controls">
+        <button
+          class="tw-btn"
+          :title="timePaused ? '继续时间演化' : '暂停时间'"
+          @click="timePaused = !timePaused"
+        >
+          <q-icon :name="timePaused ? 'play_arrow' : 'pause'" size="16px" />
+        </button>
+        <span class="tw-date">{{ formattedSimDate }}</span>
+        <div class="tw-speeds">
+          <button
+            v-for="sp in timeWarpOptions"
+            :key="sp.label"
+            class="tw-chip"
+            :class="{ active: !timePaused && timeWarpSecPerSec === sp.secPerSec }"
+            @click="setTimeWarp(sp.secPerSec)"
+          >
+            {{ sp.label }}
+          </button>
+        </div>
+        <button class="tw-btn" title="重置为当前现实时间" @click="resetSimTime">
+          <q-icon name="restart_alt" size="15px" />
+        </button>
+      </div>
+      <span class="status-sep" />
+      <div class="scale-readout">
+        <span class="scale-bar-line" />
+        <span class="scale-val">{{ formatDistanceLy(cameraTelemetry.camDistLy) }}</span>
+      </div>
+      <span class="status-sep" />
+      <span class="status-meta">
+        实体 {{ cameraTelemetry.visibleMeshes }} / 裁剪 {{ cameraTelemetry.culledMeshes }}
+      </span>
+    </div>
+
+    <!-- Bottom-Right Selected Body Inspector Card (Clean White Card) -->
+    <div v-if="selectedBody" class="inspector-card">
+      <div class="insp-head">
+        <div>
+          <div class="insp-name">{{ selectedBody.zh }}</div>
+          <div v-if="selectedBody.zh !== selectedBody.name" class="insp-en">{{ selectedBody.name }}</div>
+        </div>
+        <button class="close-x" @click="selectedBody = null">
+          <q-icon name="close" size="18px" />
+        </button>
+      </div>
+      <div v-if="selectedBody.note" class="insp-note">{{ selectedBody.note }}</div>
+      <div class="insp-tags">
+        <span>{{ categoryLabel(selectedBody.category) }}</span>
+        <span>距太阳 {{ formatDistanceLy(selectedBody.distLy) }}</span>
+        <span v-if="selectedBody.spect">{{ selectedBody.spect }}</span>
+        <span v-if="selectedBody.mag !== undefined">星等 {{ selectedBody.mag.toFixed(2) }}</span>
+      </div>
+      <div class="insp-coord">
+        {{ currentFrameInfo.shortZh }}: ({{ selectedFrameCoord[0] }}, {{ selectedFrameCoord[1] }}, {{ selectedFrameCoord[2] }})
+      </div>
+      <div class="insp-btns">
+        <button class="btn-outline sm" @click="mapRef?.flyToBody(selectedBody)">飞往 1:1</button>
+        <button class="btn-outline sm" @click="setAsOrigin(selectedBody)">设为起点</button>
+        <button class="btn-primary sm" @click="setAsDest(selectedBody)">设为终点</button>
+      </div>
+    </div>
+
+    <!-- KSP-Style Right-Click Context Menu on Any Celestial Body -->
+    <div
+      v-if="contextMenu"
+      class="ksp-context-menu"
+      :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
+      @click.stop
+    >
+      <div class="ctx-header">
+        <div class="ctx-name">{{ contextMenu.body.zh }}</div>
+        <div class="ctx-sub">
+          {{ categoryLabel(contextMenu.body.category) }} · {{ formatDistanceLy(contextMenu.body.distLy) }}
+        </div>
+      </div>
+
+      <button class="ctx-item" @click="ctxFocus">
+        <q-icon name="center_focus_strong" size="16px" color="primary" />
+        <span>聚焦视角 (飞往 1:1)</span>
+      </button>
+      <button class="ctx-item" @click="ctxSetDest">
+        <q-icon name="flag" size="16px" color="red-6" />
+        <span>设为目标 (终点)</span>
+      </button>
+      <button class="ctx-item" @click="ctxSetOrigin">
+        <q-icon name="flight_takeoff" size="16px" color="green-7" />
+        <span>设为出发地 (起点)</span>
+      </button>
+      <button class="ctx-item" @click="ctxInspectOrbit">
+        <q-icon name="track_changes" size="16px" color="grey-7" />
+        <span>显示轨道与星体详情</span>
+      </button>
+
+      <template v-if="contextFrameShortcut">
+        <div class="ctx-divider" />
+        <button class="ctx-item" @click="ctxSwitchFrame(contextFrameShortcut.id)">
+          <q-icon name="public" size="16px" color="indigo-6" />
+          <span>切换至「{{ contextFrameShortcut.label }}」</span>
+        </button>
+      </template>
+    </div>
+
+    <!-- Ship Selector Modal -->
+    <ShipSelectorDialog
+      v-model="shipDialogOpen"
+      :ships="SHIP_ROSTER"
+      :selected-ship-id="selectedShip.id"
+      @select="onSelectShip"
+    />
   </q-page>
 </template>
 
 <script setup lang="ts">
-//
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { storeToRefs } from 'pinia';
+import StarMap3D, { type CameraTelemetry } from '@/components/StarMap3D.vue';
+import ShipSelectorDialog from '@/components/ShipSelectorDialog.vue';
+import { useStarMapStore } from '@/stores/starmap-store';
+import type {
+  BodyCategory,
+  CelestialBody,
+  HygStarRaw,
+  ManeuverNodeSpec,
+  PropulsionMode,
+  ReferenceFrameId,
+  RoutePlan,
+  ShipSpec,
+} from '@/types/astronomy';
+import {
+  AU_IN_LY,
+  createSolarSystemBodies,
+  DEEP_SPACE_LANDMARKS,
+  updateSolarBodiesAtMs,
+  WORMHOLE_NETWORK,
+} from '@/data/solarSystem';
+import { buildExoplanetBodies, updateExoplanetBodiesAtMs } from '@/data/exoplanets';
+import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
+import { computeShipDeltaVKmS, SHIP_ROSTER } from '@/data/ships';
+import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
+import { computeRoute, warpFactorToSpeedC } from '@/physics/propulsion';
+import {
+  bvToHexColor,
+  formatDeltaV,
+  formatDistanceLy,
+  formatDurationSec,
+  formatSpeed,
+} from '@/physics/format';
+
+const mapRef = ref<InstanceType<typeof StarMap3D> | null>(null);
+
+// Catalog State
+const loadingStars = ref(true);
+const hygStars = ref<CelestialBody[]>([]);
+const solarBodies = ref<CelestialBody[]>(createSolarSystemBodies(new Date()));
+const deepSpaceBodies = ref<CelestialBody[]>(DEEP_SPACE_LANDMARKS);
+const exoplanetBodies = ref<CelestialBody[]>([]);
+let exoHostLookup = new Map<string, CelestialBody>();
+
+const allBodies = computed<CelestialBody[]>(() => [
+  ...solarBodies.value,
+  ...exoplanetBodies.value,
+  ...deepSpaceBodies.value,
+  ...hygStars.value,
+]);
+
+// Pinia Store for all persisted settings, layers, ship & multi-node flight plan
+const starMapStore = useStarMapStore();
+starMapStore.$subscribe(() => {
+  starMapStore.persist();
+});
+
+const {
+  referenceFrame,
+  viewMode,
+  starSizeScale,
+  starBrightnessGain,
+  planetScaleBoost,
+  hdrEnabled,
+  hdrBloomEnabled,
+  hdrBloomStrength,
+  showGrid,
+  showWormholes,
+  showOrbits,
+  showLabels,
+  panelCollapsed,
+  showDetails,
+  originId,
+  destId,
+  selectedShipId,
+  propulsionMode,
+  customAccelG,
+  customWarp,
+  customHyperClass,
+  includeGravityWells,
+  enableGravityAssist,
+  depotRefuelMode,
+  starshipPayloadTons,
+  nbodyParkingAltKm,
+  nbodyBurnPhaseDeg,
+  nbodyHorizonDays,
+  maneuverNodes,
+  activeManeuverNodeId,
+  simSpeed,
+  voiceEnabled,
+  relativisticView,
+  cockpitView,
+  timeWarpSecPerSec,
+} = storeToRefs(starMapStore);
+
+const cameraTelemetry = ref<CameraTelemetry>({
+  camDistLy: 18,
+  visibleMeshes: 0,
+  culledMeshes: 12,
+  visibleStars: 0,
+});
+
+function onCameraTelemetry(data: CameraTelemetry) {
+  cameraTelemetry.value = data;
+}
+
+const currentFrameInfo = computed(
+  () => REFERENCE_FRAMES.find((f) => f.id === referenceFrame.value) ?? REFERENCE_FRAMES[0]!,
+);
+
+// Compact Reference Frame menu (4 quick Principia/Inertial pills + dropdown for all 8)
+const frameMenuOpen = ref(false);
+const displayPopoverOpen = ref(false);
+
+function resetDisplaySliders() {
+  starSizeScale.value = 1.0;
+  starBrightnessGain.value = 1.0;
+  planetScaleBoost.value = 1;
+  hdrEnabled.value = true;
+  hdrBloomEnabled.value = false;
+  hdrBloomStrength.value = 0.55;
+}
+const primaryFrameIds: ReferenceFrameId[] = [
+  'heliocentric_ecliptic',
+  'geocentric_equatorial',
+  'sun_earth_rotating',
+  'earth_moon_rotating',
+];
+const primaryFrames = computed(() =>
+  REFERENCE_FRAMES.filter((f) => primaryFrameIds.includes(f.id)),
+);
+const isSecondaryFrameActive = computed(() => !primaryFrameIds.includes(referenceFrame.value));
+
+function selectFrame(id: ReferenceFrameId) {
+  referenceFrame.value = id;
+  frameMenuOpen.value = false;
+}
+
+// Live Simulation Clock & Time Warp (starts PAUSED by default so launch epoch stays exact!)
+const simEpochMs = ref<number>(Date.now());
+const navLaunchEpochMs = ref<number>(Date.now());
+const timePaused = ref<boolean>(true);
+let simClockRaf = 0;
+
+const timeWarpOptions = [
+  { label: '1×', secPerSec: 1 },
+  { label: '1天/s', secPerSec: 86400 },
+  { label: '7天/s', secPerSec: 86400 * 7 },
+  { label: '30天/s', secPerSec: 86400 * 30 },
+  { label: '1年/s', secPerSec: 86400 * 365.25 },
+];
+
+const formattedSimDate = computed(() => {
+  const d = new Date(simEpochMs.value);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+});
+
+function setTimeWarp(secPerSec: number) {
+  timeWarpSecPerSec.value = secPerSec;
+  timePaused.value = false;
+}
+
+function resetSimTime() {
+  simEpochMs.value = Date.now();
+  updateSolarBodiesAtMs(solarBodies.value, simEpochMs.value);
+}
+
+// Search State
+const searchQuery = ref('');
+const searchOpen = ref(false);
+const pickingTarget = ref<'origin' | 'destination' | null>(null);
+
+function focusSearchFor(target: 'origin' | 'destination') {
+  pickingTarget.value = target;
+  searchOpen.value = true;
+}
+
+interface QuickScaleJump {
+  id: string;
+  label: string;
+  distLy?: number;
+  bodyId?: string;
+  frame?: ReferenceFrameId;
+}
+
+const quickScaleJumps: QuickScaleJump[] = [
+  { id: 'earth', label: '地球近轨', bodyId: 'earth', frame: 'geocentric_equatorial' },
+  { id: 'solar', label: '太阳系', distLy: 0.00018, frame: 'heliocentric_ecliptic' },
+  { id: 'kerbol', label: '坎巴拉星系', bodyId: 'kerbol', frame: 'heliocentric_ecliptic' },
+  { id: 'trappist', label: 'TRAPPIST-1', bodyId: 'trappist-1', frame: 'heliocentric_ecliptic' },
+  { id: 'nearby', label: '近邻恒星', distLy: 24, frame: 'heliocentric_ecliptic' },
+  { id: 'galaxy', label: '银河系', distLy: 65_000, frame: 'galactocentric' },
+  { id: 'local_group', label: '本星系群', distLy: 3_600_000, frame: 'galactocentric' },
+];
+
+function jumpToPresetScale(item: QuickScaleJump) {
+  if (item.frame) referenceFrame.value = item.frame;
+  if (item.bodyId) {
+    const b = findBodyByKey(item.bodyId);
+    if (b) {
+      selectedBody.value = b;
+      mapRef.value?.flyToBody(b);
+      return;
+    }
+  }
+  if (item.distLy !== undefined) {
+    mapRef.value?.jumpToDistanceLy(item.distLy, true);
+  }
+}
+
+// Route & Ship State (synced with Pinia store IDs!)
+const originBody = computed<CelestialBody | null>({
+  get: () =>
+    allBodies.value.find((b) => b.id === originId.value) ??
+    solarBodies.value.find((b) => b.id === 'earth') ??
+    solarBodies.value[0] ??
+    null,
+  set: (b) => {
+    if (b) originId.value = b.id;
+  },
+});
+
+const destBody = computed<CelestialBody | null>({
+  get: () =>
+    allBodies.value.find((b) => b.id === destId.value) ??
+    solarBodies.value.find((b) => b.id === 'mars') ??
+    null,
+  set: (b) => {
+    if (b) destId.value = b.id;
+  },
+});
+
+const selectedBody = ref<CelestialBody | null>(null);
+
+const selectedShip = computed<ShipSpec>({
+  get: () => SHIP_ROSTER.find((s) => s.id === selectedShipId.value) ?? SHIP_ROSTER[0]!,
+  set: (s) => {
+    selectedShipId.value = s.id;
+  },
+});
+const shipDialogOpen = ref(false);
+
+let nextNodeUid = 10;
+
+const activeManeuverNode = computed(
+  () => maneuverNodes.value.find((n) => n.id === activeManeuverNodeId.value) ?? maneuverNodes.value[0] ?? null,
+);
+
+function addManeuverNodeAtDays(tDaysArg?: number) {
+  const id = `mn-${nextNodeUid++}`;
+  const defaultT =
+    tDaysArg !== undefined
+      ? Math.max(0, Math.min(nbodyHorizonDays.value, tDaysArg))
+      : Math.min(nbodyHorizonDays.value, Math.round(nbodyHorizonDays.value * 0.4 * 10) / 10);
+  const newNode: ManeuverNodeSpec = {
+    id,
+    label: `机动`,
+    tDays: defaultT,
+    progradeKmS: 0,
+    normalKmS: 0,
+    radialKmS: 0,
+  };
+  maneuverNodes.value.push(newNode);
+  activeManeuverNodeId.value = id;
+}
+
+function zeroActiveNode() {
+  if (!activeManeuverNode.value) return;
+  activeManeuverNode.value.progradeKmS = 0;
+  activeManeuverNode.value.normalKmS = 0;
+  activeManeuverNode.value.radialKmS = 0;
+}
+
+function removeActiveNode() {
+  if (maneuverNodes.value.length <= 1) return;
+  maneuverNodes.value = maneuverNodes.value.filter((n) => n.id !== activeManeuverNodeId.value);
+  activeManeuverNodeId.value = maneuverNodes.value[0]!.id;
+}
+
+function applyNBodyExperiment(kind: 'lunar' | 'mars' | 'jupiter') {
+  planEpochMs.value = simEpochMs.value;
+  const earth = findBodyByKey('earth');
+  if (earth) originBody.value = earth;
+
+  if (kind === 'lunar') {
+    const moon = findBodyByKey('moon');
+    if (moon) destBody.value = moon;
+    nbodyParkingAltKm.value = 400;
+    nbodyHorizonDays.value = 14;
+    maneuverNodes.value = [
+      { id: 'mn-l1', label: 'TLI 离轨', tDays: 0, progradeKmS: 3.12, normalKmS: 0, radialKmS: 0 },
+      { id: 'mn-l2', label: 'LOI 捕获', tDays: 4.6, progradeKmS: -0.82, normalKmS: 0, radialKmS: 0 },
+    ];
+    activeManeuverNodeId.value = 'mn-l1';
+    referenceFrame.value = 'earth_moon_rotating';
+    setTimeout(() => mapRef.value?.jumpToDistanceLy(0.00000012, false), 60);
+  } else if (kind === 'mars') {
+    const mars = findBodyByKey('mars');
+    if (mars) destBody.value = mars;
+    nbodyParkingAltKm.value = 400;
+    nbodyHorizonDays.value = 365;
+    maneuverNodes.value = [
+      { id: 'mn-m1', label: 'TMI 注入', tDays: 0, progradeKmS: 3.68, normalKmS: 0, radialKmS: 0 },
+      { id: 'mn-m2', label: '中途修正', tDays: 120, progradeKmS: 0.15, normalKmS: 0.1, radialKmS: 0 },
+      { id: 'mn-m3', label: 'MOI 捕获', tDays: 258, progradeKmS: -1.65, normalKmS: 0, radialKmS: 0 },
+    ];
+    activeManeuverNodeId.value = 'mn-m1';
+    referenceFrame.value = 'heliocentric_ecliptic';
+    setTimeout(() => mapRef.value?.jumpToDistanceLy(0.000045, true), 60);
+  } else if (kind === 'jupiter') {
+    const jupiter = findBodyByKey('jupiter');
+    if (jupiter) destBody.value = jupiter;
+    nbodyParkingAltKm.value = 400;
+    nbodyHorizonDays.value = 900;
+    maneuverNodes.value = [
+      { id: 'mn-j1', label: '高能注入', tDays: 0, progradeKmS: 6.3, normalKmS: 0, radialKmS: 0 },
+      { id: 'mn-j2', label: '深空修正', tDays: 320, progradeKmS: 0.25, normalKmS: 0, radialKmS: 0.1 },
+    ];
+    activeManeuverNodeId.value = 'mn-j1';
+    referenceFrame.value = 'heliocentric_ecliptic';
+    setTimeout(() => mapRef.value?.jumpToDistanceLy(0.00012, true), 60);
+  }
+}
+
+const propulsionModes: Array<{ id: PropulsionMode; label: string }> = [
+  { id: 'hohmann', label: '霍曼' },
+  { id: 'nbody_maneuver', label: '变轨N体' },
+  { id: 'constant_accel', label: '恒加速' },
+  { id: 'warp', label: '曲速' },
+  { id: 'hyperspace', label: '超空间' },
+  { id: 'wormhole', label: '虫洞' },
+];
+
+const shipAvailableDv = computed(() =>
+  computeShipDeltaVKmS(
+    selectedShip.value,
+    depotRefuelMode.value,
+    selectedShip.value.orbitalDepot ? starshipPayloadTons.value : undefined,
+  ),
+);
+
+// Always anchor planning launch epoch to current bottom clock time (simEpochMs),
+// and freeze to frozenNavRoute ONLY while actively flying!
+const planEpochMs = ref<number>(Date.now());
+const frozenNavRoute = ref<RoutePlan | null>(null);
+
+const activeRoute = computed<RoutePlan | null>(() => {
+  if (isNavigating.value && frozenNavRoute.value) {
+    return frozenNavRoute.value;
+  }
+  if (!originBody.value || !destBody.value || originBody.value.id === destBody.value.id) {
+    return null;
+  }
+  return computeRoute(
+    propulsionMode.value,
+    originBody.value,
+    destBody.value,
+    selectedShip.value,
+    allBodies.value,
+    WORMHOLE_NETWORK,
+    {
+      accelG: customAccelG.value,
+      warpFactor: customWarp.value,
+      hyperdriveClass: customHyperClass.value,
+      includeGravityWells: includeGravityWells.value,
+      enableGravityAssist: enableGravityAssist.value,
+      shipDeltaVOverrideKmS: shipAvailableDv.value,
+      launchEpochMs: simEpochMs.value,
+      nbodyParams: {
+        parkingAltKm: nbodyParkingAltKm.value,
+        burnPhaseDeg: nbodyBurnPhaseDeg.value,
+        nodes: maneuverNodes.value,
+        horizonDays: nbodyHorizonDays.value,
+      },
+    },
+  );
+});
+
+// Active Navigation Simulation State
+const isNavigating = ref(false);
+const flightProgress = ref(0);
+let navTimer: number | null = null;
+let lastSpokenStepIdx = -1;
+
+const currentNavStepIdx = computed(() => {
+  if (!activeRoute.value || activeRoute.value.steps.length === 0) return 0;
+  const idx = Math.floor(flightProgress.value * activeRoute.value.steps.length);
+  return Math.min(activeRoute.value.steps.length - 1, idx);
+});
+
+const currentNavStep = computed(() => activeRoute.value?.steps[currentNavStepIdx.value] ?? null);
+
+const currentNavStepIcon = computed(() => {
+  const k = currentNavStep.value?.kind;
+  if (k === 'flip') return 'sync';
+  if (k === 'warp') return 'bolt';
+  if (k === 'hyperspace') return 'auto_awesome';
+  if (k === 'wormhole') return 'hub';
+  if (k === 'coast') return 'trending_flat';
+  return 'rocket_launch';
+});
+
+const liveSpeedBeta = computed(() => {
+  if (!activeRoute.value) return 0;
+  if (activeRoute.value.mode === 'constant_accel') {
+    const tri = 1 - Math.abs(flightProgress.value - 0.5) * 2;
+    return activeRoute.value.peakBeta * Math.max(0.02, tri);
+  }
+  return activeRoute.value.peakBeta;
+});
+
+const liveSpeedKmS = computed(() => liveSpeedBeta.value * 299_792.458);
+
+const liveGamma = computed(() => {
+  const b = liveSpeedBeta.value;
+  if (b >= 0.999999 || activeRoute.value?.mode !== 'constant_accel') {
+    return activeRoute.value?.mode === 'constant_accel' ? activeRoute.value.peakGamma : 1;
+  }
+  return 1 / Math.sqrt(Math.max(1e-9, 1 - b * b));
+});
+
+function speakZh(text: string) {
+  if (!voiceEnabled.value || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'zh-CN';
+    utter.rate = 1.05;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Ignore speech synthesis errors
+  }
+}
+
+function startNavigation() {
+  if (!originBody.value || !destBody.value || originBody.value.id === destBody.value.id) return;
+  // Lock launch epoch to current simulation clock and compute & freeze the exact inertial trajectory!
+  navLaunchEpochMs.value = simEpochMs.value;
+  planEpochMs.value = simEpochMs.value;
+  const lockedRoute = computeRoute(
+    propulsionMode.value,
+    originBody.value,
+    destBody.value,
+    selectedShip.value,
+    allBodies.value,
+    WORMHOLE_NETWORK,
+    {
+      accelG: customAccelG.value,
+      warpFactor: customWarp.value,
+      hyperdriveClass: customHyperClass.value,
+      includeGravityWells: includeGravityWells.value,
+      enableGravityAssist: enableGravityAssist.value,
+      shipDeltaVOverrideKmS: shipAvailableDv.value,
+      launchEpochMs: navLaunchEpochMs.value,
+      nbodyParams: {
+        parkingAltKm: nbodyParkingAltKm.value,
+        burnPhaseDeg: nbodyBurnPhaseDeg.value,
+        nodes: maneuverNodes.value,
+        horizonDays: nbodyHorizonDays.value,
+      },
+    },
+  );
+  frozenNavRoute.value = lockedRoute;
+  isNavigating.value = true;
+  flightProgress.value = 0;
+  lastSpokenStepIdx = -1;
+  cockpitView.value = lockedRoute.peakBeta > 0.05;
+  if (!cockpitView.value) {
+    mapRef.value?.focusCameraOnRoute();
+  }
+  speakZh(
+    `导航开始。当前航天器 ${selectedShip.value.zh}，前往 ${lockedRoute.destination.zh}。`,
+  );
+
+  let lastTs = performance.now();
+  const tick = (now: number) => {
+    if (!isNavigating.value) return;
+    const dt = (now - lastTs) / 1000;
+    lastTs = now;
+    flightProgress.value = Math.min(1, flightProgress.value + (dt * simSpeed.value) / 18);
+
+    // Sync planetary ephemeris clock to flight coordinate time during navigation!
+    if (activeRoute.value) {
+      simEpochMs.value =
+        navLaunchEpochMs.value + flightProgress.value * activeRoute.value.coordTimeSec * 1000;
+      updateSolarBodiesAtMs(solarBodies.value, simEpochMs.value);
+    }
+
+    if (currentNavStepIdx.value !== lastSpokenStepIdx && currentNavStep.value) {
+      lastSpokenStepIdx = currentNavStepIdx.value;
+      if (lastSpokenStepIdx > 0) {
+        speakZh(`进入下一航段：${currentNavStep.value.label}`);
+      }
+    }
+
+    if (flightProgress.value >= 1) {
+      speakZh(`已抵达 ${activeRoute.value?.destination.zh ?? ''}。`);
+      return;
+    }
+    navTimer = requestAnimationFrame(tick);
+  };
+  navTimer = requestAnimationFrame(tick);
+}
+
+function stopNavigation() {
+  isNavigating.value = false;
+  frozenNavRoute.value = null;
+  planEpochMs.value = simEpochMs.value;
+  cockpitView.value = false;
+  if (navTimer !== null) cancelAnimationFrame(navTimer);
+  navTimer = null;
+  mapRef.value?.focusCameraOnRoute();
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+function toggleCockpitView() {
+  cockpitView.value = !cockpitView.value;
+  if (!cockpitView.value) {
+    mapRef.value?.focusCameraOnRoute();
+  }
+}
+
+function cycleSimSpeed() {
+  const speeds = [1, 5, 20];
+  const idx = speeds.indexOf(simSpeed.value);
+  simSpeed.value = speeds[(idx + 1) % speeds.length]!;
+}
+
+// Search & Filtering
+const searchResults = computed<CelestialBody[]>(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  if (!q) {
+    return allBodies.value.filter((b) => b.featured).slice(0, 12);
+  }
+  const matches: CelestialBody[] = [];
+  for (const b of allBodies.value) {
+    if (
+      b.zh.toLowerCase().includes(q) ||
+      b.name.toLowerCase().includes(q) ||
+      (b.con && b.con.toLowerCase().includes(q)) ||
+      (b.note && b.note.toLowerCase().includes(q))
+    ) {
+      matches.push(b);
+      if (matches.length >= 16) break;
+    }
+  }
+  return matches;
+});
+
+function pickSearchResult(body: CelestialBody) {
+  searchOpen.value = false;
+  searchQuery.value = '';
+  if (pickingTarget.value === 'origin') {
+    setAsOrigin(body);
+    pickingTarget.value = null;
+  } else if (pickingTarget.value === 'destination') {
+    setAsDest(body);
+    pickingTarget.value = null;
+  } else {
+    selectedBody.value = body;
+    mapRef.value?.flyToBody(body);
+  }
+}
+
+// KSP-style right-click context menu state
+const contextMenu = ref<{ body: CelestialBody; x: number; y: number } | null>(null);
+
+function onContextBody(payload: { body: CelestialBody; x: number; y: number }) {
+  const menuW = 216;
+  const menuH = 230;
+  const x = Math.min(window.innerWidth - menuW - 12, Math.max(12, payload.x));
+  const y = Math.min(window.innerHeight - menuH - 12, Math.max(12, payload.y));
+  contextMenu.value = { body: payload.body, x, y };
+}
+
+const contextFrameShortcut = computed<{ id: ReferenceFrameId; label: string } | null>(() => {
+  const id = contextMenu.value?.body.id;
+  if (id === 'sol') return { id: 'heliocentric_ecliptic', label: '日心惯性系' };
+  if (id === 'earth') return { id: 'sun_earth_rotating', label: '日地旋转系 (Principia)' };
+  if (id === 'moon') return { id: 'earth_moon_rotating', label: '地月旋转系 (Principia)' };
+  if (id === 'mars') return { id: 'sun_mars_rotating', label: '日火旋转系 (Principia)' };
+  if (id === 'sgr-a' || contextMenu.value?.body.category === 'local_group') {
+    return { id: 'galactocentric', label: '银道 / 银心系' };
+  }
+  return null;
+});
+
+function ctxFocus() {
+  if (!contextMenu.value) return;
+  const b = contextMenu.value.body;
+  selectedBody.value = b;
+  mapRef.value?.flyToBody(b);
+  contextMenu.value = null;
+}
+
+function ctxSetDest() {
+  if (!contextMenu.value) return;
+  setAsDest(contextMenu.value.body);
+  contextMenu.value = null;
+}
+
+function ctxSetOrigin() {
+  if (!contextMenu.value) return;
+  setAsOrigin(contextMenu.value.body);
+  contextMenu.value = null;
+}
+
+function ctxInspectOrbit() {
+  if (!contextMenu.value) return;
+  selectedBody.value = contextMenu.value.body;
+  contextMenu.value = null;
+}
+
+function ctxSwitchFrame(frameId: ReferenceFrameId) {
+  referenceFrame.value = frameId;
+  if (contextMenu.value) {
+    selectedBody.value = contextMenu.value.body;
+  }
+  contextMenu.value = null;
+}
+
+function onSelectBody(body: CelestialBody) {
+  selectedBody.value = body;
+  contextMenu.value = null;
+}
+
+function setAsOrigin(body: CelestialBody) {
+  originBody.value = body;
+  planEpochMs.value = simEpochMs.value;
+  setTimeout(() => mapRef.value?.focusCameraOnRoute(), 60);
+}
+
+function setAsDest(body: CelestialBody) {
+  destBody.value = body;
+  planEpochMs.value = simEpochMs.value;
+  setTimeout(() => mapRef.value?.focusCameraOnRoute(), 60);
+}
+
+function swapOD() {
+  const tmp = originBody.value;
+  originBody.value = destBody.value;
+  destBody.value = tmp;
+  planEpochMs.value = simEpochMs.value;
+}
+
+function onSelectShip(ship: ShipSpec) {
+  selectedShip.value = ship;
+  customAccelG.value = ship.cruiseAccelG;
+  if (ship.cruiseWarp) customWarp.value = ship.cruiseWarp;
+  if (ship.hyperdriveClass) customHyperClass.value = ship.hyperdriveClass;
+  if (ship.orbitalDepot) {
+    starshipPayloadTons.value = ship.orbitalDepot.defaultPayloadTons;
+    depotRefuelMode.value = 'leo_depot';
+  }
+  propulsionMode.value = ship.defaultMode;
+}
+
+// Presets
+interface RoutePreset {
+  label: string;
+  originMatch: string;
+  destMatch: string;
+  shipId: string;
+  mode: PropulsionMode;
+  frame?: ReferenceFrameId;
+}
+
+const routePresets: RoutePreset[] = [
+  {
+    label: '地月 · 阿波罗',
+    originMatch: 'earth',
+    destMatch: 'moon',
+    shipId: 'apollo-csm',
+    mode: 'hohmann',
+    frame: 'geocentric_equatorial',
+  },
+  {
+    label: '火星 · 星舰V3',
+    originMatch: 'earth',
+    destMatch: 'mars',
+    shipId: 'starship-v3',
+    mode: 'hohmann',
+    frame: 'heliocentric_ecliptic',
+  },
+  {
+    label: '土星 · 木星引力弹弓',
+    originMatch: 'earth',
+    destMatch: 'saturn',
+    shipId: 'starship-v4',
+    mode: 'hohmann',
+    frame: 'heliocentric_ecliptic',
+  },
+  {
+    label: '挽救计划 · 阿德里安',
+    originMatch: 'earth',
+    destMatch: 'adrian-hailmary',
+    shipId: 'hail-mary',
+    mode: 'constant_accel',
+    frame: 'heliocentric_ecliptic',
+  },
+  {
+    label: '星际穿越 · 米勒星球',
+    originMatch: 'earth',
+    destMatch: 'miller-planet',
+    shipId: 'endurance',
+    mode: 'wormhole',
+    frame: 'galactocentric',
+  },
+  {
+    label: '瓦肯星 · 企业号',
+    originMatch: 'earth',
+    destMatch: 'vulcan-startrek',
+    shipId: 'enterprise-d',
+    mode: 'warp',
+    frame: 'galactocentric',
+  },
+  {
+    label: '群星 · L-星门终末出口',
+    originMatch: 'earth',
+    destMatch: 'terminal-egress',
+    shipId: 'stellaris-titan',
+    mode: 'wormhole',
+    frame: 'galactocentric',
+  },
+  {
+    label: '仙女座M31 · 虫洞',
+    originMatch: 'earth',
+    destMatch: 'andromeda',
+    shipId: 'endurance',
+    mode: 'wormhole',
+    frame: 'galactocentric',
+  },
+];
+
+function findBodyByKey(key: string): CelestialBody | undefined {
+  const low = key.toLowerCase();
+  return (
+    allBodies.value.find((b) => b.id.toLowerCase() === low) ||
+    allBodies.value.find((b) => b.name.toLowerCase().includes(low)) ||
+    allBodies.value.find((b) => b.zh.toLowerCase().includes(low))
+  );
+}
+
+function applyPreset(p: RoutePreset) {
+  const o = findBodyByKey(p.originMatch);
+  const d = findBodyByKey(p.destMatch);
+  const s = SHIP_ROSTER.find((x) => x.id === p.shipId);
+  if (o) originBody.value = o;
+  if (d) destBody.value = d;
+  if (s) {
+    selectedShip.value = s;
+    customAccelG.value = s.cruiseAccelG;
+    if (s.cruiseWarp) customWarp.value = s.cruiseWarp;
+    if (s.hyperdriveClass) customHyperClass.value = s.hyperdriveClass;
+    if (s.orbitalDepot) {
+      starshipPayloadTons.value = p.destMatch === 'saturn' ? 40 : s.orbitalDepot.defaultPayloadTons;
+      depotRefuelMode.value = p.destMatch === 'saturn' ? 'heeo_depot' : 'leo_depot';
+    }
+  }
+  propulsionMode.value = p.mode;
+  if (p.mode === 'wormhole') showWormholes.value = true;
+  if (p.frame) referenceFrame.value = p.frame;
+  planEpochMs.value = simEpochMs.value;
+  setTimeout(() => mapRef.value?.focusCameraOnRoute(), 60);
+}
+
+const selectedFrameCoord = computed<[string, string, string]>(() => {
+  if (!selectedBody.value) return ['0', '0', '0'];
+  const earth = solarBodies.value.find((b) => b.id === 'earth');
+  const v = transformToFrame(selectedBody.value.posLy, referenceFrame.value, {
+    earthPosLy: earth?.posLy ?? [AU_IN_LY, 0, 0],
+    shipPosLy: originBody.value?.posLy,
+  });
+  if (cameraTelemetry.value.camDistLy < 0.05) {
+    return [
+      `${(v[0] / AU_IN_LY).toFixed(3)} AU`,
+      `${(v[1] / AU_IN_LY).toFixed(3)} AU`,
+      `${(v[2] / AU_IN_LY).toFixed(3)} AU`,
+    ];
+  }
+  return [`${v[0].toFixed(2)} ly`, `${v[1].toFixed(2)} ly`, `${v[2].toFixed(2)} ly`];
+});
+
+function categoryLabel(cat: BodyCategory): string {
+  const map: Record<BodyCategory, string> = {
+    solar_star: '恒星 (太阳)',
+    planet: '太阳系行星',
+    moon: '天然卫星',
+    dwarf_planet: '矮行星',
+    spacecraft_landmark: '探测器',
+    nearby_star: '近邻恒星',
+    bright_star: '亮星',
+    exoplanet_host: '系外行星母星',
+    exoplanet: '真实系外行星',
+    scifi_planet: '影视科幻行星',
+    black_hole: '黑洞',
+    nebula: '星云 / 星团',
+    local_group: '本星系群星系',
+    wormhole: '虫洞节点',
+  };
+  return map[cat] ?? cat;
+}
+
+function resetSavedSettings() {
+  starMapStore.resetAll();
+  setTimeout(() => mapRef.value?.focusCameraOnRoute(), 80);
+}
+
+type HygTuple = [
+  number, // 0: id
+  string, // 1: name
+  string, // 2: zh
+  string, // 3: note
+  string, // 4: con
+  string, // 5: spect
+  number, // 6: x
+  number, // 7: y
+  number, // 8: z
+  number, // 9: dist
+  number, // 10: mag
+  number, // 11: ci
+  number, // 12: vx
+  number, // 13: vy
+  number, // 14: vz
+  number, // 15: featured (0|1)
+];
+
+onMounted(async () => {
+  try {
+    const res = await fetch('/data/stars-hyg.json');
+    const json = (await res.json()) as { format?: string; stars: Array<HygTuple | HygStarRaw> };
+    const realHyg: CelestialBody[] = [];
+
+    if (json.format === 'tuple') {
+      const tuples = json.stars as HygTuple[];
+      for (let i = 0; i < tuples.length; i++) {
+        const t = tuples[i]!;
+        if (t[0] === 0) continue; // Sun is in solarBodies
+        realHyg.push({
+          id: `hyg-${t[0]}`,
+          name: t[1],
+          zh: t[2] || t[1],
+          category: t[9] <= 55 ? 'nearby_star' : 'bright_star',
+          note: t[3] || undefined,
+          con: t[4] || undefined,
+          spect: t[5] || undefined,
+          posLy: [t[6], t[7], t[8]],
+          velKmS: [t[12], t[13], t[14]],
+          distLy: t[9],
+          mag: t[10],
+          ci: t[11],
+          color: bvToHexColor(t[11]),
+          featured: t[15] === 1,
+        });
+      }
+    } else {
+      for (const s of json.stars as HygStarRaw[]) {
+        if (s.id === 'hyg-0') continue;
+        realHyg.push({
+          id: s.id,
+          name: s.name,
+          zh: s.zh || s.name,
+          category: s.dist <= 55 ? 'nearby_star' : 'bright_star',
+          note: s.note,
+          posLy: [s.x, s.y, s.z],
+          velKmS: [s.vx, s.vy, s.vz],
+          distLy: s.dist,
+          mag: s.mag,
+          spect: s.spect,
+          ci: s.ci,
+          color: bvToHexColor(s.ci),
+          con: s.con,
+          featured: s.featured,
+        });
+      }
+    }
+
+    // Merge 51,800+ real HYG stars + famous Milky Way supergiants/pulsars + 2,500 selectable spiral-arm stars!
+    hygStars.value = [...realHyg, ...FAMOUS_GALACTIC_STARS, ...generateMilkyWaySectorStars(2500)];
+
+    // Build real confirmed exoplanets & sci-fi movie planets orbiting their host stars!
+    const hostPool = [...hygStars.value, ...deepSpaceBodies.value];
+    exoHostLookup = new Map(hostPool.map((b) => [b.id, b]));
+    exoplanetBodies.value = buildExoplanetBodies(hostPool, new Date(simEpochMs.value));
+
+    // Start focused on current/restored route!
+    setTimeout(() => mapRef.value?.focusCameraOnRoute(), 120);
+  } catch (err) {
+    console.error('Failed to load HYG star catalog:', err);
+  } finally {
+    loadingStars.value = false;
+  }
+});
+
+const onDocClick = (e: MouseEvent) => {
+  const target = e.target as HTMLElement | null;
+  if (!target?.closest('.search-card')) {
+    searchOpen.value = false;
+  }
+  if (!target?.closest('.frame-card')) {
+    frameMenuOpen.value = false;
+  }
+  if (!target?.closest('.ksp-context-menu')) {
+    contextMenu.value = null;
+  }
+  if (!target?.closest('.right-map-tools')) {
+    displayPopoverOpen.value = false;
+  }
+};
+onMounted(() => {
+  document.addEventListener('click', onDocClick);
+
+  // Continuous live Time Warp loop for planetary motion
+  let prev = performance.now();
+  const clockTick = (now: number) => {
+    simClockRaf = requestAnimationFrame(clockTick);
+    const dt = Math.min(0.1, (now - prev) / 1000);
+    prev = now;
+    if (!timePaused.value && !isNavigating.value) {
+      simEpochMs.value += dt * timeWarpSecPerSec.value * 1000;
+      updateSolarBodiesAtMs(solarBodies.value, simEpochMs.value);
+      updateExoplanetBodiesAtMs(exoplanetBodies.value, exoHostLookup, simEpochMs.value);
+    }
+  };
+  simClockRaf = requestAnimationFrame(clockTick);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocClick);
+  cancelAnimationFrame(simClockRaf);
+  stopNavigation();
+});
+
+watch(
+  () => [originBody.value?.id, destBody.value?.id],
+  () => {
+    if (isNavigating.value) stopNavigation();
+  },
+);
 </script>
+
+<style scoped lang="scss">
+.map-page {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  padding: 0 !important;
+  color: #111827;
+}
+
+/* ==================== LEFT NAVIGATION DOCK (AMAP / STARROUTEX CLEAN WHITE) ==================== */
+.left-dock {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  bottom: 16px;
+  width: 348px;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+
+  &.collapsed {
+    bottom: auto;
+  }
+}
+
+.search-card {
+  position: relative;
+  pointer-events: auto;
+  height: 44px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font-size: 13.5px;
+  color: #111827;
+  background: transparent;
+
+  &::placeholder {
+    color: #9ca3af;
+  }
+}
+
+.clear-btn {
+  color: #9ca3af;
+  cursor: pointer;
+}
+
+.collapse-btn {
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &:hover {
+    background: #f3f4f6;
+    color: #111827;
+  }
+}
+
+.search-dropdown {
+  position: absolute;
+  top: 50px;
+  left: 0;
+  right: 0;
+  max-height: 340px;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+  padding: 6px;
+  z-index: 60;
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+
+  &:hover {
+    background: #f3f4f6;
+  }
+}
+
+.row-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-en {
+  font-size: 11.5px;
+  color: #6b7280;
+  margin-left: 4px;
+}
+
+.row-meta {
+  font-size: 11.5px;
+  color: #9ca3af;
+}
+
+.row-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.mini-tag {
+  border: none;
+  width: 24px;
+  height: 22px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffffff;
+  cursor: pointer;
+
+  &.origin {
+    background: #10b981;
+  }
+  &.dest {
+    background: #ef4444;
+  }
+}
+
+.planner-card {
+  pointer-events: auto;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.24);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.mode-tab-bar {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  border-bottom: 1px solid #f0f2f5;
+  padding: 4px 4px 0;
+}
+
+.mode-tab {
+  border: none;
+  background: transparent;
+  padding: 10px 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.14s ease, border-color 0.14s ease;
+
+  &:hover {
+    color: #111827;
+  }
+
+  &.active {
+    color: #1677ff;
+    font-weight: 600;
+    border-bottom-color: #1677ff;
+  }
+}
+
+.nbody-dual-sliders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.handle-lbl {
+  font-weight: 600;
+  &.pro {
+    color: #15803d;
+  }
+  &.norm {
+    color: #7e22ce;
+  }
+  &.rad {
+    color: #0e7490;
+  }
+}
+
+.horizon-pills {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.h-chip {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #4b5563;
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+
+  &.active {
+    background: #1677ff;
+    border-color: #1677ff;
+    color: #ffffff;
+    font-weight: 600;
+  }
+}
+
+.node-list-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0;
+}
+
+.node-pill {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+
+  &.active {
+    background: #1677ff;
+    border-color: #1677ff;
+    color: #ffffff;
+    font-weight: 600;
+  }
+}
+
+.node-add-btn {
+  border: 1px dashed #1677ff;
+  background: #eff6ff;
+  color: #1677ff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+
+  &:hover {
+    background: #dbeafe;
+  }
+}
+
+.active-node-editor {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+}
+
+.node-footer-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.nbody-preset.danger {
+  color: #dc2626;
+  border-color: #fecaca;
+
+  &:hover {
+    background: #fef2f2;
+    border-color: #ef4444;
+    color: #dc2626;
+  }
+}
+
+.nbody-quick-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.nbody-preset {
+  flex: 1;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  font-size: 11px;
+  padding: 4px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+
+  &:hover {
+    border-color: #1677ff;
+    color: #1677ff;
+    background: #eff6ff;
+  }
+}
+
+.od-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 10px;
+}
+
+.od-inputs {
+  flex: 1;
+  min-width: 0;
+  background: #f5f7fa;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.od-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  cursor: pointer;
+
+  &:hover .od-text {
+    color: #1677ff;
+  }
+}
+
+.dot-pin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  &.origin {
+    background: #10b981;
+  }
+  &.dest {
+    background: #ef4444;
+  }
+}
+
+.od-text {
+  flex: 1;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.od-sub {
+  font-size: 11.5px;
+  color: #9ca3af;
+}
+
+.od-sep {
+  height: 1px;
+  background: #e5e7eb;
+  margin: 2px 0 2px 26px;
+}
+
+.swap-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  border-radius: 8px;
+  color: #4b5563;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &:hover {
+    border-color: #1677ff;
+    color: #1677ff;
+  }
+}
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 14px 10px;
+}
+
+.preset-tag {
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  color: #4b5563;
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+
+  &:hover {
+    border-color: #93c5fd;
+    color: #1677ff;
+    background: #eff6ff;
+  }
+}
+
+.ship-selector-row {
+  margin: 0 14px 10px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+
+  &:hover {
+    border-color: #93c5fd;
+  }
+}
+
+.ship-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.ship-meta {
+  font-size: 11.5px;
+  color: #6b7280;
+  margin-top: 2px;
+
+  strong {
+    color: #1677ff;
+  }
+}
+
+.ship-action {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  color: #1677ff;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.param-panel {
+  margin: 0 14px 10px;
+  padding: 10px 12px;
+  background: #f9fafb;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #374151;
+
+  &.row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.param-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #374151;
+}
+
+.param-muted {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.seg-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.seg-btn {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #4b5563;
+  font-size: 11.5px;
+  padding: 5px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+
+  &.active {
+    background: #1677ff;
+    border-color: #1677ff;
+    color: #ffffff;
+    font-weight: 500;
+  }
+}
+
+.route-result {
+  padding: 12px 14px 14px;
+  border-top: 1px solid #f0f2f5;
+}
+
+.result-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.result-time {
+  font-size: 20px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.2;
+}
+
+.result-sub {
+  font-size: 12px;
+  color: #6b7280;
+  margin-top: 3px;
+}
+
+.status-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 5px;
+  white-space: nowrap;
+
+  &.ok {
+    background: #ecfdf5;
+    color: #059669;
+  }
+  &.warn {
+    background: #fef2f2;
+    color: #dc2626;
+  }
+}
+
+.dv-block {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #f9fafb;
+  border-radius: 8px;
+}
+
+.dv-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #374151;
+}
+
+.txt-ok {
+  color: #059669;
+  font-weight: 600;
+}
+
+.txt-warn {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.dv-bar {
+  height: 6px;
+  background: #e5e7eb;
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 6px 0;
+}
+
+.dv-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+
+  &.ok {
+    background: #10b981;
+  }
+  &.warn {
+    background: #ef4444;
+  }
+}
+
+.dv-caption {
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+.details-toggle {
+  margin-top: 10px;
+  padding: 8px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #374151;
+  cursor: pointer;
+  border-top: 1px solid #f3f4f6;
+
+  &:hover {
+    color: #1677ff;
+  }
+}
+
+.details-body {
+  padding-bottom: 6px;
+}
+
+.note-item {
+  font-size: 12px;
+  color: #1e40af;
+  background: #eff6ff;
+  padding: 7px 10px;
+  border-radius: 6px;
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+
+.step-row {
+  display: flex;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #f3f4f6;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.step-idx {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #eff6ff;
+  color: #1677ff;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.step-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #111827;
+}
+
+.step-desc {
+  font-size: 11.5px;
+  color: #6b7280;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* ==================== BUTTONS ==================== */
+.btn-primary {
+  border: none;
+  background: #1677ff;
+  color: #ffffff;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+
+  &:hover {
+    background: #0958d9;
+  }
+
+  &.full-w {
+    width: 100%;
+  }
+  &.sm {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+
+.btn-outline {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &:hover {
+    border-color: #1677ff;
+    color: #1677ff;
+  }
+
+  &.sm {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+
+.btn-danger {
+  border: none;
+  background: #ef4444;
+  color: #ffffff;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #dc2626;
+  }
+}
+
+/* ==================== ACTIVE NAV HUD ==================== */
+.nav-header-banner {
+  background: #1677ff;
+  color: #ffffff;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-step-title {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.nav-step-sub {
+  font-size: 12px;
+  opacity: 0.9;
+  margin-top: 2px;
+}
+
+.nav-section {
+  padding: 14px;
+}
+
+.progress-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #6b7280;
+  margin-bottom: 6px;
+}
+
+.progress-bar {
+  height: 6px;
+  background: #e5e7eb;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: #1677ff;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.metric-box {
+  background: #f9fafb;
+  border-radius: 8px;
+  padding: 8px 10px;
+
+  &.span-2 {
+    grid-column: span 2;
+  }
+}
+
+.metric-k {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.metric-v {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #111827;
+  margin-top: 2px;
+
+  &.primary {
+    color: #1677ff;
+  }
+  &.success {
+    color: #059669;
+  }
+}
+
+.nav-toggle-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.nav-action-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.flex-1 {
+  flex: 1;
+}
+
+/* ==================== TOP BAR RIGHT (PILLS + REFERENCE FRAME) ==================== */
+.top-bar-right {
+  position: absolute;
+  top: 16px;
+  left: 380px;
+  right: 16px;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.cat-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.white-pill {
+  border: none;
+  background: rgba(255, 255, 255, 0.94);
+  color: #1f2937;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+
+  &:hover {
+    background: #ffffff;
+    color: #1677ff;
+  }
+}
+
+.frame-card {
+  position: relative;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 999px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+}
+
+.more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.frame-dropdown {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  width: 310px;
+  max-height: 400px;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+  padding: 8px;
+  z-index: 60;
+}
+
+.frame-drop-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9ca3af;
+  padding: 4px 8px 6px;
+}
+
+.frame-drop-row {
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+
+  &:hover {
+    background: #f3f4f6;
+  }
+
+  &.active {
+    background: #eff6ff;
+    .fd-name {
+      color: #1677ff;
+    }
+  }
+}
+
+.fd-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.fd-desc {
+  font-size: 11px;
+  color: #6b7280;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+.frame-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.frame-seg {
+  display: flex;
+  gap: 2px;
+}
+
+.frame-item {
+  border: none;
+  background: transparent;
+  color: #374151;
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+
+  &:hover {
+    background: #f3f4f6;
+  }
+
+  &.active {
+    background: #1677ff;
+    color: #ffffff;
+    font-weight: 500;
+  }
+}
+
+/* ==================== RIGHT VERTICAL TOOLBAR ==================== */
+.right-map-tools {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+}
+
+.tool-item {
+  width: 42px;
+  padding: 7px 2px;
+  border: none;
+  background: transparent;
+  color: #4b5563;
+  border-radius: 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 10.5px;
+  cursor: pointer;
+
+  &:hover {
+    background: #f3f4f6;
+    color: #111827;
+  }
+
+  &.active {
+    color: #1677ff;
+    background: #eff6ff;
+    font-weight: 600;
+  }
+}
+
+.tool-divider {
+  height: 1px;
+  background: #e5e7eb;
+  margin: 3px 6px;
+}
+
+.display-popover {
+  position: absolute;
+  right: 54px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 224px;
+  padding: 12px 14px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  border: 1px solid #e5e7eb;
+  z-index: 65;
+}
+
+.dp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.dp-reset {
+  border: none;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+
+  &:hover {
+    color: #1677ff;
+    background: #eff6ff;
+  }
+}
+
+.dp-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #4b5563;
+
+  strong {
+    color: #111827;
+  }
+}
+
+/* ==================== BOTTOM CONTINUOUS SCALE BAR ==================== */
+.bottom-status-bar {
+  position: absolute;
+  bottom: 16px;
+  left: 380px;
+  max-width: calc(100vw - 700px);
+  z-index: 28;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 10px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+  font-size: 12px;
+  color: #374151;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.time-warp-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tw-btn {
+  border: none;
+  background: #f3f4f6;
+  color: #1f2937;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &:hover {
+    background: #e5e7eb;
+    color: #1677ff;
+  }
+}
+
+.tw-date {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.tw-speeds {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.tw-chip {
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+
+  &:hover {
+    background: #f3f4f6;
+    color: #111827;
+  }
+
+  &.active {
+    background: #1677ff;
+    color: #ffffff;
+    font-weight: 600;
+  }
+}
+
+.scale-readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.scale-bar-line {
+  width: 44px;
+  height: 6px;
+  border-left: 1.5px solid #111827;
+  border-right: 1.5px solid #111827;
+  border-bottom: 1.5px solid #111827;
+}
+
+.scale-val {
+  font-weight: 600;
+  color: #111827;
+}
+
+.status-sep {
+  width: 1px;
+  height: 12px;
+  background: #d1d5db;
+}
+
+.status-meta {
+  color: #6b7280;
+}
+
+/* ==================== BOTTOM-RIGHT INSPECTOR CARD ==================== */
+.inspector-card {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  width: 296px;
+  z-index: 32;
+  padding: 14px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.26);
+}
+
+.insp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.insp-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.insp-en {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.close-x {
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  cursor: pointer;
+
+  &:hover {
+    color: #111827;
+  }
+}
+
+.insp-note {
+  font-size: 12px;
+  color: #4b5563;
+  margin-top: 6px;
+  line-height: 1.45;
+}
+
+.insp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+
+  span {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: #f3f4f6;
+    color: #4b5563;
+  }
+}
+
+.insp-coord {
+  margin-top: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.insp-btns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* ==================== KSP-STYLE RIGHT-CLICK CONTEXT MENU ==================== */
+.ksp-context-menu {
+  position: fixed;
+  z-index: 80;
+  width: 216px;
+  padding: 6px;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+  border: 1px solid #e5e7eb;
+}
+
+.ctx-header {
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid #f0f2f5;
+  margin-bottom: 4px;
+}
+
+.ctx-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.ctx-sub {
+  font-size: 11px;
+  color: #6b7280;
+  margin-top: 1px;
+}
+
+.ctx-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 7px 10px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #1f2937;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover {
+    background: #eff6ff;
+    color: #1677ff;
+  }
+}
+
+.ctx-divider {
+  height: 1px;
+  background: #f0f2f5;
+  margin: 4px 6px;
+}
+
+/* ==================== MOBILE RESPONSIVE (AMAP / APPLE MAPS BOTTOM-SHEET UX) ==================== */
+@media (max-width: 820px) {
+  .left-dock {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    bottom: auto;
+    width: auto;
+    gap: 0;
+  }
+
+  .search-card {
+    height: 42px;
+    border-radius: 999px;
+  }
+
+  .planner-card {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 46vh;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.28);
+    z-index: 42;
+  }
+
+  .top-bar-right {
+    top: 58px;
+    left: 10px;
+    right: 10px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .cat-pill-group {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .white-pill {
+    padding: 5px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .frame-card {
+    align-self: flex-start;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 3px 6px;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .frame-label {
+    display: none;
+  }
+
+  .frame-item {
+    padding: 4px 8px;
+    font-size: 11.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .frame-dropdown {
+    position: fixed;
+    top: 136px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  .right-map-tools {
+    right: 10px;
+    top: auto;
+    bottom: calc(47vh + 10px);
+    transform: none;
+    padding: 3px;
+  }
+
+  .left-dock.collapsed ~ .right-map-tools {
+    bottom: 62px;
+  }
+
+  .tool-item {
+    width: 36px;
+    padding: 5px 2px;
+    font-size: 9.5px;
+  }
+
+  .bottom-status-bar {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    max-width: none;
+    justify-content: space-between;
+    padding: 5px 10px;
+    font-size: 11px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .left-dock:not(.collapsed) ~ .bottom-status-bar {
+    display: none;
+  }
+
+  .inspector-card {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    z-index: 46;
+  }
+}
+</style>
