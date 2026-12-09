@@ -13,7 +13,9 @@
     "dev": "quasar dev",
     "build": "quasar build",
     "typecheck": "vue-tsc --noEmit",
-    "postinstall": "quasar prepare --silent"
+    "postinstall": "quasar prepare --silent",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler dev"
   },
   "dependencies": {
     "@quasar/extras": "^2.1.0",
@@ -41,7 +43,8 @@
     "typescript": "^6.0.0",
     "vite-plugin-checker": "^0.14.5",
     "vue-eslint-parser": "^10.4.0",
-    "vue-tsc": "^3.3.3"
+    "vue-tsc": "^3.3.3",
+    "wrangler": "^4.172.1"
   },
   "keywords": [
     "quasar",
