@@ -237,6 +237,29 @@ export interface RoutePlan {
   title: string;
   subtitle: string;
   mode: PropulsionMode;
+  /** Epoch corresponding to zero seconds in the trajectory samples. */
+  launchEpochMs?: number;
+  /** Recorded spacecraft ephemeris displayed for historical playback. */
+  historical?: boolean;
+  legs?: Array<{
+    origin: CelestialBody;
+    destination: CelestialBody;
+    startSec: number;
+    endSec: number;
+    firstStep: number;
+    stepCount: number;
+  }>;
+  itineraryFuel?: {
+    suppliedTons: number;
+    arrivalTons: number | null;
+    stops: Array<{
+      waypointIndex: number;
+      bodyName: string;
+      availableTons: number;
+      receivedTons: number;
+      departureTons: number;
+    }>;
+  };
   origin: CelestialBody;
   destination: CelestialBody;
   ship: ShipSpec;
@@ -255,6 +278,15 @@ export interface RoutePlan {
   feasibilityNote: string;
   /** Propellant mass needed (tons) for this route */
   propellantNeededTons: number;
+  /** Single-stage sublight mass budget, with the minimum loaded mass calculated backward from dry arrival. */
+  sublightMass?: {
+    dryTons: number;
+    loadedPropellantTons: number;
+    departureTons: number;
+    minimumDepartureTons: number;
+    arrivalPropellantTons: number;
+    burns: Array<{ stepIndex: number; minimumPropellantTons: number }>;
+  };
   /** Coordinate (Earth/observer) travel time in seconds */
   coordTimeSec: number;
   /** Ship proper time in seconds */
@@ -278,12 +310,14 @@ export interface RoutePlan {
     phaseAngleDeg: number;
     synodicPeriodDays: number;
   };
+  arrivalFlyby?: boolean;
   /** 3D sample points along trajectory in ICRS J2000 light-years */
   pointsLy: Vec3[];
   /** Coordinate time offset (seconds from departure) for each sample point — enables KSP Principia rotating-frame trajectory plotting! */
   pointTimesSec: number[];
   /** Physical instantaneous orbital speed (km/s) at each sample point (strictly obeys energy conservation!) */
   pointSpeedsKmS?: number[];
+  pointVelocitiesKmS?: Vec3[];
   /** Optional midpoint index (e.g. flip-and-burn turnover or wormhole entry) */
   highlightIndex?: number;
   highlightLabel?: string;

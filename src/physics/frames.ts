@@ -1,5 +1,9 @@
 import type { ReferenceFrameId, ReferenceFrameInfo, Vec3 } from '@/types/astronomy';
-import { getSolarBodyPosAtMs, isSolarSystemEphemerisBody, OBLIQUITY_J2000_RAD } from '@/data/solarSystem';
+import {
+  getSolarBodyPosAtMs,
+  isSolarSystemEphemerisBody,
+  OBLIQUITY_J2000_RAD,
+} from '@/data/solarSystem';
 
 export const REFERENCE_FRAMES: ReferenceFrameInfo[] = [
   {
@@ -25,7 +29,8 @@ export const REFERENCE_FRAMES: ReferenceFrameInfo[] = [
     name: 'Body-Centered Inertial (Custom)',
     zh: '任意星体中心惯性系',
     shortZh: '星体惯性',
-    description: '以任意选定天体（行星/卫星/恒星/黑洞/星系）为坐标原点 (0,0,0) 建立惯性系，轨道与航线实时相对该天体平动展开。',
+    description:
+      '以任意选定天体（行星/卫星/恒星/黑洞/星系）为坐标原点 (0,0,0) 建立惯性系，轨道与航线实时相对该天体平动展开。',
     originLabel: '自定义天体',
     planeLabel: '黄道惯性面 (J2000)',
   },
@@ -34,7 +39,8 @@ export const REFERENCE_FRAMES: ReferenceFrameInfo[] = [
     name: 'Earth–Moon Rotating (Principia)',
     zh: '地月旋转系',
     shortZh: '地月旋转',
-    description: 'KSP Principia 经典双体共动系：地球固定于原点，+X 轴始终锁定向月球，直观观察地月转移与拉格朗日点。',
+    description:
+      'KSP Principia 经典双体共动系：地球固定于原点，+X 轴始终锁定向月球，直观观察地月转移与拉格朗日点。',
     originLabel: '地球 (锁定向月球 +X)',
     planeLabel: '地月瞬时轨道面 (旋转)',
   },
@@ -43,7 +49,8 @@ export const REFERENCE_FRAMES: ReferenceFrameInfo[] = [
     name: 'Sun–Earth Rotating (Principia)',
     zh: '日地旋转系',
     shortZh: '日地旋转',
-    description: '太阳固定于原点，+X 轴始终锁定向地球（日地 L1–L5 静止），火星与转移轨道呈现华丽花瓣状回环。',
+    description:
+      '太阳固定于原点，+X 轴始终锁定向地球（日地 L1–L5 静止），火星与转移轨道呈现华丽花瓣状回环。',
     originLabel: '太阳 (锁定向地球 +X)',
     planeLabel: '日地共动黄道面 (旋转)',
   },
@@ -52,7 +59,8 @@ export const REFERENCE_FRAMES: ReferenceFrameInfo[] = [
     name: 'Sun–Mars Rotating (Principia)',
     zh: '日火旋转系',
     shortZh: '日火旋转',
-    description: '太阳固定于原点，+X 轴始终锁定向火星，清晰观察地火霍曼转移轨道如何螺旋交会捕获火星。',
+    description:
+      '太阳固定于原点，+X 轴始终锁定向火星，清晰观察地火霍曼转移轨道如何螺旋交会捕获火星。',
     originLabel: '太阳 (锁定向火星 +X)',
     planeLabel: '日火共动轨道面 (旋转)',
   },
@@ -104,6 +112,8 @@ export interface FrameContext {
   /** Custom origin body ID & ICRS position for body_inertial frame */
   customOriginId?: string | undefined;
   customOriginPosLy?: Vec3 | undefined;
+  /** Authoritative position of the selected frame origin at timeMs when available. */
+  customOriginAtEpochLy?: Vec3 | undefined;
 }
 
 /**
@@ -154,11 +164,7 @@ function transformToTwoBodyRotating(
   const wy = uz * vx - ux * vz;
   const wz = ux * vy - uy * vx;
 
-  return [
-    rx * ux + ry * uy + rz * uz,
-    rx * vx + ry * vy + rz * vz,
-    rx * wx + ry * wy + rz * wz,
-  ];
+  return [rx * ux + ry * uy + rz * uz, rx * vx + ry * vy + rz * vz, rx * wx + ry * wy + rz * wz];
 }
 
 /**
@@ -182,7 +188,9 @@ export function transformToFrame(
 
   if (frame === 'body_inertial') {
     let origin: Vec3;
-    if (ctx.customOriginId && isSolarSystemEphemerisBody(ctx.customOriginId)) {
+    if (ctx.customOriginAtEpochLy) {
+      origin = ctx.customOriginAtEpochLy;
+    } else if (ctx.customOriginId && isSolarSystemEphemerisBody(ctx.customOriginId)) {
       origin = getSolarBodyPosAtMs(ctx.customOriginId, tMs);
     } else {
       origin = ctx.customOriginPosLy ?? ctx.earthPosLy;
@@ -277,11 +285,7 @@ export function transformVelocityToFrame(
     const gvy = EQ_TO_GAL[1][0] * vx + EQ_TO_GAL[1][1] * vy + EQ_TO_GAL[1][2] * vz;
     const gvz = EQ_TO_GAL[2][0] * vx + EQ_TO_GAL[2][1] * vy + EQ_TO_GAL[2][2] * vz;
     if (frame === 'lsr') {
-      return [
-        gvx + SOLAR_LSR_UVW_KMS[0],
-        gvy + SOLAR_LSR_UVW_KMS[1],
-        gvz + SOLAR_LSR_UVW_KMS[2],
-      ];
+      return [gvx + SOLAR_LSR_UVW_KMS[0], gvy + SOLAR_LSR_UVW_KMS[1], gvz + SOLAR_LSR_UVW_KMS[2]];
     }
     return [gvx, gvy, gvz];
   }

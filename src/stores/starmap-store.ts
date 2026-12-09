@@ -4,6 +4,11 @@ import type { DepotRefuelMode } from '@/data/ships';
 
 export const STARMAP_STORAGE_KEY = 'astronav_pinia_starmap_v1';
 
+interface WaypointSetting {
+  bodyId: string;
+  refuelTons: number;
+}
+
 export interface StarMapSettingsState {
   referenceFrame: ReferenceFrameId;
   customFrameOriginId: string;
@@ -22,6 +27,7 @@ export interface StarMapSettingsState {
   showDetails: boolean;
   originId: string;
   destId: string;
+  waypoints: WaypointSetting[];
   selectedShipId: string;
   propulsionMode: PropulsionMode;
   customAccelG: number;
@@ -42,6 +48,8 @@ export interface StarMapSettingsState {
   nbodyParkingAltKm: number;
   nbodyBurnPhaseDeg: number;
   nbodyHorizonDays: number;
+  nbodyToleranceLog: number;
+  nbodyStepLog: number;
   maneuverNodes: ManeuverNodeSpec[];
   activeManeuverNodeId: string;
   simSpeed: number;
@@ -72,6 +80,7 @@ function getDefaultState(): StarMapSettingsState {
     showDetails: false,
     originId: 'earth',
     destId: 'mars',
+    waypoints: [],
     selectedShipId: 'starship-v3',
     propulsionMode: 'hohmann',
     customAccelG: 0.9,
@@ -92,6 +101,8 @@ function getDefaultState(): StarMapSettingsState {
     nbodyParkingAltKm: 400,
     nbodyBurnPhaseDeg: 0,
     nbodyHorizonDays: 30,
+    nbodyToleranceLog: 0,
+    nbodyStepLog: 3.5,
     maneuverNodes: [
       { id: 'mn-1', label: '离轨', tDays: 0, progradeKmS: 3.12, normalKmS: 0, radialKmS: 0 },
       { id: 'mn-2', label: '修正', tDays: 4.5, progradeKmS: -0.65, normalKmS: 0, radialKmS: 0 },
@@ -113,10 +124,22 @@ function loadHydratedState(): StarMapSettingsState {
   try {
     const raw = window.localStorage.getItem(STARMAP_STORAGE_KEY);
     if (!raw) return defaults;
-    const parsed = JSON.parse(raw) as Partial<StarMapSettingsState>;
+    const { waypointIds, ...parsed } = JSON.parse(raw) as Partial<StarMapSettingsState> & {
+      waypointIds?: unknown[];
+    };
+    const waypoints = Array.isArray(parsed.waypoints)
+      ? parsed.waypoints
+      : Array.isArray(waypointIds)
+        ? waypointIds.map((bodyId) => ({ bodyId, refuelTons: 0 }))
+        : [];
     return {
       ...defaults,
       ...parsed,
+      waypoints: waypoints.flatMap((stop) =>
+        typeof stop?.bodyId === 'string' && stop.bodyId.length > 0
+          ? [{ bodyId: stop.bodyId, refuelTons: Number.isFinite(stop.refuelTons) && stop.refuelTons > 0 ? stop.refuelTons : 0 }]
+          : [],
+      ),
       maneuverNodes:
         Array.isArray(parsed.maneuverNodes) && parsed.maneuverNodes.length > 0
           ? parsed.maneuverNodes

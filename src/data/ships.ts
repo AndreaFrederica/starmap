@@ -7,7 +7,8 @@ export type DepotRefuelMode = 'none' | 'leo_depot' | 'heeo_depot';
 
 /**
  * Compute ship's available Delta-V (km/s).
- * Uses classical Tsiolkovsky rocket equation: Δv = ve * ln(m0 / mf).
+ * Uses vₑ ln(m₀ / m₁). For relativistic sublight burns the budget is c times
+ * the accumulated rapidity change, in km/s.
  * Supports SpaceX Orbital Propellant Depot refueling tiers & variable payload mass.
  */
 export function computeShipDeltaVKmS(
@@ -43,9 +44,7 @@ export function computeShipDeltaVKmS(
   }
 
   dry += pay;
-  const m0 = dry + prop;
-  const massRatio = m0 / dry;
-  return ship.exhaustVelKmS * Math.log(massRatio) + bonusDv;
+  return ship.exhaustVelKmS * Math.log1p(prop / dry) + bonusDv;
 }
 
 export const SHIP_ROSTER: ShipSpec[] = [
@@ -656,20 +655,20 @@ export const SHIP_ROSTER: ShipSpec[] = [
   {
     id: 'hail-mary',
     name: 'Hail Mary (Astrophage Spin Drive)',
-    zh: '圣母玛利亚号 (《挽救计划》电影/小说版)',
+    zh: '圣母玛利亚号 (《挽救计划》)',
     franchise: '《挽救计划》Project Hail Mary',
     era: 'hard_scifi',
     tagline: '噬星体光子推进 · 1.5g 恒加速度相对论航行',
     description:
-      '搭载 2,000 吨噬星体 (Astrophage) 质能转化红外光子引擎（喷气速度 ≈ c），干重约 100 吨（质量比 21:1），相对论有效 Δv ≈ 3.04c (912,000 km/s)！以 1.5g 恒定加速度半程翻转减速，船上仅需 ~4 年即可横跨 11.9 光年抵达天仓五 (Tau Ceti)！',
+      '噬星体红外光子推进。电影剧本写到项目需要 200 万公斤噬星体，并在阿德里安附近描写了一次 1.5g 制动。模拟采用 2,000 吨装载量、假设 100 吨干重，并将 1.5g 用于星际航程的加速和制动。',
     dryMassTons: 100,
     propellantMassTons: 2000,
     exhaustVelKmS: C_KM_S, // 299,792.458 km/s photon exhaust!
     ispSec: 30_570_000,
     cruiseAccelG: 1.5,
     maxAccelG: 1.5,
-    maxSublightBeta: 0.995, // Relativistic Astrophage photon drive!
-    supportedModes: ['constant_accel', 'hohmann'],
+    maxSublightBeta: 0.999, // Simulation envelope. The screenplay gives no peak-speed limit.
+    supportedModes: ['constant_accel', 'accel_coast_decel', 'hohmann'],
     defaultMode: 'constant_accel',
     wormholeCapable: false,
     accentColor: '#38bdf8',

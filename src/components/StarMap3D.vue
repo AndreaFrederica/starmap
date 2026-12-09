@@ -66,6 +66,30 @@
       >
         <span class="mn-num">#{{ mn.index }}</span>
         <span class="mn-dv">{{ mn.deltaVKmS.toFixed(2) }} km/s</span>
+        <div
+          v-if="mn.id === selectedManeuverNodeId && !isNavigating"
+          class="mn-handles"
+          :style="{ left: `${mn.handleOffsetX}px` }"
+        >
+          <button
+            v-for="axis in maneuverAxes"
+            :key="axis.key"
+            type="button"
+            :class="axis.style"
+            :title="`${axis.name} Δv，向右增加，向左减少`"
+            :aria-label="`拖动调整${axis.name} Δv`"
+            @pointerdown.stop.prevent="startManeuverDrag($event, mn.id, axis.key)"
+            @pointermove.stop="moveManeuverDrag"
+            @pointerup.stop="finishManeuverDrag"
+            @pointercancel.stop="cancelManeuverDrag"
+            @lostpointercapture="cancelManeuverDrag"
+            @keydown.left.prevent="emit('adjust-maneuver-node', mn.id, axis.key, -0.01)"
+            @keydown.right.prevent="emit('adjust-maneuver-node', mn.id, axis.key, 0.01)"
+          >{{ axis.name }}</button>
+          <span v-if="maneuverDragDelta !== null" class="mn-drag-value">
+            {{ maneuverDragDelta > 0 ? '+' : '' }}{{ maneuverDragDelta.toFixed(3) }} km/s
+          </span>
+        </div>
       </div>
 
       <!-- Target Capture / Rendezvous Intercept Marker (KSP Closest Approach Style) -->
@@ -114,7 +138,7 @@
           <div class="ct-coord">
             {{ curveHover.coordStr }}
           </div>
-          <div v-if="activeRoute?.mode === 'nbody_maneuver'" class="ct-hint">
+          <div v-if="activeRoute?.mode === 'nbody_maneuver' && !activeRoute.historical" class="ct-hint">
             左键单击曲线可在此处插入新机动节点
           </div>
         </div>
@@ -133,13 +157,20 @@
       </div>
 
       <!-- Active Spacecraft Marker -->
-      <div
+      <button
         v-if="shipMarker && shipMarker.visible && !cockpitView"
         class="ship-marker"
+        :class="{ 'ship-selected': shipSelected }"
+        type="button"
+        :aria-label="`聚焦航天器 · ${activeRoute?.historical ? activeRoute.title : activeRoute?.ship.zh ?? ''}`"
+        @click.stop="focusSpacecraft"
+        @pointerdown.stop
+        @dblclick.stop
         :style="{ transform: `translate3d(${shipMarker.x}px, ${shipMarker.y}px, 0)` }"
       >
-        <div class="ship-arrow" />
-      </div>
+        <span class="ship-arrow" />
+        <span v-if="shipSelected" class="ship-label">{{ activeRoute?.historical ? activeRoute.title : activeRoute?.ship.zh }}</span>
+      </button>
     </div>
 
     <!-- Relativistic Aberration / Doppler HUD Overlay -->
@@ -181,18 +212,17 @@ import type {
   WormholeLink,
 } from '@/types/astronomy';
 import {
-  AU_IN_KM,
   AU_IN_LY,
   computeOrbitPositionLy,
   eclipticToEquatorial,
   getSolarBodyPosAtMs,
   isSolarSystemEphemerisBody,
   LY_IN_KM,
-  MU_SUN_KM3_S2,
   OBLIQUITY_J2000_RAD,
 } from '@/data/solarSystem';
 import { formatDistanceLy, formatDurationSec, formatSpeed } from '@/physics/format';
-import { sampleRouteAtProgress } from '@/physics/propulsion';
+import { sampleRouteAtProgress } from '@/physics/trajectory';
+import { missionCenterPosition, type MissionCenters } from '@/data/historicalMissions';
 import { transformToFrame, type FrameContext } from '@/physics/frames';
 import {
   getAccretionDiskTexture,
@@ -215,6 +245,7 @@ export interface CameraTelemetry {
 }
 
 const props = defineProps<{
+  missionCenters: MissionCenters;
   stars: CelestialBody[];
   solarBodies: CelestialBody[];
   deepSpaceBodies: CelestialBody[];
@@ -255,8 +286,52 @@ const emit = defineEmits<{
   (e: 'context-body', payload: { body: CelestialBody; x: number; y: number; touch: boolean }): void;
   (e: 'select-maneuver-node', nodeId: string): void;
   (e: 'add-maneuver-at-days', tDays: number): void;
+  (e: 'adjust-maneuver-node', id: string, axis: ManeuverAxis, amount: number): void;
   (e: 'camera-telemetry', data: CameraTelemetry): void;
+  (e: 'pan-camera'): void;
 }>();
+
+type ManeuverAxis = 'progradeKmS' | 'normalKmS' | 'radialKmS';
+const maneuverAxes = [
+  { key: 'progradeKmS', name: '顺行', style: 'mn-prograde' },
+  { key: 'normalKmS', name: '法向', style: 'mn-normal' },
+  { key: 'radialKmS', name: '径向', style: 'mn-radial' },
+] as const;
+const maneuverDragDelta = ref<number | null>(null);
+let maneuverDrag: {
+  id: string;
+  axis: ManeuverAxis;
+  pointer: number;
+  x: number;
+  sensitivity: number;
+} | null = null;
+
+function startManeuverDrag(event: PointerEvent, id: string, axis: ManeuverAxis) {
+  if (event.button !== 0 || maneuverDrag) return;
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  maneuverDrag = { id, axis, pointer: event.pointerId, x: event.clientX, sensitivity: event.shiftKey ? 0.001 : 0.01 };
+  maneuverDragDelta.value = 0;
+}
+
+function moveManeuverDrag(event: PointerEvent) {
+  if (!maneuverDrag || maneuverDrag.pointer !== event.pointerId) return;
+  maneuverDragDelta.value = (event.clientX - maneuverDrag.x) * maneuverDrag.sensitivity;
+}
+
+function finishManeuverDrag(event: PointerEvent) {
+  if (!maneuverDrag || maneuverDrag.pointer !== event.pointerId) return;
+  moveManeuverDrag(event);
+  const { id, axis } = maneuverDrag;
+  const delta = maneuverDragDelta.value ?? 0;
+  cancelManeuverDrag(event);
+  if (Math.abs(delta) >= 0.001) emit('adjust-maneuver-node', id, axis, delta);
+}
+
+function cancelManeuverDrag(event: PointerEvent) {
+  if (maneuverDrag?.pointer !== event.pointerId) return;
+  maneuverDrag = null;
+  maneuverDragDelta.value = null;
+}
 
 interface ProjectedLabel {
   id: string;
@@ -278,12 +353,14 @@ const projectedLabels = ref<ProjectedLabel[]>([]);
 const selectedReticle = ref<{ visible: boolean; x: number; y: number } | null>(null);
 const midpointLabel = ref<{ visible: boolean; x: number; y: number; text: string } | null>(null);
 const shipMarker = ref<{ visible: boolean; x: number; y: number } | null>(null);
+const SPACECRAFT_PICK_RADIUS_PX = 24;
+const shipSelected = ref(false);
 const conicMarkers = ref<
   Array<{ id: string; kind: 'pe' | 'ap' | 'flyby' | 'dep'; badge: string; label: string; x: number; y: number }>
 >([]);
 const captureMarker = ref<{ visible: boolean; x: number; y: number; label: string } | null>(null);
 const projectedManeuverNodes = ref<
-  Array<{ id: string; index: number; deltaVKmS: number; x: number; y: number }>
+  Array<{ id: string; index: number; deltaVKmS: number; x: number; y: number; handleOffsetX: number }>
 >([]);
 
 interface CurveHoverInfo {
@@ -345,13 +422,14 @@ let lastTelemetryTime = 0;
 
 // Pointer drag & multi-touch pinch-to-zoom state
 let isDragging = false;
-let isPanning = false;
+let panModifier = false;
 let pointerDown = { x: 0, y: 0 };
 let pointerLast = { x: 0, y: 0 };
 const activeTouches = new Map<number, { x: number; y: number }>();
 let lastPinchDist = 0;
 let pressedPointer: number | null = null;
 let pressedBody: CelestialBody | undefined;
+let pressedSpacecraft = false;
 let pressedNode: string | undefined;
 let movedPointer = false;
 let suppressClick = false;
@@ -489,6 +567,9 @@ function getFrameContext(timeMsOverride?: number): FrameContext {
     routeDirUnit,
     customOriginId: props.customFrameOriginId,
     customOriginPosLy: customBody?.posLy,
+    customOriginAtEpochLy: props.referenceFrame === 'body_inertial'
+      ? missionCenterPosition(props.missionCenters, props.customFrameOriginId, tMs)
+      : undefined,
   };
 }
 
@@ -507,6 +588,43 @@ function icrsToFrameLy(posLy: Vec3, timeMsOverride?: number): Vec3 {
   return transformToFrame(posLy, props.referenceFrame, getFrameContext(timeMsOverride));
 }
 
+function updateMissionBodyOrbit(line: THREE.Line, body: CelestialBody, unitLy: number): boolean {
+  const samples = props.missionCenters[body.id];
+  const epoch = props.simEpochMs;
+  const orbit = body.orbit;
+  const current = missionCenterPosition(props.missionCenters, body.id, epoch);
+  if (!orbit || !samples || !current) return false;
+  if (props.referenceFrame === 'body_inertial' && props.customFrameOriginId === body.id) {
+    line.visible = false;
+    return true;
+  }
+  const parent = missionCenterPosition(props.missionCenters, orbit.parentId, epoch);
+  const windowMs = orbit.periodYears * 365.25 * 86400 * 1000 * 0.5;
+  const start = Math.max(samples[0]![0] * 1000, epoch - windowMs);
+  const end = Math.min(samples.at(-1)![0] * 1000, epoch + windowMs);
+  const attribute = line.geometry.attributes.position as THREE.BufferAttribute;
+  const pivot = Math.floor(attribute.count / 2);
+  const scenePoint = new THREE.Vector3();
+  for (let i = 0; i < attribute.count; i++) {
+    const time = i <= pivot
+      ? start + (epoch - start) * (i / pivot)
+      : epoch + (end - epoch) * ((i - pivot) / (attribute.count - 1 - pivot));
+    const position = missionCenterPosition(props.missionCenters, body.id, time) ?? current;
+    const sampledParent = parent && missionCenterPosition(props.missionCenters, orbit.parentId, time);
+    const anchoredPosition: Vec3 = parent && sampledParent ? [
+      position[0] - sampledParent[0] + parent[0],
+      position[1] - sampledParent[1] + parent[1],
+      position[2] - sampledParent[2] + parent[2],
+    ] : position;
+    icrsToScene(anchoredPosition, unitLy, scenePoint);
+    attribute.setXYZ(i, scenePoint.x, scenePoint.y, scenePoint.z);
+  }
+  line.visible = true;
+  attribute.needsUpdate = true;
+  line.geometry.computeBoundingSphere();
+  return true;
+}
+
 function icrsToScene(
   posLy: Vec3,
   unitLy: number,
@@ -519,6 +637,63 @@ function icrsToScene(
 // ==================== POINTER, TOUCH PINCH & CONTINUOUS WHEEL CONTROLS ====================
 function cancelLongPress() {
   clearTimeout(longPressTimer);
+}
+
+function clearMapDrag() {
+  cancelLongPress();
+  pressedPointer = null;
+  isDragging = false;
+}
+
+function panCamera(dx: number, dy: number) {
+  const height = containerRef.value?.clientHeight;
+  if (!camera || !height) return;
+
+  if (lockedBody || shipSelected.value || props.followShipNav) {
+    desiredTargetIcrsLy = [...targetIcrsLy];
+    lockedBody = null;
+    lockSettled = false;
+    shipSelected.value = false;
+    if (props.followShipNav) emit('pan-camera');
+  }
+
+  const lyPerPixel = (2 * camDistLy * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / height;
+  const moveFrame = new THREE.Vector3(-dx * lyPerPixel, dy * lyPerPixel, 0);
+  if (props.viewMode === '3d') {
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const moveScene = right.multiplyScalar(moveFrame.x).addScaledVector(up, moveFrame.y);
+    moveFrame.set(moveScene.x, -moveScene.z, moveScene.y);
+  }
+
+  // Recover the frame's linear basis by subtracting its translated origin.
+  const frame = props.referenceFrame;
+  const ctx = getFrameContext();
+  const origin = new THREE.Vector3(...transformToFrame([0, 0, 0], frame, ctx));
+  const x = new THREE.Vector3(...transformToFrame([1, 0, 0], frame, ctx)).sub(origin);
+  const y = new THREE.Vector3(...transformToFrame([0, 1, 0], frame, ctx)).sub(origin);
+  const z = new THREE.Vector3(...transformToFrame([0, 0, 1], frame, ctx)).sub(origin);
+  const inverse = new THREE.Matrix3().set(x.x, y.x, z.x, x.y, y.y, z.y, x.z, y.z, z.z).invert();
+  moveFrame.applyMatrix3(inverse);
+  desiredTargetIcrsLy = [
+    desiredTargetIcrsLy[0] + moveFrame.x,
+    desiredTargetIcrsLy[1] + moveFrame.y,
+    desiredTargetIcrsLy[2] + moveFrame.z,
+  ];
+}
+
+function isNearSpacecraft(point: { x: number; y: number }): boolean {
+  const marker = shipMarker.value;
+  return Boolean(
+    !props.cockpitView &&
+    marker?.visible &&
+    Math.hypot(point.x - marker.x, point.y - marker.y) <= SPACECRAFT_PICK_RADIUS_PX,
+  );
+}
+
+function isSpacecraftPointer(e: MouseEvent): boolean {
+  const rect = containerRef.value?.getBoundingClientRect();
+  return rect !== undefined && isNearSpacecraft({ x: e.clientX - rect.left, y: e.clientY - rect.top });
 }
 
 function onPointerDown(e: PointerEvent) {
@@ -547,13 +722,13 @@ function onPointerDown(e: PointerEvent) {
   pressedPointer = e.pointerId;
   movedPointer = false;
   isDragging = true;
-  // In 2D map mode, left-drag (and 1-finger touch) pans flat across the reference plane instead of 3D orbiting!
-  isPanning = props.viewMode === '2d' || e.button === 2 || e.shiftKey;
+  panModifier = e.button === 2 || e.shiftKey;
   pointerDown = { x: e.clientX, y: e.clientY };
   pointerLast = { x: e.clientX, y: e.clientY };
+  pressedSpacecraft = e.button === 0 && isSpacecraftPointer(e);
   const rect = containerRef.value?.getBoundingClientRect();
   if (rect) hoverMouse = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  if (touch && !pressedNode) {
+  if (touch && !pressedNode && !pressedSpacecraft) {
     longPressTimer = setTimeout(() => {
       const { x, y } = pointerDown;
       const body = pressedBody ?? findNearestBodyAt(x, y, 26);
@@ -567,6 +742,7 @@ function onPointerDown(e: PointerEvent) {
 }
 
 function onPointerMove(e: PointerEvent) {
+  if (maneuverDrag) return;
   if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
     activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (activeTouches.size === 2) {
@@ -592,28 +768,18 @@ function onPointerMove(e: PointerEvent) {
     const distance = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y);
     if (distance < (e.pointerType === 'touch' ? 9 : 5)) return;
     movedPointer = true;
+    suppressClick = true;
     cancelLongPress();
+    containerRef.value?.setPointerCapture(e.pointerId);
   }
   curveHover.value = null;
   const dx = e.clientX - pointerLast.x;
   const dy = e.clientY - pointerLast.y;
   pointerLast = { x: e.clientX, y: e.clientY };
 
-  if (isPanning && camera) {
-    // Manual pan releases locked body tracking
-    lockedBody = null;
-    lockSettled = false;
-    // Pan targetIcrsLy in camera right/up plane proportional to camDistLy
-    const panScale = camDistLy * 0.0016;
-    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
-    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
-    const moveScene = right.multiplyScalar(-dx * panScale).addScaledVector(up, dy * panScale);
-    desiredTargetIcrsLy = [
-      desiredTargetIcrsLy[0] + moveScene.x,
-      desiredTargetIcrsLy[1] - moveScene.z,
-      desiredTargetIcrsLy[2] + moveScene.y,
-    ];
-  } else if (props.viewMode === '3d') {
+  if (props.viewMode === '2d' || panModifier) {
+    panCamera(dx, dy);
+  } else {
     desiredYaw -= dx * 0.0055;
     desiredPitch = Math.max(-Math.PI * 0.485, Math.min(Math.PI * 0.485, desiredPitch + dy * 0.0055));
   }
@@ -625,11 +791,13 @@ function onPointerUp(e: PointerEvent) {
     if (activeTouches.size < 2) lastPinchDist = 0;
   }
   if (pressedPointer !== e.pointerId) return;
-  cancelLongPress();
-  pressedPointer = null;
-  isDragging = false;
-  isPanning = false;
+  clearMapDrag();
   if (movedPointer) return;
+  if (pressedSpacecraft && e.button === 0 && shipMarker.value?.visible && !props.cockpitView) {
+    focusSpacecraft();
+    return;
+  }
+  shipSelected.value = false;
   if (e.button === 2) {
     const body = pressedBody ?? findNearestBodyAt(e.clientX, e.clientY, 18);
     if (body) {
@@ -641,11 +809,12 @@ function onPointerUp(e: PointerEvent) {
     emit('select-body', pressedBody);
   } else if (
     props.activeRoute?.mode === 'nbody_maneuver' &&
+    !props.activeRoute.historical &&
     curveHover.value?.visible &&
     hoverMouse &&
     Math.hypot(curveHover.value.x - hoverMouse.x, curveHover.value.y - hoverMouse.y) < 20
   ) {
-    emit('add-maneuver-at-days', Number(curveHover.value.tDays.toFixed(2)));
+    emit('add-maneuver-at-days', curveHover.value.tDays);
   } else {
     pickNearestBodyAt(e.clientX, e.clientY);
   }
@@ -666,24 +835,22 @@ function onPointerCancel(e: PointerEvent) {
   activeTouches.delete(e.pointerId);
   lastPinchDist = 0;
   if (pressedPointer !== e.pointerId) return;
-  cancelLongPress();
-  pressedPointer = null;
-  isDragging = false;
-  isPanning = false;
+  clearMapDrag();
 }
 
 function onPointerLeave() {
   if (activeTouches.size) return;
-  cancelLongPress();
   lastPinchDist = 0;
   hoverMouse = null;
   curveHover.value = null;
-  pressedPointer = null;
-  isDragging = false;
-  isPanning = false;
+  clearMapDrag();
 }
 
 function onDoubleClick(e: MouseEvent) {
+  if (isSpacecraftPointer(e)) {
+    focusSpacecraft();
+    return;
+  }
   const picked = findNearestBodyAt(e.clientX, e.clientY, 22);
   if (picked) {
     emit('select-body', picked);
@@ -846,6 +1013,7 @@ function flyToBody(body: CelestialBody) {
 }
 
 function focusCameraOnRoute(zoomMultiplier = 1.0) {
+  shipSelected.value = false;
   lockedBody = null;
   lockSettled = false;
   if (!props.activeRoute || props.activeRoute.pointsLy.length < 2) {
@@ -855,6 +1023,12 @@ function focusCameraOnRoute(zoomMultiplier = 1.0) {
   }
   const orig = props.activeRoute.origin;
   const dest = props.activeRoute.destination;
+  if (props.activeRoute.historical) {
+    desiredTargetIcrsLy = [0, 0, 0];
+    const radius = props.activeRoute.pointsLy.reduce((max, p) => Math.max(max, Math.hypot(...p)), 0);
+    desiredCamDistLy = radius * 2.3 * zoomMultiplier;
+    return;
+  }
 
   // Detect any local Planet-Moon or Moon-Moon route (Earth-Moon, Jupiter-Europa, Saturn-Titan, Mars-Phobos, etc.)
   const sharedPlanetId =
@@ -869,7 +1043,7 @@ function focusCameraOnRoute(zoomMultiplier = 1.0) {
           : null;
   const sharedPlanet = sharedPlanetId ? bodyLookupMap.get(sharedPlanetId) : null;
 
-  if (sharedPlanet) {
+  if (sharedPlanet && !props.activeRoute.legs) {
     lockedBody = sharedPlanet;
     lockSettled = false;
     desiredTargetIcrsLy = [...sharedPlanet.posLy];
@@ -901,7 +1075,10 @@ function focusCameraOnRoute(zoomMultiplier = 1.0) {
     desiredTargetIcrsLy = [0, 0, 0];
     const r1 = Math.hypot(orig.posLy[0], orig.posLy[1], orig.posLy[2]);
     const r2 = Math.hypot(dest.posLy[0], dest.posLy[1], dest.posLy[2]);
-    const span = Math.max(r1, r2) * 2.45 * zoomMultiplier;
+    const radius = props.activeRoute.legs
+      ? props.activeRoute.pointsLy.reduce((max, point) => Math.max(max, Math.hypot(...point)), 0)
+      : Math.max(r1, r2);
+    const span = radius * 2.45 * zoomMultiplier;
     desiredCamDistLy = Math.max(CAM_DIST_MIN_LY * 5, Math.min(CAM_DIST_MAX_LY, span));
     return;
   }
@@ -929,7 +1106,29 @@ function zoomByFactor(factor: number) {
   desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, Math.min(CAM_DIST_MAX_LY, desiredCamDistLy * factor));
 }
 
+function focusHistoricalPosition(position: Vec3, distanceAU = 0.012, centerId?: string) {
+  shipSelected.value = false;
+  lockedBody = centerId ? bodyLookupMap.get(centerId) ?? null : null;
+  lockSettled = false;
+  desiredTargetIcrsLy = [...position];
+  desiredCamDistLy = distanceAU * AU_IN_LY;
+}
+
+function focusSpacecraft() {
+  const route = props.activeRoute;
+  if (!props.isNavigating || !route || route.pointsLy.length < 2) return;
+  shipSelected.value = true;
+  lockedBody = null;
+  const sample = sampleRouteAtProgress(route, props.flightProgress, props.navLaunchEpochMs);
+  desiredTargetIcrsLy = [...sample.posLy];
+  targetIcrsLy = [...sample.posLy];
+  targetFrameLy = icrsToFrameLy(sample.posLy, sample.epochMs);
+  desiredCamDistLy = Math.min(desiredCamDistLy, 0.012 * AU_IN_LY);
+}
+
 defineExpose({
+  focusSpacecraft,
+  focusHistoricalPosition,
   focusCameraOnRoute,
   flyToBody,
   jumpToDistanceLy,
@@ -1577,6 +1776,8 @@ function updateSolarSystemFrame(unitLy: number, dt: number): { visible: number; 
     // Update orbital ellipses only when in orbit-visible scale range
     // Note: In inertial/rotating Principia frames, each sample point is evaluated at its own future timestamp!
     if (showOrbitRange && node.orbitLine && node.orbitPointsLy && node.body.orbit) {
+      if (updateMissionBodyOrbit(node.orbitLine, node.body, unitLy)) continue;
+      node.orbitLine.visible = true;
       const attr = node.orbitLine.geometry.attributes.position as THREE.BufferAttribute;
       const dst = attr.array as Float32Array;
       const isPrincipiaMovingFrame =
@@ -2117,7 +2318,7 @@ function updateDynamicVectors(unitLy: number) {
     const attr = activeRouteLine.geometry.attributes.position as THREE.BufferAttribute;
     const dst = attr.array as Float32Array;
     const tmp = new THREE.Vector3();
-    const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
+    const baseEpochMs = props.activeRoute?.launchEpochMs ?? props.simEpochMs;
     const useTimestampTransform =
       props.referenceFrame === 'geocentric_equatorial' ||
       props.referenceFrame === 'body_inertial' ||
@@ -2133,6 +2334,12 @@ function updateDynamicVectors(unitLy: number) {
       dst[i * 3 + 1] = tmp.y;
       dst[i * 3 + 2] = tmp.z;
     }
+    const saturnTour = props.activeRoute?.id === 'cassini' && props.referenceFrame === 'body_inertial' &&
+      props.customFrameOriginId === 'saturn';
+    const visibleStart = saturnTour
+      ? activeRoutePointTimesSec.findIndex((offset) => baseEpochMs + offset * 1000 >= Date.UTC(2004, 6, 1))
+      : 0;
+    activeRouteLine.geometry.setDrawRange(Math.max(0, visibleStart), activeRouteCurvePtsLy.length - Math.max(0, visibleStart));
     attr.needsUpdate = true;
     activeRouteLine.geometry.computeBoundingSphere();
   }
@@ -2147,6 +2354,9 @@ function updateDynamicVectors(unitLy: number) {
         sel.orbit.parentId === 'sol' || sel.orbit.parentId === 'earth';
       selectedOrbitLine.visible = camDistLy < 0.15;
       if (selectedOrbitLine.visible) {
+        if (updateMissionBodyOrbit(selectedOrbitLine, sel, unitLy)) {
+          (selectedOrbitLine.material as THREE.LineBasicMaterial).color.set(sel.color);
+        } else {
         const attr = selectedOrbitLine.geometry.attributes.position as THREE.BufferAttribute;
         const dst = attr.array as Float32Array;
         const tmp = new THREE.Vector3();
@@ -2191,6 +2401,7 @@ function updateDynamicVectors(unitLy: number) {
         attr.needsUpdate = true;
         selectedOrbitLine.geometry.computeBoundingSphere();
         (selectedOrbitLine.material as THREE.LineBasicMaterial).color.set(sel.color || '#38bdf8');
+        }
       }
     } else if (sel.category === 'local_group' && sel.id !== 'andromeda' && sel.id !== 'm87') {
       // Selected Satellite Dwarf Galaxy -> highlight its 3D halo orbit around Milky Way (or M31 for M32/M110)!
@@ -2340,6 +2551,7 @@ function updateDynamicVectors(unitLy: number) {
   if (parkingOrbitLine) {
     const showPark =
       props.activeRoute?.mode === 'nbody_maneuver' &&
+      !props.activeRoute.historical &&
       Boolean(props.origin) &&
       camDistLy < 0.005;
     parkingOrbitLine.visible = showPark;
@@ -2648,6 +2860,7 @@ function rebuildWormholeLines() {
 }
 
 function rebuildRouteLine() {
+  shipSelected.value = false;
   if (activeRouteLine) {
     routeGroup.remove(activeRouteLine);
     activeRouteLine.geometry.dispose();
@@ -2657,6 +2870,33 @@ function rebuildRouteLine() {
   activeRouteCurvePtsLy = props.activeRoute?.pointsLy ?? [];
   activeRoutePointTimesSec = props.activeRoute?.pointTimesSec ?? [];
   if (activeRouteCurvePtsLy.length < 2 || !props.activeRoute) return;
+  const route = props.activeRoute;
+  if (route.historical) {
+    const points: Vec3[] = [route.pointsLy[0]!];
+    const times = [0];
+    for (let i = 1; i < route.pointsLy.length; i++) {
+      const from = route.pointTimesSec[i - 1]!;
+      const to = route.pointTimesSec[i]!;
+      const first = route.pointsLy[i - 1]!;
+      const last = route.pointsLy[i]!;
+      const middle = sampleRouteAtProgress(route, (from + to) / (2 * route.coordTimeSec), route.launchEpochMs ?? 0).posLy;
+      const errorKm = Math.hypot(
+        middle[0] - (first[0] + last[0]) / 2,
+        middle[1] - (first[1] + last[1]) / 2,
+        middle[2] - (first[2] + last[2]) / 2,
+      ) * LY_IN_KM;
+      const divisions = Math.max(1, Math.min(12, Math.ceil(Math.sqrt(errorKm / 2000))));
+      for (let division = 1; division < divisions; division++) {
+        const time = from + ((to - from) * division) / divisions;
+        points.push(sampleRouteAtProgress(route, time / route.coordTimeSec, route.launchEpochMs ?? 0).posLy);
+        times.push(time);
+      }
+      points.push(last);
+      times.push(to);
+    }
+    activeRouteCurvePtsLy = points;
+    activeRoutePointTimesSec = times;
+  }
 
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(activeRouteCurvePtsLy.length * 3), 3));
@@ -2823,7 +3063,7 @@ function updateProjectedOverlay(unitLy: number) {
     const hIdx = props.activeRoute.highlightIndex;
     const pt = props.activeRoute.pointsLy[hIdx];
     if (pt) {
-      const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
+      const baseEpochMs = props.activeRoute?.launchEpochMs ?? props.simEpochMs;
       const hTimeSec = props.activeRoute.pointTimesSec?.[hIdx] ?? 0;
       const hEpochMs = baseEpochMs + hTimeSec * 1000;
       const isMovingFrame =
@@ -2848,26 +3088,29 @@ function updateProjectedOverlay(unitLy: number) {
 
   // Project 3D Maneuver Node Markers along N-body flight plan
   if (props.activeRoute?.maneuverMarkers && props.activeRoute.maneuverMarkers.length > 0) {
-    const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
+    const baseEpochMs = props.activeRoute?.launchEpochMs ?? props.simEpochMs;
     const isMovingFrame =
       props.referenceFrame === 'geocentric_equatorial' ||
       props.referenceFrame === 'body_inertial' ||
       props.referenceFrame === 'earth_moon_rotating' ||
       props.referenceFrame === 'sun_earth_rotating' ||
       props.referenceFrame === 'sun_mars_rotating';
-    const mnList: Array<{ id: string; index: number; deltaVKmS: number; x: number; y: number }> = [];
+    const mnList: typeof projectedManeuverNodes.value = [];
     for (const mn of props.activeRoute.maneuverMarkers) {
       const tMs = isMovingFrame ? baseEpochMs + mn.tSec * 1000 : props.simEpochMs;
       icrsToScene(mn.posLy, unitLy, tmp, tMs);
       if (!frustum.containsPoint(tmp)) continue;
       tmp.project(camera);
       if (tmp.z < -1 || tmp.z > 1) continue;
+      const x = Math.round((tmp.x * 0.5 + 0.5) * w);
+      const handleCenterX = THREE.MathUtils.clamp(x, w > 820 ? 446 : 78, w - 78);
       mnList.push({
         id: mn.id,
         index: mn.index,
         deltaVKmS: mn.deltaVKmS,
-        x: Math.round((tmp.x * 0.5 + 0.5) * w),
+        x,
         y: Math.round((-tmp.y * 0.5 + 0.5) * h),
+        handleOffsetX: handleCenterX - x + 12,
       });
     }
     projectedManeuverNodes.value = mnList;
@@ -2876,11 +3119,11 @@ function updateProjectedOverlay(unitLy: number) {
   }
 
   // Target Capture / Rendezvous Intercept Marker at arrival endpoint (hidden in flyby mode, which uses its own flyby encounter badge!)
-  const isArrivalFlyby = Boolean(props.activeRoute?.patchedConics?.arrival?.isFlyby);
-  if (props.activeRoute && activeRouteCurvePtsLy.length >= 2 && !isArrivalFlyby) {
+  const isArrivalFlyby = Boolean(props.activeRoute?.arrivalFlyby || props.activeRoute?.patchedConics?.arrival?.isFlyby);
+  if (props.activeRoute && props.activeRoute.mode !== 'nbody_maneuver' && activeRouteCurvePtsLy.length >= 2 && !isArrivalFlyby) {
     const lastIdx = activeRouteCurvePtsLy.length - 1;
     const endPtLy = activeRouteCurvePtsLy[lastIdx]!;
-    const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
+    const baseEpochMs = props.activeRoute?.launchEpochMs ?? props.simEpochMs;
     const arrivalMs = baseEpochMs + props.activeRoute.coordTimeSec * 1000;
     const isMovingFrame =
       props.referenceFrame === 'geocentric_equatorial' ||
@@ -2900,7 +3143,7 @@ function updateProjectedOverlay(unitLy: number) {
     const dvCap = props.activeRoute.hohmannInfo?.arrivalBurnKmS;
     const capText = dvCap
       ? `${props.activeRoute.destination.zh} 交会 (${arrStr} · 制动 ${dvCap.toFixed(2)} km/s)`
-      : `${props.activeRoute.destination.zh} 交会捕获 (${arrStr})`;
+      : `${props.activeRoute.destination.zh} 抵达 (${arrStr})`;
 
     captureMarker.value = {
       visible: inF && tmp.z >= -1 && tmp.z <= 1,
@@ -2912,12 +3155,27 @@ function updateProjectedOverlay(unitLy: number) {
     captureMarker.value = null;
   }
 
+  // Project the spacecraft before testing the trajectory against the same pointer position.
+  if (props.isNavigating && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
+    const s = sampleRouteAtProgress(props.activeRoute, props.flightProgress, props.navLaunchEpochMs);
+    icrsToScene(s.posLy, unitLy, tmp, s.epochMs);
+    tmp.project(camera);
+    shipMarker.value = {
+      visible: tmp.z >= -1 && tmp.z <= 1,
+      x: Math.round((tmp.x * 0.5 + 0.5) * w),
+      y: Math.round((-tmp.y * 0.5 + 0.5) * h),
+    };
+  } else {
+    shipMarker.value = null;
+  }
+
   // Interactive Hover Probe along the active trajectory curve
-  if (!isDragging && hoverMouse && activeRouteLine && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
+  if (!isDragging && !maneuverDrag && hoverMouse && !isNearSpacecraft(hoverMouse) && activeRouteLine && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
     const attr = activeRouteLine.geometry.attributes.position as THREE.BufferAttribute;
     const nPts = activeRouteCurvePtsLy.length;
     const screenPts: Array<{ x: number; y: number; ok: boolean }> = new Array(nPts);
-    for (let i = 0; i < nPts; i++) {
+    const firstVisible = activeRouteLine.geometry.drawRange.start;
+    for (let i = firstVisible; i < nPts; i++) {
       tmp.set(attr.getX(i), attr.getY(i), attr.getZ(i));
       const inF = frustum.containsPoint(tmp);
       tmp.project(camera);
@@ -2936,7 +3194,7 @@ function updateProjectedOverlay(unitLy: number) {
     const mx = hoverMouse.x;
     const my = hoverMouse.y;
 
-    for (let i = 0; i < nPts - 1; i++) {
+    for (let i = firstVisible; i < nPts - 1; i++) {
       const a = screenPts[i]!;
       const b = screenPts[i + 1]!;
       if (!a.ok || !b.ok) continue;
@@ -2972,7 +3230,7 @@ function updateProjectedOverlay(unitLy: number) {
       const t1 = activeRoutePointTimesSec[bestSeg + 1] ?? t0;
       const tSec = t0 + (t1 - t0) * bestU;
 
-      const baseEpochMs = props.isNavigating ? props.navLaunchEpochMs : props.simEpochMs;
+      const baseEpochMs = props.activeRoute?.launchEpochMs ?? props.simEpochMs;
       const sampleMs = baseEpochMs + tSec * 1000;
       const sampleDate = new Date(sampleMs);
       const dateStr =
@@ -2989,95 +3247,18 @@ function updateProjectedOverlay(unitLy: number) {
 
       // Distance to Sun & Destination at that instant
       const distSunLy = Math.hypot(posIcrs[0], posIcrs[1], posIcrs[2]);
-      const destPosAtT = isSolarSystemEphemerisBody(props.activeRoute.destination.id)
+      const destPosAtT = missionCenterPosition(props.missionCenters, props.activeRoute.destination.id, sampleMs) ??
+        (isSolarSystemEphemerisBody(props.activeRoute.destination.id)
         ? getSolarBodyPosAtMs(props.activeRoute.destination.id, sampleMs)
-        : props.activeRoute.destination.posLy;
+        : props.activeRoute.destination.posLy);
       const distDestLy = Math.hypot(
         posIcrs[0] - destPosAtT[0],
         posIcrs[1] - destPosAtT[1],
         posIcrs[2] - destPosAtT[2],
       );
 
-      // Compute physically accurate instantaneous speed: prefer exact precomputed per-point vis-viva speed (strict energy conservation!)
-      let speedKmS = props.activeRoute.peakVelKmS;
-      let speedBeta = props.activeRoute.peakBeta;
-      const dtSeg = Math.abs(t1 - t0);
-      const preSpeeds = props.activeRoute.pointSpeedsKmS;
-
-      if (preSpeeds && preSpeeds.length === nPts) {
-        const v0 = preSpeeds[bestSeg]!;
-        const v1 = preSpeeds[bestSeg + 1]!;
-        speedKmS = v0 + (v1 - v0) * bestU;
-        speedBeta = speedKmS / 299_792.458;
-      } else if (props.activeRoute.mode === 'nbody_maneuver' && dtSeg > 1e-3) {
-        // Exact instantaneous speed in the active reference frame from RK4 samples
-        const fp0 = icrsToFrameLy(p0, baseEpochMs + t0 * 1000);
-        const fp1 = icrsToFrameLy(p1, baseEpochMs + t1 * 1000);
-        const segDistKm =
-          Math.hypot(fp1[0] - fp0[0], fp1[1] - fp0[1], fp1[2] - fp0[2]) * LY_IN_KM;
-        speedKmS = segDistKm / dtSeg;
-        speedBeta = speedKmS / 299_792.458;
-      } else if (props.activeRoute.mode === 'hohmann' && props.activeRoute.hohmannInfo) {
-        const orig = props.activeRoute.origin;
-        const dest = props.activeRoute.destination;
-        const sharedParentId =
-          dest.orbit?.parentId === orig.id
-            ? orig.id
-            : orig.orbit?.parentId === dest.id
-              ? dest.id
-              : orig.orbit?.parentId &&
-                  orig.orbit.parentId !== 'sol' &&
-                  orig.orbit.parentId === dest.orbit?.parentId
-                ? orig.orbit.parentId
-                : null;
-        const sharedParent = sharedParentId ? bodyLookupMap.get(sharedParentId) : null;
-        const aKm = props.activeRoute.hohmannInfo.semiMajorAxisAU * AU_IN_KM;
-
-        if (sharedParent && sharedParent.orbit && sharedParent.orbit.muKm3S2 > 0) {
-          // Local planet-moon transfer: exact planet-centered vis-viva equation!
-          const parentAtT = getSolarBodyPosAtMs(sharedParent.id, sampleMs);
-          const rParentKm = Math.max(
-            sharedParent.orbit.radiusKm + 100,
-            Math.hypot(
-              posIcrs[0] - parentAtT[0],
-              posIcrs[1] - parentAtT[1],
-              posIcrs[2] - parentAtT[2],
-            ) * LY_IN_KM,
-          );
-          const val = sharedParent.orbit.muKm3S2 * (2 / rParentKm - 1 / Math.max(1, aKm));
-          if (val > 0) {
-            speedKmS = Math.sqrt(val);
-            speedBeta = speedKmS / 299_792.458;
-          } else if (dtSeg > 1e-3) {
-            const p0Parent = getSolarBodyPosAtMs(sharedParent.id, baseEpochMs + t0 * 1000);
-            const p1Parent = getSolarBodyPosAtMs(sharedParent.id, baseEpochMs + t1 * 1000);
-            const dKm =
-              Math.hypot(
-                p1[0] - p1Parent[0] - (p0[0] - p0Parent[0]),
-                p1[1] - p1Parent[1] - (p0[1] - p0Parent[1]),
-                p1[2] - p1Parent[2] - (p0[2] - p0Parent[2]),
-              ) * LY_IN_KM;
-            speedKmS = dKm / dtSeg;
-            speedBeta = speedKmS / 299_792.458;
-          }
-        } else {
-          // Interplanetary heliocentric transfer: exact heliocentric vis-viva (or finite-diff for hyperbolic/fast legs)
-          const rKm = Math.max(1000, distSunLy * LY_IN_KM);
-          const val = MU_SUN_KM3_S2 * (2 / rKm - 1 / Math.max(1, aKm));
-          if (val > 0 && !props.activeRoute.patchedConics?.arrival?.isFlyby) {
-            speedKmS = Math.sqrt(val);
-            speedBeta = speedKmS / 299_792.458;
-          } else if (dtSeg > 1e-3) {
-            const dKm = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) * LY_IN_KM;
-            speedKmS = dKm / dtSeg;
-            speedBeta = speedKmS / 299_792.458;
-          }
-        }
-      } else if (props.activeRoute.mode === 'constant_accel') {
-        const tri = 1 - Math.abs(fracTotal - 0.5) * 2;
-        speedBeta = props.activeRoute.peakBeta * Math.max(0.01, tri);
-        speedKmS = speedBeta * 299_792.458;
-      }
+      const progress = tSec / Math.max(1e-6, props.activeRoute.coordTimeSec);
+      const { speedKmS, speedBeta } = sampleRouteAtProgress(props.activeRoute, progress, baseEpochMs);
 
       const tipX = bestSx + 18 + 230 > w ? bestSx - 242 : bestSx + 18;
       const tipY = bestSy + 140 > h ? bestSy - 135 : bestSy - 16;
@@ -3089,7 +3270,7 @@ function updateProjectedOverlay(unitLy: number) {
         tipX: Math.round(Math.max(12, tipX)),
         tipY: Math.round(Math.max(12, tipY)),
         tDays: tSec / 86400,
-        pct: (fracTotal * 100).toFixed(1),
+        pct: (progress * 100).toFixed(1),
         tPlusStr: formatDurationSec(tSec),
         dateStr,
         speedStr: formatSpeed(speedKmS, speedBeta),
@@ -3103,20 +3284,6 @@ function updateProjectedOverlay(unitLy: number) {
     }
   } else {
     curveHover.value = null;
-  }
-
-  // Ship marker during active navigation (exact Kepler-2nd-Law time interpolation matching pointTimesSec!)
-  if (props.isNavigating && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
-    const s = sampleRouteAtProgress(props.activeRoute, props.flightProgress, props.navLaunchEpochMs);
-    icrsToScene(s.posLy, unitLy, tmp, s.epochMs);
-    tmp.project(camera);
-    shipMarker.value = {
-      visible: tmp.z >= -1 && tmp.z <= 1,
-      x: Math.round((tmp.x * 0.5 + 0.5) * w),
-      y: Math.round((-tmp.y * 0.5 + 0.5) * h),
-    };
-  } else {
-    shipMarker.value = null;
   }
 
   // Project KSP Patched-Conics Pe / Ap / Flyby node markers
@@ -3162,10 +3329,10 @@ function animate() {
   // 1) Follow Ship during active navigation when followShipNav is enabled
   // 2) Locked onto focused orbiting body
   // 3) Free / Fixed in active reference frame (never drifts when Earth/planets orbit in Geocentric/Rotating frames!)
-  if (props.isNavigating && props.followShipNav && !props.cockpitView && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
+  if (props.isNavigating && (props.followShipNav || shipSelected.value) && !props.cockpitView && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
     const s = sampleRouteAtProgress(props.activeRoute, props.flightProgress, props.navLaunchEpochMs);
     desiredTargetIcrsLy = [...s.posLy];
-    targetIcrsLy = [
+    targetIcrsLy = shipSelected.value ? [...s.posLy] : [
       targetIcrsLy[0] + (s.posLy[0] - targetIcrsLy[0]) * Math.min(1, dt * 12),
       targetIcrsLy[1] + (s.posLy[1] - targetIcrsLy[1]) * Math.min(1, dt * 12),
       targetIcrsLy[2] + (s.posLy[2] - targetIcrsLy[2]) * Math.min(1, dt * 12),
@@ -3289,6 +3456,8 @@ function animate() {
   smoothedBeta += (effectiveBeta.value - smoothedBeta) * Math.min(1, dt * 6);
 
   if (camera) {
+    const topDown = props.viewMode === '2d';
+    camera.up.set(0, topDown ? 0 : 1, topDown ? -1 : 0);
     const targetFov =
       props.isNavigating && props.relativisticView && props.cockpitView
         ? 50 + smoothedBeta * 38
@@ -3336,12 +3505,16 @@ function animate() {
       }
     } else {
       // Standard Float64 orbital camera at radius 100 around (0,0,0)
-      const cosP = Math.cos(pitch);
-      camera.position.set(
-        CAM_SCENE_RADIUS * cosP * Math.cos(yaw),
-        CAM_SCENE_RADIUS * Math.sin(pitch),
-        CAM_SCENE_RADIUS * cosP * Math.sin(yaw),
-      );
+      if (topDown) {
+        camera.position.set(0, CAM_SCENE_RADIUS, 0);
+      } else {
+        const cosP = Math.cos(pitch);
+        camera.position.set(
+          CAM_SCENE_RADIUS * cosP * Math.cos(yaw),
+          CAM_SCENE_RADIUS * Math.sin(pitch),
+          CAM_SCENE_RADIUS * cosP * Math.sin(yaw),
+        );
+      }
       camera.lookAt(0, 0, 0);
 
       if (starfieldMat) {
@@ -3516,13 +3689,6 @@ onMounted(() => {
   rebuildWormholeLines();
   rebuildRouteLine();
 
-  if (props.viewMode === '2d') {
-    desiredPitch = Math.PI * 0.494;
-    desiredYaw = Math.PI * 0.5;
-    pitch = desiredPitch;
-    yaw = desiredYaw;
-  }
-
   window.addEventListener('resize', handleResize);
   window.addEventListener('pointerdown', resetGestureClick, true);
   window.addEventListener('click', suppressGestureClick, true);
@@ -3570,16 +3736,11 @@ watch(
 
 watch(
   () => props.viewMode,
-  (mode) => {
-    if (mode === '2d') {
-      // Smoothly swing straight overhead to top-down 2D map view!
-      desiredPitch = Math.PI * 0.494;
-      desiredYaw = Math.PI * 0.5;
-    } else {
-      // Smoothly tilt back into comfortable 3D perspective
-      desiredPitch = 0.42;
-      desiredYaw = 0.72;
-    }
+  () => {
+    if (pressedPointer !== null) suppressClick = true;
+    clearMapDrag();
+    activeTouches.clear();
+    lastPinchDist = 0;
   },
 );
 
@@ -3762,6 +3923,40 @@ watch(
 
 .mn-dv {
   white-space: nowrap;
+}
+
+.mn-handles {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+
+  button {
+    min-width: 40px;
+    min-height: 32px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    background: #0f172a;
+    cursor: ew-resize;
+    touch-action: none;
+  }
+
+  .mn-prograde { color: #86efac; }
+  .mn-normal { color: #d8b4fe; }
+  .mn-radial { color: #67e8f9; }
+}
+
+.mn-drag-value {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #0f172a;
+  transform: translateX(-50%);
 }
 
 .ct-hint {
@@ -3967,7 +4162,35 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 30;
+  z-index: 41;
+  pointer-events: auto;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -16px;
+    border-radius: 50%;
+    clip-path: circle(50%);
+  }
+
+  &.ship-selected .ship-arrow {
+    border-bottom-color: #fde68a;
+  }
+}
+
+.ship-label {
+  position: absolute;
+  left: 20px;
+  white-space: nowrap;
+  color: #fde68a;
+  text-shadow: 0 1px 4px #000;
+  font-size: 12px;
+  pointer-events: none;
 }
 
 .ship-arrow {
