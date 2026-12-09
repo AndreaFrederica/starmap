@@ -157,6 +157,19 @@
       </div>
 
       <!-- Active Spacecraft Marker -->
+      <div
+        v-if="shipRuler"
+        class="ship-frame-ruler"
+        :style="{
+          width: `${shipRuler.length}px`,
+          transform: `translate(${shipRuler.x}px, ${shipRuler.y}px) rotate(${shipRuler.angle}rad)`,
+        }"
+      />
+      <span
+        v-if="shipRuler"
+        class="ship-frame-ruler-label"
+        :style="{ transform: `translate(${shipRuler.labelX}px, ${shipRuler.labelY}px)` }"
+      >船系本段余距</span>
       <button
         v-if="shipMarker && shipMarker.visible && !cockpitView"
         class="ship-marker"
@@ -272,6 +285,7 @@ const props = defineProps<{
   cockpitView: boolean;
   followShipNav: boolean;
   liveBeta: number;
+  shipFrameRuler: { from: Vec3; to: Vec3; epochMs: number } | null;
   simEpochMs: number;
   navLaunchEpochMs: number;
   selectedManeuverNodeId?: string | null;
@@ -351,6 +365,7 @@ const projectedLabels = ref<ProjectedLabel[]>([]);
 const selectedReticle = ref<{ visible: boolean; x: number; y: number } | null>(null);
 const midpointLabel = ref<{ visible: boolean; x: number; y: number; text: string } | null>(null);
 const shipMarker = ref<{ visible: boolean; x: number; y: number } | null>(null);
+const shipRuler = ref<{ x: number; y: number; length: number; angle: number; labelX: number; labelY: number } | null>(null);
 const SPACECRAFT_PICK_RADIUS_PX = 24;
 const shipSelected = ref(false);
 const conicMarkers = ref<
@@ -382,9 +397,8 @@ let hoverMouse: { x: number; y: number } | null = null;
 
 // Effective relativistic beta
 const effectiveBeta = computed(() => {
-  if (!props.isNavigating || !props.relativisticView) return 0;
-  if (props.liveBeta >= 1) return Math.min(0.86, 0.52 + Math.log10(props.liveBeta) * 0.08);
-  return Math.max(0, Math.min(0.996, props.liveBeta));
+  if (!props.isNavigating || !props.relativisticView || !props.cockpitView) return 0;
+  return props.liveBeta >= 0 && props.liveBeta < 1 ? props.liveBeta : 0;
 });
 
 const effectiveGamma = computed(() => {
@@ -1387,7 +1401,6 @@ function rebuildStarCatalogBuffers() {
       uBeta: { value: 0.0 },
       uShipPos: { value: new THREE.Vector3(0, 0, 0) },
       uShipDir: { value: new THREE.Vector3(1, 0, 0) },
-      uCockpit: { value: 0.0 },
       uSizeScale: { value: props.starSizeScale },
       uBrightness: { value: props.starBrightnessGain },
       uHdrEnabled: { value: props.hdrEnabled ? 1.0 : 0.0 },
@@ -1404,7 +1417,6 @@ function rebuildStarCatalogBuffers() {
       uniform float uBeta;
       uniform vec3 uShipPos;
       uniform vec3 uShipDir;
-      uniform float uCockpit;
       uniform float uSizeScale;
 
       void main() {
@@ -1425,12 +1437,9 @@ function rebuildStarCatalogBuffers() {
             float sinPrime = sqrt(max(0.0, 1.0 - cosPrime * cosPrime));
             float perpLen = length(perp);
             vec3 perpDir = perpLen > 0.0001 ? (perp / perpLen) : vec3(0.0, 1.0, 0.0);
-            vec3 aberratedPos = uShipPos + (uShipDir * cosPrime + perpDir * sinPrime) * d;
-            vec3 contractedPos = uShipPos + uShipDir * (para / gamma) + perp;
+            pos = uShipPos + (uShipDir * cosPrime + perpDir * sinPrime) * d;
 
-            pos = mix(contractedPos, aberratedPos, uCockpit);
-
-            float doppler = 1.0 / max(0.08, gamma * (1.0 - uBeta * cosTheta));
+            float doppler = gamma * (1.0 + uBeta * cosTheta);
             float logD = log(max(0.05, doppler));
             if (logD > 0.0) {
               col = mix(col, vec3(0.58, 0.86, 1.0), clamp(logD * 0.45, 0.0, 0.82));
@@ -3156,6 +3165,26 @@ function updateProjectedOverlay(unitLy: number) {
     shipMarker.value = null;
   }
 
+  // Draw the ship-frame measurement on the map as an overlay, separate from its world-space route.
+  const ruler = props.shipFrameRuler;
+  shipRuler.value = null;
+  if (props.isNavigating && props.relativisticView && !props.cockpitView && ruler && props.liveBeta > 0.03) {
+    const start = icrsToScene(ruler.from, unitLy, tmp, ruler.epochMs).project(camera);
+    const end = icrsToScene(ruler.to, unitLy, undefined, ruler.epochMs).project(camera);
+    if (Math.abs(start.z) <= 1 && Math.abs(end.z) <= 1) {
+      const x = (start.x + 1) * w / 2;
+      const y = (1 - start.y) * h / 2;
+      const dx = (end.x - start.x) * w / 2;
+      const dy = (start.y - end.y) * h / 2;
+      const length = Math.hypot(dx, dy);
+      if (length >= 8) {
+        shipRuler.value = {
+          x, y, length, angle: Math.atan2(dy, dx), labelX: x + dx * 0.64, labelY: y + dy * 0.64,
+        };
+      }
+    }
+  }
+
   // Interactive Hover Probe along the active trajectory curve
   if (!isDragging && !maneuverDrag && hoverMouse && !isNearSpacecraft(hoverMouse) && activeRouteLine && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
     const attr = activeRouteLine.geometry.attributes.position as THREE.BufferAttribute;
@@ -3468,8 +3497,8 @@ function animate() {
       targetFrameLy = icrsToFrameLy(s.posLy, s.epochMs);
       starBufferDirty = true;
 
-      const s0 = icrsToScene(s.p0, unitLy, undefined, s.t0Ms);
-      const s1 = icrsToScene(s.p1, unitLy, undefined, s.t1Ms);
+      const s0 = icrsToScene(s.p0, unitLy, undefined, s.epochMs);
+      const s1 = icrsToScene(s.p1, unitLy, undefined, s.epochMs);
       const dir = s1.sub(s0);
       if (dir.lengthSq() < 1e-10) {
         // Fallback to overall route direction if local segment is degenerate
@@ -3486,7 +3515,6 @@ function animate() {
 
       if (starfieldMat) {
         starfieldMat.uniforms.uBeta!.value = smoothedBeta;
-        starfieldMat.uniforms.uCockpit!.value = 1.0;
         (starfieldMat.uniforms.uShipPos!.value as THREE.Vector3).set(0, 0, 0);
         (starfieldMat.uniforms.uShipDir!.value as THREE.Vector3).copy(dir);
       }
@@ -3504,16 +3532,7 @@ function animate() {
       }
       camera.lookAt(0, 0, 0);
 
-      if (starfieldMat) {
-        starfieldMat.uniforms.uBeta!.value = smoothedBeta;
-        starfieldMat.uniforms.uCockpit!.value = 0.0;
-        if (activeRouteCurvePtsLy.length >= 2) {
-          const s0 = icrsToScene(activeRouteCurvePtsLy[0]!, unitLy);
-          const s1 = icrsToScene(activeRouteCurvePtsLy[activeRouteCurvePtsLy.length - 1]!, unitLy);
-          (starfieldMat.uniforms.uShipPos!.value as THREE.Vector3).copy(s0);
-          (starfieldMat.uniforms.uShipDir!.value as THREE.Vector3).copy(s1.sub(s0).normalize());
-        }
-      }
+      if (starfieldMat) starfieldMat.uniforms.uBeta!.value = 0;
     }
 
     camera.updateMatrixWorld();
@@ -4134,6 +4153,30 @@ watch(
 }
 .conic-badge.cb-dep .cb-tag {
   background: #ea580c;
+}
+
+.ship-frame-ruler,
+.ship-frame-ruler-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.ship-frame-ruler {
+  border-top: 2px dashed #7dd3fc;
+  transform-origin: left center;
+}
+
+.ship-frame-ruler-label {
+  z-index: 35;
+  margin: 6px 0 0 4px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #0f172a;
+  color: #bae6fd;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .ship-marker {

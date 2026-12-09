@@ -2,6 +2,116 @@ import { C_KM_S } from '@/data/ships';
 import { LY_IN_KM } from '@/data/solarSystem';
 import type { RoutePlan, Vec3 } from '@/types/astronomy';
 
+export function navigationPlaybackSeconds(coordinateSeconds: number): number {
+  // Compress the wide range of mission times while keeping longer flights slower to play.
+  return 10 + 12 * Math.log10(1 + coordinateSeconds / 86_400);
+}
+
+export function isRelativisticSublight(route: RoutePlan): boolean {
+  return route.mode === 'constant_accel' || route.mode === 'accel_coast_decel';
+}
+
+interface SublightPhase {
+  time: number;
+  properTime: number;
+  duration: number;
+  properDuration: number;
+  rapidity: number;
+  braking: boolean;
+  endSec: number;
+}
+
+const routeMetrics = new WeakMap<RoutePlan, {
+  remaining: Float64Array;
+  phases: SublightPhase[];
+}>();
+
+function getRouteMetrics(route: RoutePlan) {
+  const cached = routeMetrics.get(route);
+  if (cached) return cached;
+  const remaining = new Float64Array(route.pointsLy.length);
+  for (let i = remaining.length - 2; i >= 0; i--) {
+    const [x, y, z] = route.pointsLy[i]!;
+    const [nx, ny, nz] = route.pointsLy[i + 1]!;
+    remaining[i] = remaining[i + 1]! + Math.hypot(nx - x, ny - y, nz - z);
+  }
+  const phases: SublightPhase[] = [];
+  if (isRelativisticSublight(route)) {
+    let time = 0;
+    let properTime = 0;
+    const legs = route.legs ?? [{ firstStep: 0, stepCount: route.steps.length, endSec: route.coordTimeSec }];
+    for (const leg of legs) {
+      const steps = route.steps.slice(leg.firstStep, leg.firstStep + leg.stepCount);
+      const lastBurn = steps.findLastIndex((step) => step.kind === 'burn');
+      for (const [index, step] of steps.entries()) {
+        if (step.coordTimeSec <= 0) continue;
+        phases.push({
+          time,
+          properTime,
+          duration: step.coordTimeSec,
+          properDuration: step.properTimeSec,
+          rapidity: step.kind === 'burn' ? step.deltaVKmS / C_KM_S : 0,
+          braking: index === lastBurn,
+          endSec: leg.endSec,
+        });
+        time += step.coordTimeSec;
+        properTime += step.properTimeSec;
+      }
+    }
+  }
+  const metrics = { remaining, phases };
+  routeMetrics.set(route, metrics);
+  return metrics;
+}
+
+export function lorentzFactor(beta: number): number {
+  return beta >= 0 && beta < 1 ? 1 / Math.sqrt(1 - beta * beta) : 1;
+}
+
+export function sampleNavigationMetrics(route: RoutePlan, sample: ReturnType<typeof sampleRouteAtProgress>) {
+  const { remaining, phases } = getRouteMetrics(route);
+  const next = route.pointsLy[sample.segIndex + 1];
+  const remainingLy = next
+    ? Math.hypot(next[0] - sample.posLy[0], next[1] - sample.posLy[1], next[2] - sample.posLy[2]) +
+      remaining[sample.segIndex + 1]!
+    : 0;
+  const phase = phases.find((p) => sample.tSec < p.time + p.duration) ?? phases.at(-1);
+  if (!phase) return { remainingLy, properTimeSec: sample.tSec, shipFrameRemainder: null };
+
+  const fraction = Math.max(0, Math.min(1, (sample.tSec - phase.time) / phase.duration));
+  let elapsedProper = phase.properDuration * fraction;
+  if (phase.rapidity > 0) {
+    const burnFraction = phase.braking ? 1 - fraction : fraction;
+    const rapidity = Math.asinh(Math.sinh(phase.rapidity) * burnFraction);
+    const burnProper = phase.properDuration * (rapidity / phase.rapidity);
+    elapsedProper = phase.braking ? phase.properDuration - burnProper : burnProper;
+  }
+
+  const arrival = sampleRouteAtProgress(route, phase.endSec / route.coordTimeSec, sample.epochMs - sample.tSec * 1000);
+  const offset: Vec3 = [
+    arrival.posLy[0] - sample.posLy[0],
+    arrival.posLy[1] - sample.posLy[1],
+    arrival.posLy[2] - sample.posLy[2],
+  ];
+  // Each powered leg is rectilinear and approximates the arrival point as stationary.
+  const gamma = lorentzFactor(sample.speedBeta);
+  const contracted: Vec3 = [
+    sample.posLy[0] + offset[0] / gamma,
+    sample.posLy[1] + offset[1] / gamma,
+    sample.posLy[2] + offset[2] / gamma,
+  ];
+  return {
+    remainingLy,
+    properTimeSec: phase.properTime + elapsedProper,
+    shipFrameRemainder: {
+      distanceLy: Math.hypot(...offset) / gamma,
+      from: sample.posLy,
+      to: contracted,
+      epochMs: sample.epochMs,
+    },
+  };
+}
+
 /**
  * Sample exact spacecraft position, timestamp, and physical instantaneous speed along a RoutePlan
  * using elapsed coordinate time `tNow = progress * coordTimeSec` against `pointTimesSec[]` (Kepler's 2nd Law!).

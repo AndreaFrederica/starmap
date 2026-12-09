@@ -29,6 +29,7 @@
       :cockpit-view="cockpitView"
       :follow-ship-nav="followShipNav"
       :live-beta="liveSpeedBeta"
+      :ship-frame-ruler="liveNavMetrics?.shipFrameRemainder ?? null"
       :sim-epoch-ms="simEpochMs"
       :nav-launch-epoch-ms="navLaunchEpochMs"
       :selected-maneuver-node-id="activeManeuverNodeId"
@@ -146,8 +147,8 @@
 
           <div class="nav-section">
             <div class="progress-row">
-              <span>航程进度 {{ (flightProgress * 100).toFixed(1) }}%</span>
-              <span>剩余 {{ formatDistanceLy(activeRoute.directDistanceLy * (1 - flightProgress)) }}</span>
+              <span>时间进度 {{ (flightProgress * 100).toFixed(1) }}%</span>
+              <span>剩余航程 {{ formatDistanceLy(liveNavMetrics?.remainingLy ?? 0) }}</span>
             </div>
             <div class="progress-bar">
               <div class="progress-fill" :style="{ width: `${flightProgress * 100}%` }" />
@@ -164,16 +165,16 @@
               </div>
               <div class="metric-box">
                 <div class="metric-k">船上固有时已过</div>
-                <div class="metric-v">{{ formatDurationSec(activeRoute.properTimeSec * flightProgress) }}</div>
+                <div class="metric-v">{{ formatDurationSec(liveNavMetrics?.properTimeSec ?? 0) }}</div>
               </div>
               <div class="metric-box">
                 <div class="metric-k">地球参考系已过</div>
                 <div class="metric-v">{{ formatDurationSec(activeRoute.coordTimeSec * flightProgress) }}</div>
               </div>
-              <div class="metric-box span-2">
-                <div class="metric-k">尺缩表观剩余距离</div>
+              <div v-if="relativisticView && liveNavMetrics?.shipFrameRemainder" class="metric-box span-2">
+                <div class="metric-k">船系本段余距</div>
                 <div class="metric-v success">
-                  {{ formatDistanceLy((activeRoute.directDistanceLy * (1 - flightProgress)) / Math.max(1, liveGamma)) }}
+                  {{ formatDistanceLy(liveNavMetrics.shipFrameRemainder.distanceLy) }}
                 </div>
               </div>
             </div>
@@ -204,7 +205,7 @@
 
             <div class="nav-action-row">
               <button class="btn-danger flex-1" @click="stopNavigation">退出导航</button>
-              <button class="btn-outline" @click="cycleSimSpeed">{{ simSpeed }}× 倍速</button>
+              <button class="btn-outline" @click="cycleSimSpeed" :title="`全程播放约 ${formatDurationSec(navigationPlaybackSeconds(activeRoute.coordTimeSec) / simSpeed)}`">{{ simSpeed }}× 倍速</button>
               <button class="btn-outline" @click="voiceEnabled = !voiceEnabled">
                 <q-icon :name="voiceEnabled ? 'volume_up' : 'volume_off'" size="18px" />
               </button>
@@ -1299,7 +1300,7 @@ import {
   MAX_HOHMANN_SPEED_FACTOR,
   warpFactorToSpeedC,
 } from '@/planning/propulsion';
-import { sampleRouteAtProgress } from '@/physics/trajectory';
+import { isRelativisticSublight, lorentzFactor, navigationPlaybackSeconds, sampleNavigationMetrics, sampleRouteAtProgress } from '@/physics/trajectory';
 import {
   bvToHexColor,
   formatDeltaV,
@@ -2033,8 +2034,13 @@ const currentNavStepIcon = computed(() => {
 });
 
 const liveNavSample = computed(() => {
-  if (!activeRoute.value) return null;
+  if (!isNavigating.value || !activeRoute.value) return null;
   return sampleRouteAtProgress(activeRoute.value, flightProgress.value, navLaunchEpochMs.value);
+});
+const liveNavMetrics = computed(() => {
+  const route = activeRoute.value;
+  const sample = liveNavSample.value;
+  return route && sample ? sampleNavigationMetrics(route, sample) : null;
 });
 
 const liveSpeedBeta = computed(() => liveNavSample.value?.speedBeta ?? 0);
@@ -2043,9 +2049,7 @@ const liveSpeedKmS = computed(() => liveNavSample.value?.speedKmS ?? 0);
 
 const liveGamma = computed(() => {
   const route = activeRoute.value;
-  if (route?.mode !== 'constant_accel' && route?.mode !== 'accel_coast_decel') return 1;
-  const b = liveSpeedBeta.value;
-  return 1 / Math.sqrt(Math.max(1e-9, 1 - b * b));
+  return route && isRelativisticSublight(route) ? lorentzFactor(liveSpeedBeta.value) : 1;
 });
 
 function speakZh(text: string) {
@@ -2099,7 +2103,7 @@ function startNavigation() {
       },
     },
   );
-  if (!lockedRoute || lockedRoute.pointsLy.length < 2) return;
+  if (!lockedRoute || lockedRoute.pointsLy.length < 2 || !Number.isFinite(lockedRoute.coordTimeSec) || lockedRoute.coordTimeSec <= 0) return;
   frozenNavRoute.value = lockedRoute;
   isNavigating.value = true;
   flightProgress.value = 0;
@@ -2119,12 +2123,13 @@ function startNavigation() {
     `导航开始。当前航天器 ${selectedShip.value.zh}，前往 ${lockedRoute.destination.zh}。`,
   );
 
+  const playbackSeconds = navigationPlaybackSeconds(lockedRoute.coordTimeSec);
   let lastTs = performance.now();
   const tick = (now: number) => {
     if (!isNavigating.value) return;
     const dt = (now - lastTs) / 1000;
     lastTs = now;
-    flightProgress.value = Math.min(1, flightProgress.value + (dt * simSpeed.value) / 18);
+    flightProgress.value = Math.min(1, flightProgress.value + (dt * simSpeed.value) / playbackSeconds);
 
     // Sync planetary & exoplanet ephemeris clock to flight coordinate time during navigation!
     if (activeRoute.value) {
