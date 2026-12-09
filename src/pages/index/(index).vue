@@ -2191,7 +2191,7 @@ function toggleMapView() {
 }
 
 function cycleSimSpeed() {
-  const speeds = [1, 5, 20];
+  const speeds = [1, 2, 5, 10, 20];
   const idx = speeds.indexOf(simSpeed.value);
   simSpeed.value = speeds[(idx + 1) % speeds.length]!;
 }

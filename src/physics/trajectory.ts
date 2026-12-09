@@ -4,7 +4,7 @@ import type { RoutePlan, Vec3 } from '@/types/astronomy';
 
 export function navigationPlaybackSeconds(coordinateSeconds: number): number {
   // Compress the wide range of mission times while keeping longer flights slower to play.
-  return 10 + 12 * Math.log10(1 + coordinateSeconds / 86_400);
+  return 100 + 120 * Math.log10(1 + coordinateSeconds / 86_400);
 }
 
 export function isRelativisticSublight(route: RoutePlan): boolean {
