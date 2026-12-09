@@ -47,6 +47,40 @@ export function computeShipDeltaVKmS(
   return ship.exhaustVelKmS * Math.log1p(prop / dry) + bonusDv;
 }
 
+const HAIL_MARY: ShipSpec = {
+  id: 'hail-mary',
+  name: 'Hail Mary (Astrophage Spin Drive)',
+  zh: '圣母玛利亚号 (《挽救计划》)',
+  franchise: '《挽救计划》Project Hail Mary',
+  era: 'hard_scifi',
+  tagline: '噬星体光子推进 · 2,000 吨装载',
+  description:
+    '噬星体红外光子推进。电影剧本写到项目需要 200 万公斤噬星体，并在阿德里安附近描写了一次 1.5g 制动。模拟采用 2,000 吨装载量和 100 吨假设干重。',
+  dryMassTons: 100,
+  propellantMassTons: 2000,
+  exhaustVelKmS: C_KM_S,
+  ispSec: 30_570_000,
+  cruiseAccelG: 1.5,
+  maxAccelG: 1.5,
+  maxSublightBeta: 0.999, // Simulation envelope. The screenplay gives no peak-speed limit.
+  supportedModes: ['constant_accel', 'accel_coast_decel', 'hohmann'],
+  defaultMode: 'constant_accel',
+  wormholeCapable: false,
+  accentColor: '#38bdf8',
+  badge: '硬科幻',
+};
+
+export const HAIL_MARY_CONSTANT_ACCEL: ShipSpec = {
+  ...HAIL_MARY,
+  id: 'hail-mary-constant-accel',
+  name: 'Hail Mary (Extended Fuel Simulation)',
+  zh: '圣母玛利亚号 · 模拟扩容',
+  tagline: '1.5g 恒加速与翻转制动 · 42,000 吨模拟装载',
+  description:
+    '以 100 吨干重和理想光子推进计算地球至阿德里安的 1.5g 翻转航线。42,000 吨是按模拟所需推进剂向上取整得到的扩容装载量。',
+  propellantMassTons: 42_000,
+};
+
 export const SHIP_ROSTER: ShipSpec[] = [
   // ======================== REALISTIC ========================
   {
@@ -652,28 +686,8 @@ export const SHIP_ROSTER: ShipSpec[] = [
   },
 
   // ======================== HARD SCI-FI ========================
-  {
-    id: 'hail-mary',
-    name: 'Hail Mary (Astrophage Spin Drive)',
-    zh: '圣母玛利亚号 (《挽救计划》)',
-    franchise: '《挽救计划》Project Hail Mary',
-    era: 'hard_scifi',
-    tagline: '噬星体光子推进 · 1.5g 恒加速度相对论航行',
-    description:
-      '噬星体红外光子推进。电影剧本写到项目需要 200 万公斤噬星体，并在阿德里安附近描写了一次 1.5g 制动。模拟采用 2,000 吨装载量、假设 100 吨干重，并将 1.5g 用于星际航程的加速和制动。',
-    dryMassTons: 100,
-    propellantMassTons: 2000,
-    exhaustVelKmS: C_KM_S, // 299,792.458 km/s photon exhaust!
-    ispSec: 30_570_000,
-    cruiseAccelG: 1.5,
-    maxAccelG: 1.5,
-    maxSublightBeta: 0.999, // Simulation envelope. The screenplay gives no peak-speed limit.
-    supportedModes: ['constant_accel', 'accel_coast_decel', 'hohmann'],
-    defaultMode: 'constant_accel',
-    wormholeCapable: false,
-    accentColor: '#38bdf8',
-    badge: '硬科幻',
-  },
+  HAIL_MARY,
+  HAIL_MARY_CONSTANT_ACCEL,
   {
     id: 'rocinante',
     name: 'Rocinante (Corvette-class)',

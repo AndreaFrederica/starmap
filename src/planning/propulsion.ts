@@ -15,7 +15,7 @@ import {
   LY_IN_KM,
   MU_SUN_KM3_S2,
 } from '@/data/solarSystem';
-import { C_KM_S, computeShipDeltaVKmS, G0_KM_S2 } from '@/data/ships';
+import { C_KM_S, computeShipDeltaVKmS, G0_KM_S2, HAIL_MARY_CONSTANT_ACCEL } from '@/data/ships';
 import { isSolarEphemerisBody, solarStateAt } from '@/physics/ephemeris';
 import { add, cross, dot, norm, scale, subtract, type OrbitalState } from '@/physics/orbits';
 import { sampleTransferArc, transferCandidates, type TransferArc } from '@/physics/transfer';
@@ -650,6 +650,8 @@ export function computeConstantAccelRoute(
   ];
   if (ship.id === 'hail-mary') {
     notes.push('装载量以公开剧本中的 2,000 吨项目需求为基准，100 吨干重为模拟假设。采用理想光子推进，恒定固有加速度要求推力随剩余质量调节。');
+  } else if (ship.id === HAIL_MARY_CONSTANT_ACCEL.id) {
+    notes.push(ship.description);
   }
   if (!interceptConverged) {
     notes.push('当前巡航速度下，运动目标的交会估算未收敛。可提高巡航速度后重新规划。');

@@ -1279,7 +1279,7 @@ import {
 import { buildExoplanetBodies, updateExoplanetBodiesAtMs } from '@/data/exoplanets';
 import { SCIFI_LANDMARKS } from '@/data/scifiSystems';
 import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
-import { C_KM_S, computeShipDeltaVKmS, SHIP_ROSTER } from '@/data/ships';
+import { C_KM_S, computeShipDeltaVKmS, HAIL_MARY_CONSTANT_ACCEL, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
 import {
   computeItinerary,
@@ -2688,7 +2688,7 @@ const routePresets: RoutePreset[] = [
     label: '挽救计划 · 阿德里安',
     originMatch: 'earth',
     destMatch: 'adrian-hailmary',
-    shipId: 'hail-mary',
+    shipId: HAIL_MARY_CONSTANT_ACCEL.id,
     mode: 'constant_accel',
     frame: 'heliocentric_ecliptic',
   },
