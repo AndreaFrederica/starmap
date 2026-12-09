@@ -70,6 +70,13 @@ pnpm lint:check
 pnpm build
 ```
 
+### 社区接口与账号
+
+- 游客每分钟可读取 120 次、写入 60 次。Cloudflare 按边缘节点计数，超限返回 HTTP 429 和 `Retry-After`。登录后免除游客读写限额。
+- 每个 IPv4 地址或 IPv6 `/64` 网段在数据库中最多注册 3 个账号。注册和登录共用每分钟 10 次的边缘限额。
+- 本地使用社区接口时，在 `.dev.vars` 中配置 `ACCOUNT_SECRET`（至少 32 字节的随机值），执行 `pnpm exec wrangler d1 migrations apply starmap-db --local`，构建一次后启动 `pnpm preview`。Quasar 开发服务器会将 `/api` 转发到本地 Worker。
+- 生产部署前执行 `pnpm exec wrangler d1 migrations apply starmap-db --remote`。首次部署需在 Cloudflare 设置并保管 `ACCOUNT_SECRET`，后续部署沿用该密钥，以维持已有登录凭据和注册配额。
+
 ### 数据与纹理说明
 - 星表数据生成脚本位于 [`scripts/build-star-catalog.mjs`](./scripts/build-star-catalog.mjs)，预生成的紧凑星表位于 `public/data/stars-hyg.json`。
 - 太阳系行星纹理位于 `public/textures/`。

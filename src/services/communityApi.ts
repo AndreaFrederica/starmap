@@ -22,20 +22,37 @@ export interface BodyStat {
 
 export type RankingTab = 'hot' | 'likes' | 'views';
 
-const API_BASE =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-    ? 'https://starmap.qwe1798418253.workers.dev'
-    : '';
+export interface CommunityAccount {
+  username: string;
+}
+
+async function apiError(res: Response): Promise<Error> {
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  return new Error(data.error || `HTTP ${res.status}`);
+}
+
+export async function requestAccount(
+  action: 'me' | 'login' | 'register' | 'logout',
+  credentials?: { username: string; password: string },
+): Promise<CommunityAccount | null> {
+  const res = await fetch(`/api/account/${action}`, {
+    method: action === 'me' ? 'GET' : 'POST',
+    ...(credentials && {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentials),
+    }),
+  });
+  if (!res.ok) throw await apiError(res);
+  const data = (await res.json()) as { account: CommunityAccount | null };
+  return data.account;
+}
 
 export async function fetchBodyComments(
   bodyId: string,
   limit = 30,
 ): Promise<{ comments: BodyComment[]; stats: { count: number; avgRating: number } }> {
-  const res = await fetch(
-    `${API_BASE}/api/comments?bodyId=${encodeURIComponent(bodyId)}&limit=${limit}`,
-  );
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const res = await fetch(`/api/comments?bodyId=${encodeURIComponent(bodyId)}&limit=${limit}`);
+  if (!res.ok) throw await apiError(res);
   return (await res.json()) as {
     comments: BodyComment[];
     stats: { count: number; avgRating: number };
@@ -43,8 +60,8 @@ export async function fetchBodyComments(
 }
 
 export async function fetchRecentComments(limit = 20): Promise<BodyComment[]> {
-  const res = await fetch(`${API_BASE}/api/comments/recent?limit=${limit}`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const res = await fetch(`/api/comments/recent?limit=${limit}`);
+  if (!res.ok) throw await apiError(res);
   const data = (await res.json()) as { comments: BodyComment[] };
   return data.comments ?? [];
 }
@@ -57,35 +74,32 @@ export async function postBodyComment(payload: {
   rating: number;
   content: string;
 }): Promise<BodyComment> {
-  const res = await fetch(`${API_BASE}/api/comments`, {
+  const res = await fetch('/api/comments', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(err.error || `HTTP ${res.status}`);
-  }
+  if (!res.ok) throw await apiError(res);
   const data = (await res.json()) as { comment: BodyComment };
   return data.comment;
 }
 
 export async function likeBodyComment(commentId: number): Promise<number> {
-  const res = await fetch(`${API_BASE}/api/comments/${commentId}/like`, { method: 'POST' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const res = await fetch(`/api/comments/${commentId}/like`, { method: 'POST' });
+  if (!res.ok) throw await apiError(res);
   const data = (await res.json()) as { likes: number };
   return data.likes;
 }
 
 export async function fetchRankings(tab: RankingTab, limit = 15): Promise<BodyStat[]> {
-  const res = await fetch(`${API_BASE}/api/rankings?tab=${tab}&limit=${limit}`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const res = await fetch(`/api/rankings?tab=${tab}&limit=${limit}`);
+  if (!res.ok) throw await apiError(res);
   const data = (await res.json()) as { items: BodyStat[] };
   return data.items ?? [];
 }
 
 export async function fetchBodyStat(bodyId: string): Promise<BodyStat | null> {
-  const res = await fetch(`${API_BASE}/api/stats?bodyId=${encodeURIComponent(bodyId)}`);
+  const res = await fetch(`/api/stats?bodyId=${encodeURIComponent(bodyId)}`);
   if (!res.ok) return null;
   const data = (await res.json()) as { stat?: BodyStat };
   return data.stat ?? null;
@@ -98,7 +112,7 @@ export async function hitBodyStat(payload: {
   kind: 'nav' | 'like' | 'view';
 }): Promise<BodyStat | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/stats/hit`, {
+    const res = await fetch('/api/stats/hit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),

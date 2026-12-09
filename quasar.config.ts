@@ -98,6 +98,7 @@ export default defineConfig((ctx) => {
       // vueDevtools: true,
       // https: true,
       open: true, // opens browser window automatically
+      proxy: { '/api': 'http://localhost:8787' },
     },
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#framework

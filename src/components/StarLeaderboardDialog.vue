@@ -33,6 +33,7 @@
       <div class="lb-sub">
         {{ tabSubtitle }}
       </div>
+      <div v-if="loadError" class="lb-empty" role="alert">{{ loadError }}</div>
 
       <!-- Rankings (Hot / Likes / Views) -->
       <div v-if="activeTab === 'hot' || activeTab === 'likes' || activeTab === 'views'" class="lb-list">
@@ -101,7 +102,7 @@
       <!-- Recent Cosmic Comments -->
       <div v-else class="lb-list">
         <div v-if="loading" class="lb-empty">正在加载最新星际打卡...</div>
-        <div v-else-if="recentComments.length === 0" class="lb-empty">
+        <div v-else-if="recentComments.length === 0 && !loadError" class="lb-empty">
           还没有星际旅行者留言，选中任意星球写下第一条打卡日志吧！
         </div>
         <div
@@ -162,6 +163,7 @@ const tabs: Array<{ id: PanelTab; label: string }> = [
 
 const activeTab = ref<PanelTab>('hot');
 const loading = ref(false);
+const loadError = ref('');
 const rankItems = ref<BodyStat[]>([]);
 const recentComments = ref<BodyComment[]>([]);
 
@@ -286,18 +288,29 @@ function formatRelTime(ts: number): string {
 }
 
 async function loadTabData() {
-  if (activeTab.value === 'favorites') return;
+  const tab = activeTab.value;
+  loadError.value = '';
+  if (tab === 'favorites') {
+    loading.value = false;
+    return;
+  }
   loading.value = true;
   try {
-    if (activeTab.value === 'recent') {
-      recentComments.value = await fetchRecentComments(24);
+    if (tab === 'recent') {
+      const comments = await fetchRecentComments(24);
+      if (activeTab.value === tab) recentComments.value = comments;
     } else {
-      rankItems.value = await fetchRankings(activeTab.value, 15);
+      const rankings = await fetchRankings(tab, 15);
+      if (activeTab.value === tab) rankItems.value = rankings;
     }
-  } catch {
-    rankItems.value = [];
+  } catch (err) {
+    if (activeTab.value === tab) {
+      if (tab === 'recent') recentComments.value = [];
+      else rankItems.value = [];
+      loadError.value = err instanceof Error ? err.message : '榜单加载失败';
+    }
   } finally {
-    loading.value = false;
+    if (activeTab.value === tab) loading.value = false;
   }
 }
 

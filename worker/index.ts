@@ -1,3 +1,13 @@
+import {
+  clientIpKey,
+  getSession,
+  handleAccount,
+  tooManyRequests,
+  type AccountEnv,
+  type RateLimit,
+} from './accounts';
+import { CORS_HEADERS, jsonResponse } from './http';
+
 interface D1Result<T = Record<string, unknown>> {
   results: T[];
   success: boolean;
@@ -14,17 +24,19 @@ interface D1PreparedStatement {
   run(): Promise<D1Result>;
 }
 
-interface D1Database {
+export interface D1Database {
   prepare(query: string): D1PreparedStatement;
+  batch(statements: D1PreparedStatement[]): Promise<D1Result[]>;
 }
 
 interface Fetcher {
   fetch(request: Request | string, init?: RequestInit): Promise<Response>;
 }
 
-interface Env {
-  DB: D1Database;
+interface Env extends AccountEnv {
   ASSETS: Fetcher;
+  GUEST_READ_LIMIT: RateLimit;
+  GUEST_WRITE_LIMIT: RateLimit;
 }
 
 interface CommentRow {
@@ -49,22 +61,6 @@ interface BodyStatRow {
   updated_at: number;
 }
 
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-};
-
-function jsonResponse(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      ...CORS_HEADERS,
-    },
-  });
-}
-
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -75,6 +71,28 @@ export default {
       }
 
       try {
+        const ip = clientIpKey(request);
+        if (url.pathname.startsWith('/api/account/')) {
+          return await handleAccount(
+            request,
+            url.pathname.slice('/api/account/'.length),
+            env,
+            ip,
+            env.GUEST_READ_LIMIT,
+          );
+        }
+        const session = await getSession(request, env);
+        if (!session) {
+          const limiter = request.method === 'GET' ? env.GUEST_READ_LIMIT : env.GUEST_WRITE_LIMIT;
+          if (!(await limiter.limit({ key: ip })).success) {
+            return tooManyRequests('访问过于频繁，请稍后再试或登录账号');
+          }
+        } else if (request.method === 'POST') {
+          const origin = request.headers.get('Origin');
+          if (origin && origin !== url.origin)
+            return jsonResponse({ error: '账号操作需要同源请求' }, 403);
+        }
+
         // GET /api/rankings?tab=hot|likes|views&limit=15
         if (request.method === 'GET' && url.pathname === '/api/rankings') {
           const tab = url.searchParams.get('tab') || 'hot';
@@ -126,7 +144,18 @@ export default {
                view_count = body_stats.view_count + ?,
                updated_at = excluded.updated_at`,
           )
-            .bind(bodyId, bodyName, category, navInc, likeInc, viewInc, now, navInc, likeInc, viewInc)
+            .bind(
+              bodyId,
+              bodyName,
+              category,
+              navInc,
+              likeInc,
+              viewInc,
+              now,
+              navInc,
+              likeInc,
+              viewInc,
+            )
             .run();
 
           const row = await env.DB.prepare(
@@ -223,7 +252,9 @@ export default {
 
           const bodyId = (payload.bodyId || '').trim().slice(0, 80);
           const bodyName = (payload.bodyName || bodyId).trim().slice(0, 80);
-          const author = (payload.author || '匿名宇航员').trim().slice(0, 32) || '匿名宇航员';
+          const author =
+            session?.username ??
+            ((payload.author || '匿名宇航员').trim().slice(0, 32) || '匿名宇航员');
           const shipName = (payload.shipName || '').trim().slice(0, 64);
           const rating = Math.max(1, Math.min(5, Math.round(Number(payload.rating) || 5)));
           const content = (payload.content || '').trim().slice(0, 500);

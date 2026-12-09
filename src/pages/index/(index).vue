@@ -737,6 +737,15 @@
         <q-icon name="emoji_events" size="18px" color="amber-8" />
         <span>榜单</span>
       </button>
+      <button
+        class="tool-item"
+        :class="{ active: communityAccount }"
+        :title="communityAccount ? `已登录为 ${communityAccount.username}` : '登录或注册账号'"
+        @click="accountOpen = true"
+      >
+        <q-icon name="account_circle" size="18px" />
+        <span>账号</span>
+      </button>
       <div class="tool-divider" />
       <button
         class="tool-item"
@@ -930,11 +939,13 @@
         <div class="cm-compose">
           <div class="cm-compose-top">
             <input
+              v-if="!communityAccount"
               v-model="commentAuthor"
               class="cm-input-author"
               placeholder="宇航员昵称 (可选)"
               maxlength="24"
             />
+            <span v-else>{{ communityAccount.username }}</span>
             <div class="cm-stars" title="星际打卡评分">
               <button
                 v-for="s in 5"
@@ -965,8 +976,9 @@
           </div>
         </div>
 
+        <div v-if="communityError" class="cm-empty" role="alert">{{ communityError }}</div>
         <div v-if="commentsLoading" class="cm-empty">正在加载 D1 评论...</div>
-        <div v-else-if="bodyComments.length === 0" class="cm-empty">
+        <div v-else-if="bodyComments.length === 0 && !communityError" class="cm-empty">
           还没有人在此打卡，写下第一条星际留言吧！
         </div>
         <div v-else class="cm-list">
@@ -1051,6 +1063,7 @@
       @route-to="onLeaderboardRouteTo"
       @toggle-favorite="toggleFavorite"
     />
+    <CommunityAccountDialog v-model="accountOpen" v-model:account="communityAccount" />
   </q-page>
 </template>
 
@@ -1060,13 +1073,16 @@ import { storeToRefs } from 'pinia';
 import StarMap3D, { type CameraTelemetry } from '@/components/StarMap3D.vue';
 import ShipSelectorDialog from '@/components/ShipSelectorDialog.vue';
 import StarLeaderboardDialog from '@/components/StarLeaderboardDialog.vue';
+import CommunityAccountDialog from '@/components/CommunityAccountDialog.vue';
 import {
   fetchBodyComments,
   fetchBodyStat,
   hitBodyStat,
   likeBodyComment,
   postBodyComment,
+  requestAccount,
   type BodyComment,
+  type CommunityAccount,
 } from '@/services/communityApi';
 import { useStarMapStore } from '@/stores/starmap-store';
 import type {
@@ -1330,6 +1346,9 @@ const selectedShip = computed<ShipSpec>({
 });
 const shipDialogOpen = ref(false);
 const leaderboardOpen = ref(false);
+const accountOpen = ref(false);
+const communityAccount = ref<CommunityAccount | null>(null);
+const communityError = ref('');
 const commentsExpanded = ref(false);
 const commentsLoading = ref(false);
 const commentSubmitting = ref(false);
@@ -1924,6 +1943,7 @@ function ctxToggleFavorite() {
 
 async function loadSelectedBodyCommunity(body: CelestialBody) {
   commentsLoading.value = true;
+  communityError.value = '';
   selectedBodyLikes.value = 0;
   try {
     const [res, stat] = await Promise.all([
@@ -1935,11 +1955,14 @@ async function loadSelectedBodyCommunity(body: CelestialBody) {
       bodyCommentStats.value = res.stats;
       selectedBodyLikes.value = stat?.like_count ?? 0;
     }
-  } catch {
-    bodyComments.value = [];
-    bodyCommentStats.value = { count: 0, avgRating: 0 };
+  } catch (err) {
+    if (selectedBody.value?.id === body.id) {
+      bodyComments.value = [];
+      bodyCommentStats.value = { count: 0, avgRating: 0 };
+      communityError.value = err instanceof Error ? err.message : '评论加载失败';
+    }
   } finally {
-    commentsLoading.value = false;
+    if (selectedBody.value?.id === body.id) commentsLoading.value = false;
   }
 }
 
@@ -1959,6 +1982,7 @@ async function likeSelectedBody() {
 
 async function submitBodyComment() {
   if (!selectedBody.value || !commentDraftText.value.trim() || commentSubmitting.value) return;
+  communityError.value = '';
   commentSubmitting.value = true;
   try {
     const created = await postBodyComment({
@@ -1978,20 +2002,32 @@ async function submitBodyComment() {
     };
     commentDraftText.value = '';
   } catch (err) {
-    console.error('Failed to post comment:', err);
+    communityError.value = err instanceof Error ? err.message : '评论发布失败';
   } finally {
     commentSubmitting.value = false;
   }
 }
 
 async function upvoteComment(c: BodyComment) {
-  c.likes += 1;
+  communityError.value = '';
   try {
     c.likes = await likeBodyComment(c.id);
-  } catch {
-    // keep optimistic increment
+  } catch (err) {
+    communityError.value = err instanceof Error ? err.message : '点赞失败';
   }
 }
+
+watch(communityAccount, () => {
+  if (selectedBody.value) void loadSelectedBodyCommunity(selectedBody.value);
+});
+
+onMounted(() => {
+  void requestAccount('me')
+    .then((account) => {
+      if (!communityAccount.value) communityAccount.value = account;
+    })
+    .catch(() => {});
+});
 
 function onLeaderboardFlyTo(bodyId: string) {
   const b = allBodies.value.find((x) => x.id === bodyId);
