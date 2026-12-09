@@ -11,6 +11,7 @@ export type BodyCategory =
   | 'exoplanet_host'
   | 'exoplanet'
   | 'scifi_planet'
+  | 'scifi_galaxy'
   | 'black_hole'
   | 'nebula'
   | 'local_group'

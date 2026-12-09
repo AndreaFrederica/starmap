@@ -251,7 +251,7 @@ function catBadgeChar(cat: string): string {
   if (cat === 'moon') return '卫';
   if (cat === 'black_hole') return '洞';
   if (cat === 'nebula') return '云';
-  if (cat === 'local_group') return '河';
+  if (cat === 'local_group' || cat === 'scifi_galaxy') return '河';
   return '恒';
 }
 
@@ -260,7 +260,7 @@ function catBadgeClass(cat: string): string {
   if (cat === 'moon') return 'c-moon';
   if (cat === 'black_hole') return 'c-bh';
   if (cat === 'nebula') return 'c-neb';
-  if (cat === 'local_group') return 'c-gal';
+  if (cat === 'local_group' || cat === 'scifi_galaxy') return 'c-gal';
   return 'c-star';
 }
 
@@ -271,6 +271,7 @@ function catSubtitle(cat: string): string {
   if (cat === 'black_hole') return '黑洞 · 极端引力';
   if (cat === 'nebula') return '星云 · 银河系';
   if (cat === 'local_group') return '河外星系 · 本星系群';
+  if (cat === 'scifi_galaxy') return '科幻星系';
   if (cat === 'scifi_planet') return '科幻/游戏行星';
   if (cat === 'exoplanet') return '系外行星';
   return '恒星 · 银河星表';

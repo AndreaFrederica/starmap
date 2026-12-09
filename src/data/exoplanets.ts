@@ -1,5 +1,6 @@
 import type { CelestialBody, Vec3 } from '@/types/astronomy';
 import { computeOrbitPositionLy } from '@/data/solarSystem';
+import { SCIFI_PLANET_SEEDS } from '@/data/scifiSystems';
 
 export interface ExoplanetSeed {
   id: string;
@@ -602,9 +603,9 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
     id: 'tatooine-sw',
     name: 'Tatooine (Star Wars)',
     zh: '塔图因 (《星球大战》双日沙漠星)',
-    hostMatch: 'alpha centauri b',
+    hostMatch: 'tatoo-sw',
     category: 'scifi_planet',
-    note: '《星球大战》天行者故乡，双恒星系统外缘沙漠行星（锚定于南门二双星系统）',
+    note: '《星球大战》天行者故乡，位于遥远银河的塔图双星系统。轨道参数为星图示意。',
     color: '#f59e0b',
     featured: true,
     orbit: {
@@ -1352,6 +1353,7 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
       parkingAltKm: 280,
     },
   },
+  ...SCIFI_PLANET_SEEDS,
 ];
 
 /**

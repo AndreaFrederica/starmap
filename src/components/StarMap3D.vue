@@ -412,10 +412,8 @@ let milkyWayPoints: THREE.Points | null = null;
 let milkyWayBaseEqLy: Float32Array | null = null;
 let milkyWayMat: THREE.PointsMaterial | null = null;
 
-const andromedaGroup = new THREE.Group();
-let andromedaBaseEqLy: { m31: Float32Array; m33: Float32Array } | null = null;
-let m31Points: THREE.Points | null = null;
-let m33Points: THREE.Points | null = null;
+const galaxyCloudGroup = new THREE.Group();
+const galaxyClouds: Array<{ positionsLy: Float32Array; points: THREE.Points }> = [];
 
 // Dynamic grid, wormholes, route, selected-body Principia orbit
 const gridGroup = new THREE.Group();
@@ -748,14 +746,25 @@ function flyToBody(body: CelestialBody) {
     // Fly right down to 4.8x true planetary radius!
     const radiusLy = body.orbit.radiusKm / LY_IN_KM;
     desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, radiusLy * 4.8);
+  } else if (body.category === 'scifi_galaxy') {
+    desiredCamDistLy = 85_000;
   } else if (body.category === 'local_group') {
     desiredCamDistLy = Math.max(250_000, body.distLy * 0.4);
   } else if (body.category === 'nebula') {
     desiredCamDistLy = Math.max(2, Math.min(40, body.distLy * 0.08));
   } else {
-    // Fly right down to ~6x the star's or black hole's true physical radius so its distinct 3D model fills the view!
-    const rLy = estimateBodyRadiusKm(body) / LY_IN_KM;
-    desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, rLy * 6.2);
+    const stellarDistance = (estimateBodyRadiusKm(body) / LY_IN_KM) * 6.2;
+    let systemDistance = 0;
+    if (body.category === 'exoplanet_host') {
+      for (const planet of props.exoplanets) {
+        const orbit = planet.orbit;
+        if (orbit?.parentId === body.id) {
+          const apoapsis = orbit.aAU * (1 + orbit.e) * AU_IN_LY;
+          systemDistance = Math.max(systemDistance, apoapsis * 2.5);
+        }
+      }
+    }
+    desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, stellarDistance, systemDistance);
   }
 }
 
@@ -1256,7 +1265,7 @@ function updateStarfieldPositions(unitLy: number) {
 }
 
 /**
- * Build Milky Way 3D spiral & Andromeda M31/M33 particle clouds ONCE (in ICRS Equatorial ly)
+ * Build the Milky Way and distant galaxy particle clouds in ICRS coordinates.
  */
 function buildGalaxyCloudsOnce() {
   if (!scene || milkyWayPoints) return;
@@ -1333,10 +1342,9 @@ function buildGalaxyCloudsOnce() {
   milkyWayPoints.frustumCulled = false;
   scene.add(milkyWayPoints);
 
-  // Andromeda M31 & Triangulum M33 Local Group clouds
   const m31 = props.deepSpaceBodies.find((b) => b.id === 'andromeda');
   const m33 = props.deepSpaceBodies.find((b) => b.id === 'triangulum');
-  const buildLocalGal = (center: Vec3, radiusLy: number, count: number) => {
+  const buildSpiral = (center: Vec3, radiusLy: number, count: number) => {
     const arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       const arm = i % 2;
@@ -1348,34 +1356,38 @@ function buildGalaxyCloudsOnce() {
     }
     return arr;
   };
+  const addGalaxyCloud = (
+    body: CelestialBody,
+    radiusLy: number,
+    count: number,
+    color = body.color,
+  ) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    const points = new THREE.Points(
+      geometry,
+      new THREE.PointsMaterial({
+        size: 2.4,
+        color,
+        map: getCrispStarTexture(),
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    points.frustumCulled = false;
+    galaxyClouds.push({ positionsLy: buildSpiral(body.posLy, radiusLy, count), points });
+    galaxyCloudGroup.add(points);
+  };
   if (m31 && m33) {
-    andromedaBaseEqLy = {
-      m31: buildLocalGal(m31.posLy, 110_000, 1400),
-      m33: buildLocalGal(m33.posLy, 45_000, 700),
-    };
-    const mkPts = (count: number, color: string) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
-      return new THREE.Points(
-        g,
-        new THREE.PointsMaterial({
-          size: 2.4,
-          color,
-          map: getCrispStarTexture(),
-          transparent: true,
-          opacity: 0.72,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      );
-    };
-    m31Points = mkPts(1400, '#e2d4f8');
-    m33Points = mkPts(700, '#c4b5fd');
-    m31Points.frustumCulled = false;
-    m33Points.frustumCulled = false;
-    andromedaGroup.add(m31Points, m33Points);
-    scene.add(andromedaGroup);
+    addGalaxyCloud(m31, 110_000, 1400, '#e2d4f8');
+    addGalaxyCloud(m33, 45_000, 700, '#c4b5fd');
   }
+  for (const galaxy of props.deepSpaceBodies) {
+    if (galaxy.category === 'scifi_galaxy') addGalaxyCloud(galaxy, 55_000, 1000);
+  }
+  scene.add(galaxyCloudGroup);
 }
 
 /**
@@ -1409,26 +1421,26 @@ function updateGalaxyClouds(unitLy: number) {
     }
   }
 
-  // Local Group galaxies (M31/M33) culled below 15,000 ly
-  const showLG = camDistLy > 15_000;
-  andromedaGroup.visible = showLG;
-  if (showLG && galaxyBufferDirty && andromedaBaseEqLy && m31Points && m33Points) {
+  galaxyCloudGroup.visible = camDistLy > 15_000;
+  if (galaxyCloudGroup.visible && galaxyBufferDirty) {
     const ctx = getFrameContext();
     const tmp = new THREE.Vector3();
-    const fill = (src: Float32Array, pts: THREE.Points) => {
-      const attr = pts.geometry.attributes.position as THREE.BufferAttribute;
+    for (const { positionsLy, points } of galaxyClouds) {
+      const attr = points.geometry.attributes.position as THREE.BufferAttribute;
       const dst = attr.array as Float32Array;
-      for (let i = 0; i < src.length / 3; i++) {
-        const f = transformToFrame([src[i * 3]!, src[i * 3 + 1]!, src[i * 3 + 2]!], props.referenceFrame, ctx);
+      for (let i = 0; i < positionsLy.length; i += 3) {
+        const f = transformToFrame(
+          [positionsLy[i]!, positionsLy[i + 1]!, positionsLy[i + 2]!],
+          props.referenceFrame,
+          ctx,
+        );
         frameLyToScene(f, unitLy, tmp);
-        dst[i * 3] = tmp.x;
-        dst[i * 3 + 1] = tmp.y;
-        dst[i * 3 + 2] = tmp.z;
+        dst[i] = tmp.x;
+        dst[i + 1] = tmp.y;
+        dst[i + 2] = tmp.z;
       }
       attr.needsUpdate = true;
-    };
-    fill(andromedaBaseEqLy.m31, m31Points);
-    fill(andromedaBaseEqLy.m33, m33Points);
+    }
   }
   galaxyBufferDirty = false;
 }
@@ -1775,7 +1787,13 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
 
   for (const body of candidates) {
     if (body.id === 'sol' || body.orbit?.parentId === 'sol' || body.orbit?.parentId === 'earth') continue;
-    if (body.category === 'local_group' || body.category === 'nebula') continue;
+    if (
+      body.category === 'local_group' ||
+      body.category === 'scifi_galaxy' ||
+      body.category === 'nebula'
+    ) {
+      continue;
+    }
 
     const dToTarget = Math.hypot(
       body.posLy[0] - targetIcrsLy[0],
@@ -2126,6 +2144,7 @@ function updateDynamicVectors(unitLy: number) {
         sel.category === 'nearby_star' ||
         sel.category === 'bright_star' ||
         sel.category === 'exoplanet_host') &&
+      sel.distLy < 130_000 &&
       camDistLy > 300
     ) {
       // Selected Star at Galactic scale -> highlight its full 3D Galactic Orbit around Sagittarius A*!
@@ -2633,13 +2652,21 @@ function updateProjectedOverlay(unitLy: number) {
       if (s.featured && s.distLy > 3000 && s.distLy <= camDistLy * 2.5) candidates.push(s);
     }
     for (const d of props.deepSpaceBodies) {
-      if (d.distLy <= camDistLy * 2.5) candidates.push(d);
+      const distance =
+        d.distLy < 130_000
+          ? d.distLy
+          : Math.hypot(
+              d.posLy[0] - targetIcrsLy[0],
+              d.posLy[1] - targetIcrsLy[1],
+              d.posLy[2] - targetIcrsLy[2],
+            );
+      if (distance <= camDistLy * 2.5) candidates.push(d);
     }
   } else {
     const sol = props.solarBodies.find((b) => b.id === 'sol');
     if (sol) candidates.push(sol);
     for (const d of props.deepSpaceBodies) {
-      if (d.category === 'local_group' || d.id === 'sgr-a') candidates.push(d);
+      if (d.category === 'local_group' || d.category === 'scifi_galaxy' || d.id === 'sgr-a') candidates.push(d);
     }
   }
 
@@ -2692,6 +2719,7 @@ function updateProjectedOverlay(unitLy: number) {
     const showDot =
       Boolean(node && !node.group.visible) ||
       body.category === 'local_group' ||
+      body.category === 'scifi_galaxy' ||
       body.category === 'exoplanet' ||
       body.category === 'scifi_planet';
 

@@ -51,7 +51,7 @@
         <input
           v-model="searchQuery"
           class="search-input"
-          placeholder="搜索恒星、行星、黑洞、本星系群..."
+          placeholder="搜索天体、星系或科幻作品…"
           @focus="searchOpen = true"
         />
         <q-icon
@@ -1103,6 +1103,7 @@ import {
   WORMHOLE_NETWORK,
 } from '@/data/solarSystem';
 import { buildExoplanetBodies, updateExoplanetBodiesAtMs } from '@/data/exoplanets';
+import { SCIFI_LANDMARKS } from '@/data/scifiSystems';
 import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
 import { computeShipDeltaVKmS, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
@@ -1121,7 +1122,7 @@ const mapRef = ref<InstanceType<typeof StarMap3D> | null>(null);
 const loadingStars = ref(true);
 const hygStars = ref<CelestialBody[]>([]);
 const solarBodies = ref<CelestialBody[]>(createSolarSystemBodies(new Date()));
-const deepSpaceBodies = ref<CelestialBody[]>(DEEP_SPACE_LANDMARKS);
+const deepSpaceBodies = ref<CelestialBody[]>([...DEEP_SPACE_LANDMARKS, ...SCIFI_LANDMARKS]);
 const exoplanetBodies = ref<CelestialBody[]>([]);
 let exoHostLookup = new Map<string, CelestialBody>();
 
@@ -1826,6 +1827,7 @@ const searchResults = computed<CelestialBody[]>(() => {
   const matches: CelestialBody[] = [];
   for (const b of allBodies.value) {
     if (
+      b.id === q ||
       b.zh.toLowerCase().includes(q) ||
       b.name.toLowerCase().includes(q) ||
       (b.con && b.con.toLowerCase().includes(q)) ||
@@ -2235,7 +2237,8 @@ function categoryLabel(cat: BodyCategory): string {
     bright_star: '亮星',
     exoplanet_host: '系外行星母星',
     exoplanet: '真实系外行星',
-    scifi_planet: '影视科幻行星',
+    scifi_planet: '科幻行星 / 卫星',
+    scifi_galaxy: '科幻星系',
     black_hole: '黑洞',
     nebula: '星云 / 星团',
     local_group: '本星系群星系',
