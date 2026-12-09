@@ -220,6 +220,7 @@ import {
   LY_IN_KM,
   OBLIQUITY_J2000_RAD,
 } from '@/data/solarSystem';
+import type { BodyCatalog } from '@/data/bodyCatalog';
 import { formatDistanceLy, formatDurationSec, formatSpeed } from '@/physics/format';
 import { sampleRouteAtProgress } from '@/physics/trajectory';
 import { missionCenterPosition, type MissionCenters } from '@/data/historicalMissions';
@@ -246,10 +247,7 @@ export interface CameraTelemetry {
 
 const props = defineProps<{
   missionCenters: MissionCenters;
-  stars: CelestialBody[];
-  solarBodies: CelestialBody[];
-  deepSpaceBodies: CelestialBody[];
-  exoplanets: CelestialBody[];
+  catalog: BodyCatalog;
   wormholes: WormholeLink[];
   referenceFrame: ReferenceFrameId;
   customFrameOriginId: string;
@@ -529,17 +527,6 @@ const exoOrbitLines = new Map<string, THREE.Line>();
 const exoOrbitRelCache = new Map<string, Vec3[]>();
 const galacticOrbitsGroup = new THREE.Group();
 const galacticOrbitLines = new Map<string, THREE.Line>();
-let bodyLookupMap = new Map<string, CelestialBody>();
-
-function rebuildBodyLookupMap() {
-  const m = new Map<string, CelestialBody>();
-  for (const b of props.solarBodies) m.set(b.id, b);
-  for (const b of props.deepSpaceBodies) m.set(b.id, b);
-  for (const b of props.exoplanets) m.set(b.id, b);
-  for (const b of props.stars) m.set(b.id, b);
-  bodyLookupMap = m;
-}
-
 // Cached frame context
 function getFrameContext(timeMsOverride?: number): FrameContext {
   const tMs = timeMsOverride ?? props.simEpochMs;
@@ -558,7 +545,7 @@ function getFrameContext(timeMsOverride?: number): FrameContext {
     shipPosLy = props.origin.posLy;
   }
   const customBody = props.customFrameOriginId
-    ? bodyLookupMap.get(props.customFrameOriginId)
+    ? props.catalog.byId.get(props.customFrameOriginId)
     : undefined;
   return {
     earthPosLy,
@@ -717,7 +704,7 @@ function onPointerDown(e: PointerEvent) {
   }
   const target = e.target instanceof Element ? e.target : null;
   const bodyId = target?.closest<HTMLElement>('[data-map-body]')?.dataset.mapBody;
-  pressedBody = bodyId ? bodyLookupMap.get(bodyId) : undefined;
+  pressedBody = bodyId ? props.catalog.byId.get(bodyId) : undefined;
   pressedNode = target?.closest<HTMLElement>('[data-maneuver-node]')?.dataset.maneuverNode;
   pressedPointer = e.pointerId;
   movedPointer = false;
@@ -883,7 +870,7 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
 
   // 1. Check Solar System bodies (highest priority when inside/near Solar System)
   if (camDistLy < 2) {
-    for (const body of props.solarBodies) {
+    for (const body of props.catalog.solarBodies) {
       icrsToScene(body.posLy, unitLy, tmp);
       if (!frustum.containsPoint(tmp)) continue;
       tmp.project(camera);
@@ -900,7 +887,7 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
 
   // 1b. Check Exoplanets & Sci-Fi Planets when zoomed near their host star
   if (camDistLy < 0.25) {
-    for (const body of props.exoplanets) {
+    for (const body of props.catalog.exoplanets) {
       const distToTarget = Math.hypot(
         body.posLy[0] - targetIcrsLy[0],
         body.posLy[1] - targetIcrsLy[1],
@@ -922,7 +909,7 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
   }
 
   // 2. Check Deep Space & Local Group landmarks
-  for (const body of props.deepSpaceBodies) {
+  for (const body of props.catalog.deepSpaceBodies) {
     icrsToScene(body.posLy, unitLy, tmp);
     const len = tmp.length();
     if (len > 36000) tmp.multiplyScalar(32000 / len);
@@ -939,7 +926,7 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
   }
 
   // 3. Check ALL 7,386 real HYG stars (frustum-culled!)
-  const stars = props.stars;
+  const stars = props.catalog.stars;
   for (let i = 0; i < stars.length; i++) {
     const f = starFrameCache[i];
     if (!f) continue;
@@ -1000,7 +987,7 @@ function flyToBody(body: CelestialBody) {
     const stellarDistance = (estimateBodyRadiusKm(body) / LY_IN_KM) * 6.2;
     let systemDistance = 0;
     if (body.category === 'exoplanet_host') {
-      for (const planet of props.exoplanets) {
+      for (const planet of props.catalog.exoplanets) {
         const orbit = planet.orbit;
         if (orbit?.parentId === body.id) {
           const apoapsis = orbit.aAU * (1 + orbit.e) * AU_IN_LY;
@@ -1041,7 +1028,7 @@ function focusCameraOnRoute(zoomMultiplier = 1.0) {
             orig.orbit.parentId === dest.orbit?.parentId
           ? orig.orbit.parentId
           : null;
-  const sharedPlanet = sharedPlanetId ? bodyLookupMap.get(sharedPlanetId) : null;
+  const sharedPlanet = sharedPlanetId ? props.catalog.byId.get(sharedPlanetId) : null;
 
   if (sharedPlanet && !props.activeRoute.legs) {
     lockedBody = sharedPlanet;
@@ -1108,7 +1095,7 @@ function zoomByFactor(factor: number) {
 
 function focusHistoricalPosition(position: Vec3, distanceAU = 0.012, centerId?: string) {
   shipSelected.value = false;
-  lockedBody = centerId ? bodyLookupMap.get(centerId) ?? null : null;
+  lockedBody = centerId ? props.catalog.byId.get(centerId) ?? null : null;
   lockSettled = false;
   desiredTargetIcrsLy = [...position];
   desiredCamDistLy = distanceAU * AU_IN_LY;
@@ -1211,7 +1198,7 @@ function createAtmosphereMesh(colorHex: string, opacity = 0.55): THREE.Mesh {
  * Build Solar System true-1:1 planet meshes ONCE (we scale & position them every frame with LOD culling!)
  */
 function buildSolarSystemNodes() {
-  for (const body of props.solarBodies) {
+  for (const body of props.catalog.solarBodies) {
     const radiusKm = body.id === 'sol' ? 696_340 : (body.orbit?.radiusKm ?? 3000);
     const group = new THREE.Group();
 
@@ -1357,7 +1344,7 @@ function rebuildStarCatalogBuffers() {
     starPoints = null;
   }
 
-  const count = props.stars.length;
+  const count = props.catalog.stars.length;
   if (count === 0) return;
 
   const ctx = getFrameContext();
@@ -1369,7 +1356,7 @@ function rebuildStarCatalogBuffers() {
   const col = new THREE.Color();
 
   for (let i = 0; i < count; i++) {
-    const s = props.stars[i]!;
+    const s = props.catalog.stars[i]!;
     starFrameCache[i] = transformToFrame(s.posLy, props.referenceFrame, ctx);
     col.set(s.color);
     colors[i * 3] = col.r;
@@ -1618,8 +1605,8 @@ function buildGalaxyCloudsOnce() {
   milkyWayPoints.frustumCulled = false;
   scene.add(milkyWayPoints);
 
-  const m31 = props.deepSpaceBodies.find((b) => b.id === 'andromeda');
-  const m33 = props.deepSpaceBodies.find((b) => b.id === 'triangulum');
+  const m31 = props.catalog.deepSpaceBodies.find((b) => b.id === 'andromeda');
+  const m33 = props.catalog.deepSpaceBodies.find((b) => b.id === 'triangulum');
   const buildSpiral = (center: Vec3, radiusLy: number, count: number) => {
     const arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
@@ -1660,7 +1647,7 @@ function buildGalaxyCloudsOnce() {
     addGalaxyCloud(m31, 110_000, 1400, '#e2d4f8');
     addGalaxyCloud(m33, 45_000, 700, '#c4b5fd');
   }
-  for (const galaxy of props.deepSpaceBodies) {
+  for (const galaxy of props.catalog.deepSpaceBodies) {
     if (galaxy.category === 'scifi_galaxy') addGalaxyCloud(galaxy, 55_000, 1000);
   }
   scene.add(galaxyCloudGroup);
@@ -2030,7 +2017,7 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
   const tmpPos = new THREE.Vector3();
   const sphereBound = new THREE.Sphere();
 
-  const candidates: CelestialBody[] = [...props.exoplanets, ...props.deepSpaceBodies];
+  const candidates: CelestialBody[] = [...props.catalog.exoplanets, ...props.catalog.deepSpaceBodies];
   if (lockedBody && !candidates.some((c) => c.id === lockedBody!.id) && lockedBody.orbit?.parentId !== 'sol') {
     candidates.push(lockedBody);
   }
@@ -2043,14 +2030,14 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
   }
 
   // Also include the host star of any nearby exoplanet so it illuminates its planets!
-  for (const exo of props.exoplanets) {
+  for (const exo of props.catalog.exoplanets) {
     const dToCam = Math.hypot(
       exo.posLy[0] - targetIcrsLy[0],
       exo.posLy[1] - targetIcrsLy[1],
       exo.posLy[2] - targetIcrsLy[2],
     );
     if (dToCam < camDistLy * 4 && exo.orbit) {
-      const host = bodyLookupMap.get(exo.orbit.parentId);
+      const host = props.catalog.byId.get(exo.orbit.parentId);
       if (host && !candidates.some((c) => c.id === host.id)) {
         candidates.push(host);
       }
@@ -2198,8 +2185,8 @@ function updateGalacticAndHaloOrbits(unitLy: number) {
   galacticOrbitsGroup.visible = showGalactic;
   if (!showGalactic) return;
 
-  const sgrA = props.deepSpaceBodies.find((b) => b.id === 'sgr-a');
-  const m31 = props.deepSpaceBodies.find((b) => b.id === 'andromeda');
+  const sgrA = props.catalog.deepSpaceBodies.find((b) => b.id === 'sgr-a');
+  const m31 = props.catalog.deepSpaceBodies.find((b) => b.id === 'andromeda');
   if (!sgrA) return;
 
   const activeSpecs: Array<{ id: string; color: string; opacity: number; pts: Vec3[] }> = [];
@@ -2224,7 +2211,7 @@ function updateGalacticAndHaloOrbits(unitLy: number) {
       { id: 'umi-dwarf', ecc: 0.25 },
     ];
     for (const sat of mwSats) {
-      const b = props.deepSpaceBodies.find((d) => d.id === sat.id);
+      const b = props.catalog.deepSpaceBodies.find((d) => d.id === sat.id);
       if (b) {
         activeSpecs.push({
           id: `sat-${b.id}`,
@@ -2239,7 +2226,7 @@ function updateGalacticAndHaloOrbits(unitLy: number) {
   // 3. Andromeda Satellite Galaxies (M32, M110) + Milky Way <-> Andromeda Infall Line
   if (m31 && camDistLy > 250_000) {
     for (const satId of ['m32', 'm110']) {
-      const b = props.deepSpaceBodies.find((d) => d.id === satId);
+      const b = props.catalog.deepSpaceBodies.find((d) => d.id === satId);
       if (b) {
         activeSpecs.push({
           id: `sat-${b.id}`,
@@ -2379,7 +2366,7 @@ function updateDynamicVectors(unitLy: number) {
           }
         } else {
           // Exoplanet / Sci-Fi planet (or moon of an exoplanet!) Keplerian orbit around its host!
-          const host = bodyLookupMap.get(sel.orbit.parentId);
+          const host = props.catalog.byId.get(sel.orbit.parentId);
           if (host) {
             for (let i = 0; i < SELECTED_ORBIT_SAMPLES; i++) {
               const frac = i / (SELECTED_ORBIT_SAMPLES - 1);
@@ -2407,8 +2394,8 @@ function updateDynamicVectors(unitLy: number) {
       // Selected Satellite Dwarf Galaxy -> highlight its 3D halo orbit around Milky Way (or M31 for M32/M110)!
       const parent =
         sel.id === 'm32' || sel.id === 'm110'
-          ? props.deepSpaceBodies.find((d) => d.id === 'andromeda')
-          : props.deepSpaceBodies.find((d) => d.id === 'sgr-a');
+          ? props.catalog.deepSpaceBodies.find((d) => d.id === 'andromeda')
+          : props.catalog.deepSpaceBodies.find((d) => d.id === 'sgr-a');
       if (parent && camDistLy > 5_000) {
         selectedOrbitLine.visible = true;
         const pts = sampleSatelliteGalaxyOrbitIcrs(sel.posLy, parent.posLy, 0.34, SELECTED_ORBIT_SAMPLES - 1);
@@ -2483,7 +2470,7 @@ function updateDynamicVectors(unitLy: number) {
   exoOrbitsGroup.visible = props.showOrbits && camDistLy < 0.08;
   if (exoOrbitsGroup.visible) {
     const tmp = new THREE.Vector3();
-    for (const exo of props.exoplanets) {
+    for (const exo of props.catalog.exoplanets) {
       if (!exo.orbit) continue;
       const distToTarget = Math.hypot(
         exo.posLy[0] - targetIcrsLy[0],
@@ -2495,7 +2482,7 @@ function updateDynamicVectors(unitLy: number) {
         if (line) line.visible = false;
         continue;
       }
-      const host = bodyLookupMap.get(exo.orbit.parentId);
+      const host = props.catalog.byId.get(exo.orbit.parentId);
       if (!host) continue;
 
       if (!line) {
@@ -2828,7 +2815,7 @@ function rebuildWormholeLines() {
     c.geometry.dispose();
     (c.material as THREE.Material).dispose();
   }
-  const all = [...props.solarBodies, ...props.stars, ...props.deepSpaceBodies];
+  const all = [...props.catalog.solarBodies, ...props.catalog.stars, ...props.catalog.deepSpaceBodies];
   const findBody = (idOrName: string) => {
     const low = idOrName.toLowerCase();
     return (
@@ -2943,9 +2930,9 @@ function updateProjectedOverlay(unitLy: number) {
     // Only show Solar System labels when near Sol, or exoplanet labels when near their host star!
     const distFromSol = Math.hypot(targetIcrsLy[0], targetIcrsLy[1], targetIcrsLy[2]);
     if (distFromSol < 0.1) {
-      candidates.push(...props.solarBodies);
+      candidates.push(...props.catalog.solarBodies);
     }
-    for (const exo of props.exoplanets) {
+    for (const exo of props.catalog.exoplanets) {
       const d = Math.hypot(
         exo.posLy[0] - targetIcrsLy[0],
         exo.posLy[1] - targetIcrsLy[1],
@@ -2954,21 +2941,21 @@ function updateProjectedOverlay(unitLy: number) {
       if (d < camDistLy * 4.5) candidates.push(exo);
     }
   } else if (camDistLy < 120) {
-    const sol = props.solarBodies.find((b) => b.id === 'sol');
+    const sol = props.catalog.solarBodies.find((b) => b.id === 'sol');
     if (sol) candidates.push(sol);
-    for (const s of props.stars) {
+    for (const s of props.catalog.stars) {
       if (s.featured && s.distLy <= camDistLy * 2.2) candidates.push(s);
     }
-    for (const d of props.deepSpaceBodies) {
+    for (const d of props.catalog.deepSpaceBodies) {
       if (d.distLy <= camDistLy * 2.2) candidates.push(d);
     }
   } else if (camDistLy < 130_000) {
-    const sol = props.solarBodies.find((b) => b.id === 'sol');
+    const sol = props.catalog.solarBodies.find((b) => b.id === 'sol');
     if (sol) candidates.push(sol);
-    for (const s of props.stars) {
+    for (const s of props.catalog.stars) {
       if (s.featured && s.distLy > 3000 && s.distLy <= camDistLy * 2.5) candidates.push(s);
     }
-    for (const d of props.deepSpaceBodies) {
+    for (const d of props.catalog.deepSpaceBodies) {
       const distance =
         d.distLy < 130_000
           ? d.distLy
@@ -2980,9 +2967,9 @@ function updateProjectedOverlay(unitLy: number) {
       if (distance <= camDistLy * 2.5) candidates.push(d);
     }
   } else {
-    const sol = props.solarBodies.find((b) => b.id === 'sol');
+    const sol = props.catalog.solarBodies.find((b) => b.id === 'sol');
     if (sol) candidates.push(sol);
-    for (const d of props.deepSpaceBodies) {
+    for (const d of props.catalog.deepSpaceBodies) {
       if (d.category === 'local_group' || d.category === 'scifi_galaxy' || d.id === 'sgr-a') candidates.push(d);
     }
   }
@@ -3561,7 +3548,7 @@ function animate() {
       camDistLy,
       visibleMeshes: visible + dynVisible,
       culledMeshes: culled,
-      visibleStars: props.stars.length,
+      visibleStars: props.catalog.stars.length,
     });
   }
 }
@@ -3684,7 +3671,6 @@ onMounted(() => {
   arrOrbitLine = makeConicLine(CONIC_ELLIPSE_SAMPLES, '#10b981', 0.92);
   arrHyperbolaLine = makeConicLine(CONIC_HYPER_SAMPLES, '#f59e0b', 0.88);
 
-  rebuildBodyLookupMap();
   rebuildStarCatalogBuffers();
   rebuildWormholeLines();
   rebuildRouteLine();
@@ -3707,9 +3693,8 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  () => [props.stars.length, props.exoplanets.length, props.referenceFrame, props.customFrameOriginId],
+  () => [props.catalog, props.referenceFrame, props.customFrameOriginId],
   () => {
-    rebuildBodyLookupMap();
     rebuildStarCatalogBuffers();
     rebuildWormholeLines();
     galaxyBufferDirty = true;
@@ -3726,8 +3711,8 @@ watch(
       props.referenceFrame === 'sun_mars_rotating'
     ) {
       const ctx = getFrameContext();
-      for (let i = 0; i < props.stars.length; i++) {
-        starFrameCache[i] = transformToFrame(props.stars[i]!.posLy, props.referenceFrame, ctx);
+      for (let i = 0; i < props.catalog.stars.length; i++) {
+        starFrameCache[i] = transformToFrame(props.catalog.stars[i]!.posLy, props.referenceFrame, ctx);
       }
       starBufferDirty = true;
     }

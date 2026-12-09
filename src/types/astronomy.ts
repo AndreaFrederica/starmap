@@ -21,6 +21,7 @@ export interface CelestialBody {
   id: string;
   name: string;
   zh: string;
+  aliases?: readonly string[] | undefined;
   category: BodyCategory;
   note?: string | undefined;
   /** Position in ICRS Equatorial J2000 light-years relative to Sun */

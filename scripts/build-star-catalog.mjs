@@ -2,6 +2,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
+const STAR_ALIASES = {
+  '8087': ['HIP 8102', 'HD 10700', 'Gliese 71', '鲸鱼座 Tau', 'Tau Cet'],
+  '19799': ['Keid', 'Omicron² Eridani', 'ο² Eri', '波江座 ο²', 'HIP 19849', 'HD 26965', 'Gliese 166 A', '波江座 40 A', '奥密克戎波江座'],
+  '16496': ['Ran', 'Eps Eri', 'HIP 16537', 'HD 22049', 'Gliese 144'],
+  '71456': ['Rigil Kentaurus', 'Alp Cen A', 'HIP 71683', 'HD 128620', '半人马座阿尔法'],
+  '71453': ['Toliman', 'Alp Cen B', 'HIP 71681', 'HD 128621'],
+  '70666': ['Alpha Centauri C', '半人马座 α C', 'HIP 70890', 'Gliese 551'],
+  '32263': ['Sirius A', 'Alpha Canis Majoris', 'Alp CMa', 'HIP 32349', 'HD 48915'],
+  '90979': ['Alpha Lyrae', 'Alp Lyr', 'HIP 91262', 'HD 172167'],
+  '11734': ['Alpha Ursae Minoris', 'Alp UMi', 'HIP 11767', 'HD 8890'],
+  '87665': ['Barnard Star', '巴纳德恒星', 'HIP 87937', 'Gliese 699'],
+};
+
 const PC_TO_LY = 3.261563777;
 
 const HYG_URLS = [
@@ -312,7 +325,7 @@ async function main() {
   const outPath = path.join(outDir, 'stars-hyg.json');
   fs.writeFileSync(
     outPath,
-    JSON.stringify({ source: 'HYG v4.1 (Hipparcos/Yale/Gliese)', format: 'tuple', count: stars.length, stars }),
+    JSON.stringify({ source: 'HYG v4.1 (Hipparcos/Yale/Gliese)', format: 'tuple', count: stars.length, aliases: STAR_ALIASES, stars }),
     'utf8',
   );
 

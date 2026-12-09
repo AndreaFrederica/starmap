@@ -6,6 +6,7 @@ export interface ExoplanetSeed {
   id: string;
   name: string;
   zh: string;
+  aliases?: readonly string[];
   /** Keyword or exact ID to resolve parent host star in allBodies */
   hostMatch: string;
   category: 'exoplanet' | 'scifi_planet';
@@ -342,6 +343,7 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
     id: 'adrian-hailmary',
     name: 'Adrian (Project Hail Mary)',
     zh: '阿德里安 (《挽救计划》天仓五系)',
+    aliases: ['Tau Ceti e', '天仓五 e', '阿德里安星', 'Adrian'],
     hostMatch: 'tau ceti',
     category: 'scifi_planet',
     note: '《挽救计划》中格雷斯与洛基在天仓五系发现的噬星体生态行星，高层大气栖息着天敌 Taumoeba',
@@ -362,11 +364,12 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
   },
   {
     id: 'erid-hailmary',
-    name: 'Erid (40 Eridani · Rocky Homeworld)',
-    zh: '厄里达尼亚 (《挽救计划》洛基母星)',
-    hostMatch: '40 eridani',
+    name: 'Erid (40 Eridani A · Keid)',
+    zh: '厄里达尼亚 Erid（洛基母星）',
+    aliases: ['Erid', '伊利德', '厄里德', '洛基母星'],
+    hostMatch: '40 eridani a',
     category: 'scifi_planet',
-    note: '《挽救计划》外星工程师洛基的母星，29 倍地球大气压的超高重力暗黑超级地球',
+    note: '《挽救计划》中洛基的母星。剧本将它置于波江座40（40 Eridani）系统，星图将其锚定在主星 A（Keid）并使用模拟轨道。',
     color: '#f59e0b',
     featured: true,
     orbit: {
@@ -1387,6 +1390,7 @@ export function buildExoplanetBodies(
       id: seed.id,
       name: seed.name,
       zh: seed.zh,
+      aliases: seed.aliases,
       category: seed.category,
       note: seed.note,
       posLy: absPos,

@@ -4,10 +4,7 @@
     <StarMap3D
       ref="mapRef"
       :mission-centers="missionCenters"
-      :stars="hygStars"
-      :solar-bodies="solarBodies"
-      :deep-space-bodies="deepSpaceBodies"
-      :exoplanets="exoplanetBodies"
+      :catalog="bodyCatalog"
       :wormholes="WORMHOLE_NETWORK"
       :reference-frame="referenceFrame"
       :custom-frame-origin-id="customFrameOriginId"
@@ -54,17 +51,22 @@
         <input
           ref="searchInput"
           v-model="searchQuery"
+          type="search"
+          enterkeyhint="search"
           class="search-input"
+          aria-label="搜索星图"
           :placeholder="pickingTarget === 'origin' ? '搜索或点选起点' : pickingTarget === 'destination' ? '搜索或点选终点' : pickingTarget === 'waypoint' ? '搜索或点选途经点' : '搜索天体、星系或科幻作品…'"
           @focus="searchOpen = true"
+          @input="searchOpen = true"
+          @keydown.enter.prevent="openFirstSearchResult"
         />
-        <q-icon
+        <button
           v-if="searchQuery"
-          name="close"
-          size="18px"
+          type="button"
           class="clear-btn"
-          @click="searchQuery = ''"
-        />
+          aria-label="清空搜索"
+          @click="clearSearch"
+        ><q-icon name="close" size="18px" /></button>
         <button
           class="collapse-btn"
           :aria-expanded="!plannerCollapsed"
@@ -74,28 +76,37 @@
           <q-icon :name="compactLayout ? 'route' : plannerCollapsed ? 'expand_more' : 'expand_less'" size="20px" />
         </button>
 
-        <!-- Search Autocomplete -->
-        <div v-if="searchOpen && searchResults.length > 0" class="search-dropdown">
+        <div v-if="searchOpen && (searchQuery.trim() || searchResults.length)" class="search-dropdown">
+          <div v-if="!searchResults.length" class="search-empty" role="status">没有找到匹配的天体</div>
           <div
             v-for="item in searchResults"
             :key="item.id"
             class="search-row"
-            @click="pickSearchResult(item)"
-            @mousedown.prevent
+            @contextmenu.prevent.stop="onContextBody({ body: item, x: $event.clientX, y: $event.clientY, touch: false })"
           >
-            <span class="row-dot" :style="{ backgroundColor: item.color }" />
-            <div class="row-main">
-              <div class="row-name">
-                {{ item.zh }}
+            <button type="button" class="row-main" @click="pickSearchResult(item)">
+              <span class="row-dot" :style="{ backgroundColor: item.color }" />
+              <span class="row-info">
+                <span class="row-name">{{ item.zh }}</span>
                 <span v-if="item.zh !== item.name" class="row-en">{{ item.name }}</span>
-              </div>
-              <div class="row-meta">
-                {{ categoryLabel(item.category) }} · 距太阳 {{ formatDistanceLy(item.distLy) }}
-              </div>
-            </div>
+                <span class="row-meta">{{ bodyLocation(item) }} · {{ categoryLabel(item.category) }}</span>
+                <span v-if="item.note" class="row-note">{{ item.note }}</span>
+              </span>
+            </button>
             <div class="row-actions">
-              <button class="mini-tag origin" aria-label="设为起点" @mousedown.stop @click.stop="pickSearchEndpoint('origin', item)">起</button>
-              <button class="mini-tag dest" aria-label="设为终点" @mousedown.stop @click.stop="pickSearchEndpoint('destination', item)">终</button>
+              <button v-if="!pickingTarget" type="button" class="result-action" :class="{ active: isFavorite(item.id) }" :aria-pressed="isFavorite(item.id)" :aria-label="isFavorite(item.id) ? `取消收藏 ${item.zh}` : `收藏 ${item.zh}`" @click="toggleFavorite(item.id)">
+                <q-icon :name="isFavorite(item.id) ? 'star' : 'star_border'" size="17px" /> 收藏
+              </button>
+              <button v-if="!pickingTarget" type="button" class="result-action" @click="openSearchPlace(item, true)">
+                <q-icon name="forum" size="16px" /> 评价
+              </button>
+              <button v-if="canAddWaypoint" type="button" class="result-action" :disabled="isLastRouteStop(item)" @click="pickSearchEndpoint('waypoint', item)">
+                {{ isLastRouteStop(item) ? '已在路线中' : '添加途经点' }}
+              </button>
+              <template v-if="pickingTarget !== 'waypoint'">
+                <button type="button" class="result-action" @click="pickSearchEndpoint('origin', item)">设为起点</button>
+                <button type="button" class="result-action" @click="pickSearchEndpoint('destination', item)">设为终点</button>
+              </template>
             </div>
           </div>
         </div>
@@ -237,15 +248,10 @@
                   <label v-if="waypointRefuelAvailable" class="waypoint-refuel">
                     <q-icon name="local_gas_station" size="16px" />
                     <span>可供补给</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      inputmode="decimal"
-                      :value="stop.refuelTons || ''"
-                      placeholder="0"
+                    <WaypointRefuelInput
+                      :tons="stop.refuelTons"
                       :aria-label="`${stop.body.zh}第 ${index + 1} 站补给量（吨）`"
-                      @change="setWaypointRefuel(stop.index, $event)"
+                      @update:tons="waypoints[stop.index]!.refuelTons = $event"
                     />
                     <span>吨</span>
                   </label>
@@ -1042,7 +1048,7 @@
     />
 
     <!-- Bottom-Right Selected Body Inspector Card (Clean White Card) -->
-    <div v-if="selectedBody && (!compactLayout || !mobilePlannerOpen)" class="inspector-card">
+    <div v-if="selectedBody && (!compactLayout || (!mobilePlannerOpen && !searchOpen))" class="inspector-card">
       <div class="insp-head">
         <div>
           <div class="insp-name">{{ selectedBody.zh }}</div>
@@ -1073,7 +1079,7 @@
       <div v-if="selectedBody.note" class="insp-note">{{ selectedBody.note }}</div>
       <div class="insp-tags">
         <span>{{ categoryLabel(selectedBody.category) }}</span>
-        <span>距太阳 {{ formatDistanceLy(selectedBody.distLy) }}</span>
+        <span>{{ bodyLocation(selectedBody) }}</span>
         <span v-if="selectedBody.spect">{{ selectedBody.spect }}</span>
         <span v-if="selectedBody.mag !== undefined">星等 {{ selectedBody.mag.toFixed(2) }}</span>
       </div>
@@ -1084,11 +1090,12 @@
         <button class="btn-outline sm" @click="mapRef?.flyToBody(selectedBody)">飞往 1:1</button>
         <button class="btn-outline sm" @click="setAsCustomFrameOrigin(selectedBody)">设为原点</button>
         <button class="btn-outline sm" @click="setAsOrigin(selectedBody)">设为起点</button>
+        <button v-if="canAddWaypoint" class="btn-outline sm" :disabled="isLastRouteStop(selectedBody)" @click="pickSearchEndpoint('waypoint', selectedBody)">添加途经点</button>
         <button class="btn-primary sm" @click="setAsDest(selectedBody)">设为终点</button>
       </div>
 
       <!-- Cloudflare D1 Community Comments & Check-In Section -->
-      <div class="insp-comments-toggle" @click="commentsExpanded = !commentsExpanded">
+      <button type="button" class="insp-comments-toggle" :aria-expanded="commentsExpanded" @click="commentsExpanded = !commentsExpanded">
         <span>
           <q-icon name="forum" size="14px" class="q-mr-xs" />
           星际打卡与评论 ({{ bodyCommentStats.count }})
@@ -1097,7 +1104,7 @@
           </template>
         </span>
         <q-icon :name="commentsExpanded ? 'expand_less' : 'expand_more'" size="17px" />
-      </div>
+      </button>
 
       <div v-if="commentsExpanded" class="insp-comments-box">
         <div class="cm-compose">
@@ -1194,6 +1201,10 @@
         <q-icon name="flight_takeoff" size="16px" color="green-7" />
         <span>设为出发地 (起点)</span>
       </button>
+      <button v-if="canAddWaypoint" class="ctx-item" :disabled="isLastRouteStop(contextMenu.body)" @click="pickSearchEndpoint('waypoint', contextMenu.body)">
+        <q-icon name="add_location_alt" size="16px" color="primary" />
+        <span>{{ isLastRouteStop(contextMenu.body) ? '已在路线中' : '添加途经点' }}</span>
+      </button>
       <button class="ctx-item" @click="ctxInspectOrbit">
         <q-icon name="track_changes" size="16px" color="grey-7" />
         <span>显示轨道与星体详情</span>
@@ -1245,6 +1256,7 @@ import ShipSelectorDialog from '@/components/ShipSelectorDialog.vue';
 import StarLeaderboardDialog from '@/components/StarLeaderboardDialog.vue';
 import CommunityAccountDialog from '@/components/CommunityAccountDialog.vue';
 import SimulationCalendar from '@/components/SimulationCalendar.vue';
+import WaypointRefuelInput from '@/components/WaypointRefuelInput.vue';
 import { loadMissionCenters, loadMissionRoute, missionCenterPosition, type HistoricalMission, type MissionCenters, type MissionEvent } from '@/data/historicalMissions';
 import type { computeNBodyManeuverRoute } from '@/planning/nbody';
 import {
@@ -1278,6 +1290,7 @@ import {
 } from '@/data/solarSystem';
 import { buildExoplanetBodies, updateExoplanetBodiesAtMs } from '@/data/exoplanets';
 import { SCIFI_LANDMARKS } from '@/data/scifiSystems';
+import { createBodyCatalog } from '@/data/bodyCatalog';
 import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
 import { C_KM_S, computeShipDeltaVKmS, HAIL_MARY_CONSTANT_ACCEL, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
@@ -1305,12 +1318,16 @@ const deepSpaceBodies = ref<CelestialBody[]>([...DEEP_SPACE_LANDMARKS, ...SCIFI_
 const exoplanetBodies = ref<CelestialBody[]>([]);
 let exoHostLookup = new Map<string, CelestialBody>();
 
-const allBodies = computed<CelestialBody[]>(() => [
-  ...solarBodies.value,
-  ...exoplanetBodies.value,
-  ...deepSpaceBodies.value,
-  ...hygStars.value,
-]);
+const bodyCatalog = computed(() =>
+  createBodyCatalog({
+    solarBodies: solarBodies.value,
+    exoplanets: exoplanetBodies.value,
+    deepSpaceBodies: deepSpaceBodies.value,
+    stars: hygStars.value,
+  }),
+);
+const allBodies = computed(() => bodyCatalog.value.bodies);
+const bodiesById = computed(() => bodyCatalog.value.byId);
 
 // Pinia Store for all persisted settings, layers, ship & multi-node flight plan
 const starMapStore = useStarMapStore();
@@ -1385,7 +1402,7 @@ const currentFrameInfo = computed(
   () => REFERENCE_FRAMES.find((f) => f.id === referenceFrame.value) ?? REFERENCE_FRAMES[0]!,
 );
 const customFrameOriginBody = computed(
-  () => allBodies.value.find((b) => b.id === customFrameOriginId.value) ?? null,
+  () => bodiesById.value.get(customFrameOriginId.value) ?? null,
 );
 const currentFrameShortLabel = computed(() => {
   if (referenceFrame.value === 'body_inertial' && customFrameOriginBody.value) {
@@ -1654,7 +1671,7 @@ function jumpToPresetScale(item: QuickScaleJump) {
 // Route & Ship State (synced with Pinia store IDs!)
 const originBody = computed<CelestialBody | null>({
   get: () =>
-    allBodies.value.find((b) => b.id === originId.value) ??
+    bodiesById.value.get(originId.value) ??
     solarBodies.value.find((b) => b.id === 'earth') ??
     solarBodies.value[0] ??
     null,
@@ -1665,7 +1682,7 @@ const originBody = computed<CelestialBody | null>({
 
 const destBody = computed<CelestialBody | null>({
   get: () =>
-    allBodies.value.find((b) => b.id === destId.value) ??
+    bodiesById.value.get(destId.value) ??
     solarBodies.value.find((b) => b.id === 'mars') ??
     null,
   set: (b) => {
@@ -1817,7 +1834,7 @@ const waypointRefuelAvailable = computed(() =>
 );
 const resolvedWaypoints = computed(() => {
   if (waypoints.value.length === 0) return [];
-  const byId = new Map(allBodies.value.map((body) => [body.id, body]));
+  const byId = bodiesById.value;
   return waypoints.value.flatMap((stop, index) => {
     const body = byId.get(stop.bodyId);
     return body ? [{ ...stop, body, index }] : [];
@@ -1840,15 +1857,6 @@ function moveWaypoint(index: number, offset: -1 | 1) {
 
 function removeWaypoint(index: number) {
   waypoints.value = waypoints.value.filter((_, current) => current !== index);
-}
-
-function setWaypointRefuel(index: number, event: Event) {
-  const input = event.target as HTMLInputElement;
-  const value = input.valueAsNumber;
-  const tons = Number.isFinite(value) && value > 0 ? value : 0;
-  const stop = waypoints.value[index];
-  if (stop) stop.refuelTons = tons;
-  input.value = tons ? String(tons) : '';
 }
 
 // Always anchor planning launch epoch to current bottom clock time (simEpochMs),
@@ -2266,14 +2274,14 @@ function applyRouteFromUrl(): boolean {
   }
 
   const fromId = params.get('from');
-  if (fromId && allBodies.value.some((b) => b.id === fromId)) {
+  if (fromId && bodiesById.value.has(fromId)) {
     originId.value = fromId;
   }
   const toId = params.get('to');
-  if (toId && allBodies.value.some((b) => b.id === toId)) {
+  if (toId && bodiesById.value.has(toId)) {
     destId.value = toId;
   }
-  const availableIds = new Set(allBodies.value.map((body) => body.id));
+  const availableIds = bodiesById.value;
   waypoints.value = params.getAll('via').flatMap((bodyId, index) => {
     if (!availableIds.has(bodyId)) return [];
     const tons = Number(params.get(`fuel${index}`));
@@ -2292,7 +2300,7 @@ function applyRouteFromUrl(): boolean {
     referenceFrame.value = frameParam;
   }
   const forigParam = params.get('forig');
-  if (forigParam && allBodies.value.some((b) => b.id === forigParam)) {
+  if (forigParam && bodiesById.value.has(forigParam)) {
     customFrameOriginId.value = forigParam;
   }
   if (params.get('view') === '2d') viewMode.value = '2d';
@@ -2333,46 +2341,51 @@ function applyRouteFromUrl(): boolean {
 }
 
 // Search & Filtering
-const searchResults = computed<CelestialBody[]>(() => {
-  const q = searchQuery.value.trim().toLowerCase();
-  if (!q) {
-    return allBodies.value.filter((b) => b.featured).slice(0, 12);
-  }
-  const matches: CelestialBody[] = [];
-  for (const b of allBodies.value) {
-    if (
-      b.id === q ||
-      b.zh.toLowerCase().includes(q) ||
-      b.name.toLowerCase().includes(q) ||
-      (b.con && b.con.toLowerCase().includes(q)) ||
-      (b.note && b.note.toLowerCase().includes(q))
-    ) {
-      matches.push(b);
-      if (matches.length >= 16) break;
-    }
-  }
-  return matches;
-});
+const searchResults = computed(() => bodyCatalog.value.search(searchQuery.value));
+
+function bodyLocation(body: CelestialBody): string {
+  const parent = body.orbit && bodiesById.value.get(body.orbit.parentId);
+  const distance = `距太阳 ${formatDistanceLy(body.distLy)}`;
+  if (parent) return `环绕 ${parent.zh} · ${distance}`;
+  return body.con ? `${body.con} · ${distance}` : distance;
+}
+
+function clearSearch() {
+  searchQuery.value = '';
+  searchOpen.value = true;
+  searchInput.value?.focus();
+}
+
+function openFirstSearchResult() {
+  const first = searchResults.value[0];
+  if (searchQuery.value.trim() && first) pickSearchResult(first);
+}
 
 function pickSearchResult(body: CelestialBody) {
-  searchOpen.value = false;
-  searchQuery.value = '';
-  if (compactLayout.value) searchInput.value?.blur();
   if (pickingTarget.value) {
     pickSearchEndpoint(pickingTarget.value, body);
   } else {
-    selectedBody.value = body;
-    mapRef.value?.flyToBody(body);
+    openSearchPlace(body);
   }
 }
 
+function openSearchPlace(body: CelestialBody, showReviews = false) {
+  searchOpen.value = false;
+  searchInput.value?.blur();
+  onSelectBody(body);
+  commentsExpanded.value = showReviews;
+  mapRef.value?.flyToBody(body);
+}
+
 function pickSearchEndpoint(target: RoutePointKind, body: CelestialBody) {
+  if (target === 'waypoint' && (!canAddWaypoint.value || isLastRouteStop(body))) return;
   if (target === 'origin') setAsOrigin(body);
   else if (target === 'destination') setAsDest(body);
   else {
-    const previousId = waypoints.value.at(-1)?.bodyId ?? originId.value;
-    if (body.id !== previousId) waypoints.value = [...waypoints.value, { bodyId: body.id, refuelTons: 0 }];
+    waypoints.value = [...waypoints.value, { bodyId: body.id, refuelTons: 0 }];
+    panelCollapsed.value = false;
   }
+  contextMenu.value = null;
   pickingTarget.value = null;
   searchQuery.value = '';
   searchOpen.value = false;
@@ -2380,6 +2393,12 @@ function pickSearchEndpoint(target: RoutePointKind, body: CelestialBody) {
     searchInput.value?.blur();
     mobilePlannerOpen.value = true;
   }
+}
+
+const canAddWaypoint = computed(() => propulsionMode.value !== 'nbody_maneuver' && !isNavigating.value && !historicalRoute.value);
+
+function isLastRouteStop(body: CelestialBody): boolean {
+  return body.id === (waypoints.value.at(-1)?.bodyId ?? originId.value) || body.id === destId.value;
 }
 
 // KSP-style right-click context menu state
@@ -2578,14 +2597,14 @@ onMounted(() => {
 });
 
 function onLeaderboardFlyTo(bodyId: string) {
-  const b = allBodies.value.find((x) => x.id === bodyId);
+  const b = bodiesById.value.get(bodyId);
   if (!b) return;
   selectedBody.value = b;
   mapRef.value?.flyToBody(b);
 }
 
 function onLeaderboardRouteTo(bodyId: string) {
-  const b = allBodies.value.find((x) => x.id === bodyId);
+  const b = bodiesById.value.get(bodyId);
   if (!b) return;
   setAsDest(b);
   setTimeout(() => mapRef.value?.focusCameraOnRoute(), 80);
@@ -2657,6 +2676,8 @@ interface RoutePreset {
   shipId: string;
   mode: PropulsionMode;
   frame?: ReferenceFrameId;
+  waypoints?: { bodyId: string; refuelTons: number }[];
+  coastSpeedKmS?: number;
 }
 
 const routePresets: RoutePreset[] = [
@@ -2693,6 +2714,16 @@ const routePresets: RoutePreset[] = [
     frame: 'heliocentric_ecliptic',
   },
   {
+    label: '挽救计划 · 洛基母星',
+    originMatch: 'earth',
+    destMatch: 'erid-hailmary',
+    shipId: 'hail-mary',
+    mode: 'accel_coast_decel',
+    frame: 'heliocentric_ecliptic',
+    waypoints: [{ bodyId: 'adrian-hailmary', refuelTons: 2000 }],
+    coastSpeedKmS: 0.89 * C_KM_S,
+  },
+  {
     label: '星际穿越 · 米勒星球',
     originMatch: 'earth',
     destMatch: 'miller-planet',
@@ -2727,16 +2758,11 @@ const routePresets: RoutePreset[] = [
 ];
 
 function findBodyByKey(key: string): CelestialBody | undefined {
-  const low = key.toLowerCase();
-  return (
-    allBodies.value.find((b) => b.id.toLowerCase() === low) ||
-    allBodies.value.find((b) => b.name.toLowerCase().includes(low)) ||
-    allBodies.value.find((b) => b.zh.toLowerCase().includes(low))
-  );
+  return bodiesById.value.get(key.toLowerCase()) ?? bodyCatalog.value.search(key)[0];
 }
 
 function applyPreset(p: RoutePreset) {
-  waypoints.value = [];
+  waypoints.value = p.waypoints?.map((stop) => ({ ...stop })) ?? [];
   const o = findBodyByKey(p.originMatch);
   const d = findBodyByKey(p.destMatch);
   const s = SHIP_ROSTER.find((x) => x.id === p.shipId);
@@ -2753,6 +2779,7 @@ function applyPreset(p: RoutePreset) {
     }
   }
   propulsionMode.value = p.mode;
+  if (p.mode === 'accel_coast_decel') coastSpeedKmS.value = p.coastSpeedKmS ?? 0;
   if (p.mode === 'wormhole') showWormholes.value = true;
   if (p.frame) referenceFrame.value = p.frame;
   planEpochMs.value = simEpochMs.value;
@@ -2866,7 +2893,7 @@ onMounted(async () => {
       rawText = await res.text();
     }
     updateBootSplash(78, '正在解析星表与构建银河系 / 科幻星系模型...');
-    const json = JSON.parse(rawText) as { format?: string; stars: Array<HygTuple | HygStarRaw> };
+    const json = JSON.parse(rawText) as { format?: string; aliases?: Record<number, string[]>; stars: Array<HygTuple | HygStarRaw> };
     const realHyg: CelestialBody[] = [];
 
     if (json.format === 'tuple') {
@@ -2878,6 +2905,7 @@ onMounted(async () => {
           id: `hyg-${t[0]}`,
           name: t[1],
           zh: t[2] || t[1],
+          aliases: json.aliases?.[t[0]],
           category: t[9] <= 55 ? 'nearby_star' : 'bright_star',
           note: t[3] || undefined,
           con: t[4] || undefined,
@@ -3052,7 +3080,13 @@ watch(
   }
 }
 
+.search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
 .clear-btn {
+  border: 0;
+  background: transparent;
   color: #9ca3af;
   cursor: pointer;
 }
@@ -3090,70 +3124,103 @@ watch(
 }
 
 .search-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 7px;
-  cursor: pointer;
+  padding: 4px 6px 8px;
+  border-bottom: 1px solid #e2e8f0;
 
-  &:hover {
-    background: #f3f4f6;
+  &:last-child {
+    border-bottom: 0;
   }
 }
 
+.search-empty {
+  padding: 16px;
+  color: #475569;
+  font-size: 13px;
+}
+
 .row-dot {
-  width: 8px;
+  flex: 0 0 8px;
   height: 8px;
+  margin-top: 6px;
   border-radius: 50%;
-  flex-shrink: 0;
 }
 
 .row-main {
-  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  gap: 9px;
+  padding: 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: #f1f5f9;
+  }
+}
+
+.row-info {
+  display: grid;
+  gap: 2px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .row-name {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 650;
   color: #111827;
-  white-space: nowrap;
+}
+
+.row-en,
+.row-meta,
+.row-note {
+  font-size: 12px;
+  color: #475569;
+}
+
+.row-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.row-en {
-  font-size: 11.5px;
-  color: #6b7280;
-  margin-left: 4px;
-}
-
-.row-meta {
-  font-size: 11.5px;
-  color: #9ca3af;
 }
 
 .row-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+  padding-left: 25px;
 }
 
-.mini-tag {
-  border: none;
-  width: 24px;
-  height: 22px;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #ffffff;
+.result-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  min-height: 32px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #334155;
+  background: #f1f5f9;
   cursor: pointer;
 
-  &.origin {
-    background: #10b981;
+  &:hover {
+    background: #e2e8f0;
   }
-  &.dest {
-    background: #ef4444;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  &.active {
+    color: #92400e;
+    background: #fef3c7;
   }
 }
 
@@ -4376,8 +4443,12 @@ watch(
 
 .insp-comments-toggle {
   margin-top: 10px;
-  padding-top: 8px;
+  width: 100%;
+  padding: 8px 0 0;
+  border: 0;
   border-top: 1px solid #e2e8f0;
+  background: transparent;
+  text-align: left;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4740,7 +4811,7 @@ watch(
     min-height: 50px;
   }
 
-  .mini-tag,
+  .result-action,
   .collapse-btn {
     min-width: 44px;
     min-height: 44px;
