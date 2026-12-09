@@ -48,6 +48,8 @@ export interface StarMapSettingsState {
   relativisticView: boolean;
   cockpitView: boolean;
   timeWarpSecPerSec: number;
+  favoriteBodyIds: string[];
+  commentAuthor: string;
 }
 
 function getDefaultState(): StarMapSettingsState {
@@ -98,6 +100,8 @@ function getDefaultState(): StarMapSettingsState {
     relativisticView: true,
     cockpitView: false,
     timeWarpSecPerSec: 86400,
+    favoriteBodyIds: [],
+    commentAuthor: '',
   };
 }
 

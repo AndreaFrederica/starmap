@@ -730,6 +730,16 @@
     <div class="right-map-tools">
       <button
         class="tool-item"
+        :class="{ active: leaderboardOpen }"
+        title="扫星榜 · 热门目的地 · 收藏 · 最新打卡"
+        @click="leaderboardOpen = true"
+      >
+        <q-icon name="emoji_events" size="18px" color="amber-8" />
+        <span>榜单</span>
+      </button>
+      <div class="tool-divider" />
+      <button
+        class="tool-item"
         :class="{ active: viewMode === '2d' }"
         :title="viewMode === '2d' ? '当前 2D 俯视平面模式，点击切回 3D' : '当前 3D 自由视角，点击切换 2D 平面地图'"
         @click="viewMode = viewMode === '3d' ? '2d' : '3d'"
@@ -865,9 +875,27 @@
           <div class="insp-name">{{ selectedBody.zh }}</div>
           <div v-if="selectedBody.zh !== selectedBody.name" class="insp-en">{{ selectedBody.name }}</div>
         </div>
-        <button class="close-x" @click="selectedBody = null">
-          <q-icon name="close" size="18px" />
-        </button>
+        <div class="insp-head-actions">
+          <button
+            class="insp-icon-btn"
+            :class="{ active: isFavorite(selectedBody.id) }"
+            :title="isFavorite(selectedBody.id) ? '取消收藏' : '收藏此天体'"
+            @click="toggleFavorite(selectedBody.id)"
+          >
+            <q-icon :name="isFavorite(selectedBody.id) ? 'star' : 'star_border'" size="17px" />
+          </button>
+          <button
+            class="insp-icon-btn like-btn"
+            title="点赞这个天体（计入扫星榜）"
+            @click="likeSelectedBody"
+          >
+            <q-icon name="thumb_up" size="15px" />
+            <span v-if="selectedBodyLikes > 0">{{ selectedBodyLikes }}</span>
+          </button>
+          <button class="close-x" @click="selectedBody = null">
+            <q-icon name="close" size="18px" />
+          </button>
+        </div>
       </div>
       <div v-if="selectedBody.note" class="insp-note">{{ selectedBody.note }}</div>
       <div class="insp-tags">
@@ -884,6 +912,77 @@
         <button class="btn-outline sm" @click="setAsCustomFrameOrigin(selectedBody)">设为原点</button>
         <button class="btn-outline sm" @click="setAsOrigin(selectedBody)">设为起点</button>
         <button class="btn-primary sm" @click="setAsDest(selectedBody)">设为终点</button>
+      </div>
+
+      <!-- Cloudflare D1 Community Comments & Check-In Section -->
+      <div class="insp-comments-toggle" @click="commentsExpanded = !commentsExpanded">
+        <span>
+          <q-icon name="forum" size="14px" class="q-mr-xs" />
+          星际打卡与评论 ({{ bodyCommentStats.count }})
+          <template v-if="bodyCommentStats.count > 0">
+            · ★ {{ bodyCommentStats.avgRating.toFixed(1) }}
+          </template>
+        </span>
+        <q-icon :name="commentsExpanded ? 'expand_less' : 'expand_more'" size="17px" />
+      </div>
+
+      <div v-if="commentsExpanded" class="insp-comments-box">
+        <div class="cm-compose">
+          <div class="cm-compose-top">
+            <input
+              v-model="commentAuthor"
+              class="cm-input-author"
+              placeholder="宇航员昵称 (可选)"
+              maxlength="24"
+            />
+            <div class="cm-stars" title="星际打卡评分">
+              <button
+                v-for="s in 5"
+                :key="s"
+                class="cm-star-btn"
+                :class="{ on: s <= commentDraftRating }"
+                @click="commentDraftRating = s"
+              >
+                ★
+              </button>
+            </div>
+          </div>
+          <div class="cm-compose-row">
+            <input
+              v-model="commentDraftText"
+              class="cm-input-text"
+              :placeholder="`在 ${selectedBody.zh} 留下打卡评论...`"
+              maxlength="300"
+              @keyup.enter="submitBodyComment"
+            />
+            <button
+              class="btn-primary sm"
+              :disabled="commentSubmitting || !commentDraftText.trim()"
+              @click="submitBodyComment"
+            >
+              {{ commentSubmitting ? '...' : '发布' }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="commentsLoading" class="cm-empty">正在加载 D1 评论...</div>
+        <div v-else-if="bodyComments.length === 0" class="cm-empty">
+          还没有人在此打卡，写下第一条星际留言吧！
+        </div>
+        <div v-else class="cm-list">
+          <div v-for="c in bodyComments" :key="c.id" class="cm-item">
+            <div class="cm-item-head">
+              <strong>{{ c.author }}</strong>
+              <span class="cm-item-stars">{{ '★'.repeat(c.rating) }}</span>
+              <span v-if="c.ship_name" class="cm-item-ship">🚀 {{ c.ship_name }}</span>
+              <button class="cm-like-btn" @click="upvoteComment(c)">
+                <q-icon name="thumb_up_off_alt" size="12px" />
+                <span>{{ c.likes }}</span>
+              </button>
+            </div>
+            <div class="cm-item-body">{{ c.content }}</div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -921,6 +1020,10 @@
         <q-icon name="my_location" size="16px" color="deep-purple-6" />
         <span>设为惯性坐标系原点 (0,0,0)</span>
       </button>
+      <button class="ctx-item" @click="ctxToggleFavorite">
+        <q-icon :name="isFavorite(contextMenu.body.id) ? 'star' : 'star_border'" size="16px" color="amber-8" />
+        <span>{{ isFavorite(contextMenu.body.id) ? '取消收藏' : '收藏此天体' }}</span>
+      </button>
 
       <template v-if="contextFrameShortcut">
         <div class="ctx-divider" />
@@ -938,6 +1041,16 @@
       :selected-ship-id="selectedShip.id"
       @select="onSelectShip"
     />
+
+    <!-- Star Leaderboard, Favorites & Recent Check-ins Drawer (Cloudflare D1) -->
+    <StarLeaderboardDialog
+      v-model="leaderboardOpen"
+      :all-bodies="allBodies"
+      :favorite-ids="favoriteBodyIds"
+      @fly-to="onLeaderboardFlyTo"
+      @route-to="onLeaderboardRouteTo"
+      @toggle-favorite="toggleFavorite"
+    />
   </q-page>
 </template>
 
@@ -946,6 +1059,15 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia';
 import StarMap3D, { type CameraTelemetry } from '@/components/StarMap3D.vue';
 import ShipSelectorDialog from '@/components/ShipSelectorDialog.vue';
+import StarLeaderboardDialog from '@/components/StarLeaderboardDialog.vue';
+import {
+  fetchBodyComments,
+  fetchBodyStat,
+  hitBodyStat,
+  likeBodyComment,
+  postBodyComment,
+  type BodyComment,
+} from '@/services/communityApi';
 import { useStarMapStore } from '@/stores/starmap-store';
 import type {
   BodyCategory,
@@ -1044,6 +1166,8 @@ const {
   relativisticView,
   cockpitView,
   timeWarpSecPerSec,
+  favoriteBodyIds,
+  commentAuthor,
 } = storeToRefs(starMapStore);
 
 const cameraTelemetry = ref<CameraTelemetry>({
@@ -1205,6 +1329,15 @@ const selectedShip = computed<ShipSpec>({
   },
 });
 const shipDialogOpen = ref(false);
+const leaderboardOpen = ref(false);
+const commentsExpanded = ref(false);
+const commentsLoading = ref(false);
+const commentSubmitting = ref(false);
+const commentDraftText = ref('');
+const commentDraftRating = ref(5);
+const bodyComments = ref<BodyComment[]>([]);
+const bodyCommentStats = ref({ count: 0, avgRating: 0 });
+const selectedBodyLikes = ref(0);
 
 let nextNodeUid = 10;
 
@@ -1446,6 +1579,13 @@ function startNavigation() {
   flightProgress.value = 0;
   lastSpokenStepIdx = -1;
   cockpitView.value = lockedRoute.peakBeta > 0.05;
+  // Record destination popularity hit to Cloudflare D1 leaderboard
+  void hitBodyStat({
+    bodyId: lockedRoute.destination.id,
+    bodyName: lockedRoute.destination.zh,
+    category: lockedRoute.destination.category,
+    kind: 'nav',
+  });
   if (!cockpitView.value) {
     void nextTick(() => mapRef.value?.focusCameraOnRoute(followShipNav.value ? 0.6 : 1.0));
   }
@@ -1763,6 +1903,125 @@ function ctxSetFrameOrigin() {
   setAsCustomFrameOrigin(contextMenu.value.body);
   contextMenu.value = null;
 }
+
+function isFavorite(bodyId: string): boolean {
+  return favoriteBodyIds.value.includes(bodyId);
+}
+
+function toggleFavorite(bodyId: string) {
+  if (favoriteBodyIds.value.includes(bodyId)) {
+    favoriteBodyIds.value = favoriteBodyIds.value.filter((id) => id !== bodyId);
+  } else {
+    favoriteBodyIds.value = [bodyId, ...favoriteBodyIds.value];
+  }
+}
+
+function ctxToggleFavorite() {
+  if (!contextMenu.value) return;
+  toggleFavorite(contextMenu.value.body.id);
+  contextMenu.value = null;
+}
+
+async function loadSelectedBodyCommunity(body: CelestialBody) {
+  commentsLoading.value = true;
+  selectedBodyLikes.value = 0;
+  try {
+    const [res, stat] = await Promise.all([
+      fetchBodyComments(body.id, 30),
+      fetchBodyStat(body.id),
+    ]);
+    if (selectedBody.value?.id === body.id) {
+      bodyComments.value = res.comments;
+      bodyCommentStats.value = res.stats;
+      selectedBodyLikes.value = stat?.like_count ?? 0;
+    }
+  } catch {
+    bodyComments.value = [];
+    bodyCommentStats.value = { count: 0, avgRating: 0 };
+  } finally {
+    commentsLoading.value = false;
+  }
+}
+
+async function likeSelectedBody() {
+  if (!selectedBody.value) return;
+  selectedBodyLikes.value += 1;
+  const updated = await hitBodyStat({
+    bodyId: selectedBody.value.id,
+    bodyName: selectedBody.value.zh,
+    category: selectedBody.value.category,
+    kind: 'like',
+  });
+  if (updated) {
+    selectedBodyLikes.value = updated.like_count;
+  }
+}
+
+async function submitBodyComment() {
+  if (!selectedBody.value || !commentDraftText.value.trim() || commentSubmitting.value) return;
+  commentSubmitting.value = true;
+  try {
+    const created = await postBodyComment({
+      bodyId: selectedBody.value.id,
+      bodyName: selectedBody.value.zh,
+      author: commentAuthor.value.trim() || '匿名宇航员',
+      shipName: selectedShip.value.zh.split(/[（(]/)[0]?.trim() || selectedShip.value.zh,
+      rating: commentDraftRating.value,
+      content: commentDraftText.value.trim(),
+    });
+    bodyComments.value = [created, ...bodyComments.value];
+    const nextCount = bodyCommentStats.value.count + 1;
+    const prevSum = bodyCommentStats.value.avgRating * bodyCommentStats.value.count;
+    bodyCommentStats.value = {
+      count: nextCount,
+      avgRating: (prevSum + created.rating) / nextCount,
+    };
+    commentDraftText.value = '';
+  } catch (err) {
+    console.error('Failed to post comment:', err);
+  } finally {
+    commentSubmitting.value = false;
+  }
+}
+
+async function upvoteComment(c: BodyComment) {
+  c.likes += 1;
+  try {
+    c.likes = await likeBodyComment(c.id);
+  } catch {
+    // keep optimistic increment
+  }
+}
+
+function onLeaderboardFlyTo(bodyId: string) {
+  const b = allBodies.value.find((x) => x.id === bodyId);
+  if (!b) return;
+  selectedBody.value = b;
+  mapRef.value?.flyToBody(b);
+}
+
+function onLeaderboardRouteTo(bodyId: string) {
+  const b = allBodies.value.find((x) => x.id === bodyId);
+  if (!b) return;
+  setAsDest(b);
+  setTimeout(() => mapRef.value?.focusCameraOnRoute(), 80);
+}
+
+watch(selectedBody, (b) => {
+  if (!b) {
+    bodyComments.value = [];
+    bodyCommentStats.value = { count: 0, avgRating: 0 };
+    selectedBodyLikes.value = 0;
+    return;
+  }
+  void loadSelectedBodyCommunity(b);
+  void hitBodyStat({
+    bodyId: b.id,
+    bodyName: b.zh,
+    category: b.category,
+    kind: 'view',
+  });
+});
 
 function onSelectBody(body: CelestialBody) {
   selectedBody.value = body;
@@ -3354,6 +3613,197 @@ watch(
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 8px;
+}
+
+.insp-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.insp-icon-btn {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: all 0.14s;
+
+  &:hover {
+    background: #eff6ff;
+    color: #1677ff;
+    border-color: #bfdbfe;
+  }
+
+  &.active {
+    background: #fef3c7;
+    color: #d97706;
+    border-color: #fcd34d;
+  }
+}
+
+.insp-comments-toggle {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+
+  &:hover {
+    color: #1677ff;
+  }
+}
+
+.insp-comments-box {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cm-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cm-compose-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cm-input-author {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  outline: none;
+  color: #0f172a;
+  background: #f8fafc;
+}
+
+.cm-stars {
+  display: flex;
+  gap: 2px;
+}
+
+.cm-star-btn {
+  border: none;
+  background: transparent;
+  padding: 0 1px;
+  font-size: 14px;
+  color: #cbd5e1;
+  cursor: pointer;
+
+  &.on {
+    color: #f59e0b;
+  }
+}
+
+.cm-compose-row {
+  display: flex;
+  gap: 6px;
+}
+
+.cm-input-text {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+  outline: none;
+  color: #0f172a;
+  background: #ffffff;
+
+  &:focus {
+    border-color: #1677ff;
+  }
+}
+
+.cm-empty {
+  font-size: 11.5px;
+  color: #94a3b8;
+  text-align: center;
+  padding: 8px 0;
+}
+
+.cm-list {
+  max-height: 170px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cm-item {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+}
+
+.cm-item-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #475569;
+  margin-bottom: 3px;
+}
+
+.cm-item-stars {
+  color: #f59e0b;
+  font-size: 10px;
+}
+
+.cm-item-ship {
+  color: #0284c7;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 110px;
+}
+
+.cm-like-btn {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+
+  &:hover {
+    color: #1677ff;
+  }
+}
+
+.cm-item-body {
+  font-size: 12px;
+  color: #1e293b;
+  line-height: 1.4;
+  word-break: break-word;
 }
 
 .insp-name {
