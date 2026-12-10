@@ -280,7 +280,9 @@ export function computeHohmannRoute(
         : origin.orbit?.parentId && origin.orbit.parentId === destination.orbit?.parentId
           ? origin.orbit.parentId
           : 'sol';
-  const center = [origin, destination, ...allBodies].find((body) => body.id === centerId);
+  const center = origin.id === centerId ? origin
+    : destination.id === centerId ? destination
+      : allBodies.find((body) => body.id === centerId);
   const mu = centerId === 'sol' ? MU_SUN_KM3_S2 : center?.orbit?.muKm3S2;
   const centerRadiusKm = centerId === 'sol' ? 696_340 : center?.orbit?.radiusKm;
   if (!mu || !centerRadiusKm) return unavailable('缺少中心天体质量或半径。');

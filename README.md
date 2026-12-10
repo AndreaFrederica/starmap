@@ -22,6 +22,7 @@
 
 ### 2. 真实系外行星、本星系群与经典科幻宇宙
 - **真实系外行星与本星系群**：TRAPPIST-1 七行星系、比邻星 b/d、天仓五 e/f、Kepler-186f、Kepler-22b、K2-18 b、LHS 1140 b；大/小麦哲伦云、仙女座星系 M31、三角座星系 M33、M87 等本星系群及河外星系，并支持银河系公转轨道与矮星系晕轨道可视化。
+- **深空目录**覆盖 M1–M110，并收录 9,765 个具有红移的 OpenNGC 河外星系。批量星系采用 \(D \approx cz/H_0\) 估算距离，取 \(H_0 = 70\) km/s/Mpc，范围为 \(0.003 \le z \le 0.1\)。梅西耶距离采用目录估计，区间取中点，已有天体沿用星图原坐标。M102 采用纺锤星系 NGC 5866 的识别方案。[OpenNGC，Mattia Verga，CC BY-SA 4.0](https://github.com/mattiaverga/OpenNGC) · [梅西耶天体距离表，CC BY-SA 4.0](https://en.wikipedia.org/wiki/Messier_object#Objects) · [许可证](https://creativecommons.org/licenses/by-sa/4.0/)
 - **经典科幻与游戏星系**：
   - 《挽救计划》阿德里安（天仓五 / 波江座 40）
   - 《星际穿越》卡冈图雅黑洞（米勒 / 曼恩 / 埃德蒙兹行星）

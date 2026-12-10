@@ -14,6 +14,8 @@ export type BodyCategory =
   | 'scifi_galaxy'
   | 'black_hole'
   | 'nebula'
+  | 'galaxy'
+  | 'star_cluster'
   | 'local_group'
   | 'wormhole';
 
@@ -25,10 +27,10 @@ export interface CelestialBody {
   messier?: {
     number: number;
     type: string;
-    imageUrl: string;
-    sourceUrl: string;
-    credit: string;
-    displayWidthLy: number;
+    imageUrl?: string;
+    sourceUrl?: string;
+    credit?: string;
+    displayWidthLy?: number;
   };
   category: BodyCategory;
   note?: string | undefined;

@@ -498,6 +498,7 @@ const galaxyCloudGroup = new THREE.Group();
 const galaxyClouds: Array<{ center: Vec3; points: THREE.Points }> = [];
 const galaxyBasis = new THREE.Matrix4();
 const galaxyPosition = new THREE.Vector3();
+let catalogGalaxyPoints: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> | undefined;
 
 // Dynamic grid, wormholes, route, selected-body Principia orbit
 const gridGroup = new THREE.Group();
@@ -946,7 +947,23 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
     }
   }
 
-  // 3. Check ALL 7,386 real HYG stars (frustum-culled!)
+  if (catalogGalaxyPoints?.visible) {
+    const positions = catalogGalaxyPoints.geometry.getAttribute('position');
+    for (let i = 0; i < positions.count; i++) {
+      tmp.fromBufferAttribute(positions, i).applyMatrix4(catalogGalaxyPoints.matrixWorld);
+      if (!frustum.containsPoint(tmp)) continue;
+      tmp.project(camera);
+      const dx = (tmp.x * 0.5 + 0.5) * w - mx;
+      const dy = (-tmp.y * 0.5 + 0.5) * h - my;
+      const distance = Math.hypot(dx, dy);
+      if (distance < bestScore) {
+        bestScore = distance;
+        best = props.catalog.galaxies[i]!;
+      }
+    }
+  }
+
+  // Check the HYG star field using its cached reference-frame positions.
   const stars = props.catalog.stars;
   for (let i = 0; i < stars.length; i++) {
     const f = starFrameCache[i];
@@ -982,7 +999,7 @@ function flyToBody(body: CelestialBody) {
   lockSettled = false;
   desiredTargetIcrsLy = [...body.posLy];
 
-  if (body.messier) {
+  if (body.messier?.displayWidthLy) {
     desiredCamDistLy = body.messier.displayWidthLy * 1.6;
   } else if (body.id === 'sol') {
     desiredCamDistLy = 0.000045; // ~2.8 AU inner solar system view
@@ -1000,6 +1017,8 @@ function flyToBody(body: CelestialBody) {
     // Fly right down to 4.8x true planetary radius!
     const radiusLy = body.orbit.radiusKm / LY_IN_KM;
     desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, radiusLy * 4.8);
+  } else if (body.category === 'galaxy') {
+    desiredCamDistLy = Math.max(10_000, Math.min(4_000_000, body.distLy * 0.1));
   } else if (body.category === 'scifi_galaxy') {
     desiredCamDistLy = 85_000;
   } else if (body.category === 'local_group') {
@@ -1225,8 +1244,9 @@ function buildSolarSystemNodes() {
     const radiusKm = body.id === 'sol' ? 696_340 : (body.orbit?.radiusKm ?? 3000);
     const group = new THREE.Group();
 
-    const sphereGeom = new THREE.SphereGeometry(1, 48, 36);
-    const tex = loadRealTexture(body.id, () => getPlanetTexture(body.id));
+    const isMoon = body.category === 'moon';
+    const sphereGeom = new THREE.SphereGeometry(1, isMoon ? 24 : 48, isMoon ? 18 : 36);
+    const tex = loadRealTexture(body.id, () => getPlanetTexture(isMoon ? 'moon' : body.id));
 
     let sphereMat: THREE.Material;
     if (body.id === 'sol') {
@@ -1315,13 +1335,13 @@ function buildSolarSystemNodes() {
       group.add(corona);
     }
 
-    // Precompute heliocentric orbit sample points in ICRS ly
+    // Store the orbit in ICRS light-years relative to its parent.
     let orbitLine: THREE.Line | undefined;
     let orbitPointsLy: Vec3[] | undefined;
-    if (body.orbit && body.orbit.parentId === 'sol') {
+    if (body.orbit) {
       orbitPointsLy = [];
-      const steps = 128;
-      const now = Date.now();
+      const steps = isMoon ? 64 : 128;
+      const now = props.simEpochMs;
       const periodMs = body.orbit.periodYears * 365.25 * 86400 * 1000;
       for (let i = 0; i <= steps; i++) {
         const { posLy } = computeOrbitPositionLy(body.orbit, new Date(now + (i / steps) * periodMs));
@@ -1711,6 +1731,7 @@ function updateGalaxyClouds(unitLy: number) {
   if (!milkyWayPoints || !milkyWayMat) return;
   milkyWayPoints.visible = camDistLy > 350 && camDistLy < 2.5e7;
   galaxyCloudGroup.visible = camDistLy > 15_000;
+  if (catalogGalaxyPoints) catalogGalaxyPoints.visible = camDistLy >= 8_000_000;
   if (!milkyWayPoints.visible && !galaxyCloudGroup.visible) return;
 
   // Each reference frame is affine at a given epoch. Move the whole point cloud with its
@@ -1727,6 +1748,11 @@ function updateGalaxyClouds(unitLy: number) {
     (origin[1] - x[1]) / unitLy, (origin[1] - y[1]) / unitLy, (origin[1] - z[1]) / unitLy, 0,
     0, 0, 0, 1,
   );
+  if (catalogGalaxyPoints?.visible) {
+    frameLyToScene(origin, unitLy, galaxyPosition);
+    catalogGalaxyPoints.matrix.copy(galaxyBasis).setPosition(galaxyPosition);
+    catalogGalaxyPoints.matrixWorldNeedsUpdate = true;
+  }
 
   if (milkyWayPoints.visible) {
     milkyWayMat.opacity = Math.min(0.68, (camDistLy - 350) / 3500);
@@ -1743,6 +1769,35 @@ function updateGalaxyClouds(unitLy: number) {
   }
 }
 
+function rebuildCatalogGalaxyPoints() {
+  if (!scene) return;
+  if (catalogGalaxyPoints) {
+    scene.remove(catalogGalaxyPoints);
+    catalogGalaxyPoints.geometry.dispose();
+    catalogGalaxyPoints.material.dispose();
+    catalogGalaxyPoints = undefined;
+  }
+  if (props.catalog.galaxies.length === 0) return;
+
+  const positions = new Float32Array(props.catalog.galaxies.length * 3);
+  for (const [index, galaxy] of props.catalog.galaxies.entries()) {
+    positions.set(galaxy.posLy, index * 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  catalogGalaxyPoints = new THREE.Points(geometry, new THREE.PointsMaterial({
+    color: '#a5b4fc',
+    size: 2.4,
+    sizeAttenuation: false,
+    map: getCrispStarTexture(),
+    transparent: true,
+    opacity: 0.75,
+    depthWrite: false,
+  }));
+  catalogGalaxyPoints.matrixAutoUpdate = false;
+  scene.add(catalogGalaxyPoints);
+}
+
 /**
  * Update Solar System True 1:1 Scale Meshes + Automatic Frustum & Angular-Size LOD Culling!
  */
@@ -1755,7 +1810,7 @@ function updateSolarSystemFrame(unitLy: number, dt: number): { visible: number; 
 
   const showSolarRange = camDistLy < 0.08; // Beyond ~5,000 AU, cull all planetary 3D meshes!
   const showOrbitRange = props.showOrbits && camDistLy > 0.0000015 && camDistLy < 0.03;
-  orbitsGroup.visible = showOrbitRange;
+  orbitsGroup.visible = props.showOrbits && camDistLy < 0.03;
 
   const tmpPos = new THREE.Vector3();
   const sphereBound = new THREE.Sphere();
@@ -1797,7 +1852,22 @@ function updateSolarSystemFrame(unitLy: number, dt: number): { visible: number; 
 
     // Update orbital ellipses only when in orbit-visible scale range
     // Note: In inertial/rotating Principia frames, each sample point is evaluated at its own future timestamp!
-    if (showOrbitRange && node.orbitLine && node.orbitPointsLy && node.body.orbit) {
+    if (orbitsGroup.visible && node.orbitLine && node.orbitPointsLy && node.body.orbit) {
+      const orbit = node.body.orbit;
+      const parent = orbit.parentId === 'sol' ? null : props.catalog.byId.get(orbit.parentId);
+      if (parent) {
+        icrsToScene(parent.posLy, unitLy, tmpPos);
+        const sceneRadius = (orbit.aAU * AU_IN_LY * (1 + orbit.e)) / unitLy;
+        const centerDistance = camera ? tmpPos.distanceTo(camera.position) : CAM_SCENE_RADIUS;
+        sphereBound.set(tmpPos, sceneRadius);
+        node.orbitLine.visible =
+          (sceneRadius / Math.max(0.001, centerDistance)) * pxPerRad >= 3 &&
+          frustum.intersectsSphere(sphereBound);
+        if (!node.orbitLine.visible) continue;
+      } else if (!showOrbitRange) {
+        node.orbitLine.visible = false;
+        continue;
+      }
       if (updateMissionBodyOrbit(node.orbitLine, node.body, unitLy)) continue;
       node.orbitLine.visible = true;
       const attr = node.orbitLine.geometry.attributes.position as THREE.BufferAttribute;
@@ -1811,7 +1881,10 @@ function updateSolarSystemFrame(unitLy: number, dt: number): { visible: number; 
       const nPts = node.orbitPointsLy.length;
 
       for (let i = 0; i < nPts; i++) {
-        if (isPrincipiaMovingFrame) {
+        if (parent) {
+          const [x, y, z] = node.orbitPointsLy[i]!;
+          icrsToScene([parent.posLy[0] + x, parent.posLy[1] + y, parent.posLy[2] + z], unitLy, tmpPos);
+        } else if (isPrincipiaMovingFrame) {
           const tSampleMs = props.simEpochMs + (i / (nPts - 1)) * periodMs;
           const posAtT = getSolarBodyPosAtMs(node.body.id, tSampleMs);
           icrsToScene(posAtT, unitLy, tmpPos, tSampleMs);
@@ -2090,6 +2163,8 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
     if (
       body.category === 'local_group' ||
       body.category === 'scifi_galaxy' ||
+      body.category === 'galaxy' ||
+      body.category === 'star_cluster' ||
       body.category === 'nebula'
     ) {
       continue;
@@ -2128,7 +2203,7 @@ function updateMessierImage(unitLy: number) {
   messierSprite.visible = false;
   const body = lockedBody ?? props.selectedBody;
   const observation = body?.messier;
-  if (cockpitActive.value || !body || !observation) return;
+  if (cockpitActive.value || !body || !observation?.imageUrl || !observation.displayWidthLy) return;
   if (camDistLy > observation.displayWidthLy * 12) return;
 
   icrsToScene(body.posLy, unitLy, messierSprite.position);
@@ -3700,6 +3775,7 @@ onMounted(() => {
   buildStaticGrid();
   buildSolarSystemNodes();
   buildGalaxyCloudsOnce();
+  rebuildCatalogGalaxyPoints();
   messierSprite = new THREE.Sprite(new THREE.SpriteMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,
@@ -3786,6 +3862,8 @@ onBeforeUnmount(() => {
   messierSprite?.material.dispose();
   for (const texture of messierTextures.values()) texture.dispose();
   messierTextures.clear();
+  catalogGalaxyPoints?.geometry.dispose();
+  catalogGalaxyPoints?.material.dispose();
   composer?.dispose();
   renderer?.dispose();
 });
@@ -3797,6 +3875,8 @@ watch(
     rebuildWormholeLines();
   },
 );
+
+watch(() => props.catalog.galaxies, rebuildCatalogGalaxyPoints);
 
 // When time ticks in a rotating reference frame, update starfield orientation smoothly!
 watch(

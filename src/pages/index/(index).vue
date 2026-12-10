@@ -1098,7 +1098,7 @@
           </button>
         </div>
       </div>
-      <figure v-if="selectedBody.messier" class="messier-observation">
+      <figure v-if="selectedBody.messier?.imageUrl" class="messier-observation">
         <img :src="selectedBody.messier.imageUrl" :alt="`M${selectedBody.messier.number} 的哈勃观测影像`" />
         <figcaption>
           <a :href="selectedBody.messier.sourceUrl" target="_blank" rel="noopener noreferrer">影像来源</a>
@@ -1281,7 +1281,8 @@
         <q-list separator>
           <q-item v-for="body in messierBodies" :key="body.id" clickable @click="openMessierBody(body)">
             <q-item-section avatar>
-              <img class="messier-thumb" :src="body.messier?.imageUrl" alt="" loading="lazy" />
+              <img v-if="body.messier?.imageUrl" class="messier-thumb" :src="body.messier.imageUrl" alt="" loading="lazy" />
+              <q-icon v-else :name="body.category === 'galaxy' ? 'blur_circular' : 'stars'" size="24px" color="blue-grey-5" />
             </q-item-section>
             <q-item-section>
               <q-item-label>M{{ body.messier?.number }} · {{ body.zh.replace(/^M\d+\s*|\s*\(M\d+\)$/g, '') }}</q-item-label>
@@ -1358,6 +1359,7 @@ import { SCIFI_LANDMARKS } from '@/data/scifiSystems';
 import { createBodyCatalog } from '@/data/bodyCatalog';
 import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
 import { NEW_MESSIER_BODIES, withMessierMetadata } from '@/data/messier';
+import { loadGalaxyCatalog } from '@/data/galaxies';
 import { C_KM_S, computeShipDeltaVKmS, HAIL_MARY_CONSTANT_ACCEL, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
 import {
@@ -1384,6 +1386,7 @@ const deepSpaceBodies = ref<CelestialBody[]>(
   [...DEEP_SPACE_LANDMARKS, ...SCIFI_LANDMARKS, ...NEW_MESSIER_BODIES].map(withMessierMetadata),
 );
 const exoplanetBodies = ref<CelestialBody[]>([]);
+const galaxies = shallowRef<CelestialBody[]>([]);
 let exoHostLookup = new Map<string, CelestialBody>();
 
 const bodyCatalog = computed(() =>
@@ -1392,6 +1395,7 @@ const bodyCatalog = computed(() =>
     exoplanets: exoplanetBodies.value,
     deepSpaceBodies: deepSpaceBodies.value,
     stars: hygStars.value,
+    galaxies: galaxies.value,
   }),
 );
 const allBodies = computed(() => bodyCatalog.value.bodies);
@@ -1729,6 +1733,7 @@ const quickScaleJumps: QuickScaleJump[] = [
   { id: 'nearby', label: '近邻恒星', distLy: 24, frame: 'heliocentric_ecliptic' },
   { id: 'galaxy', label: '银河系', distLy: 65_000, frame: 'galactocentric' },
   { id: 'local_group', label: '本星系群', distLy: 3_600_000, frame: 'galactocentric' },
+  { id: 'extragalactic', label: '河外星系', distLy: 78_000_000, frame: 'galactocentric' },
 ];
 
 function jumpToPresetScale(item: QuickScaleJump) {
@@ -2947,6 +2952,8 @@ function categoryLabel(cat: BodyCategory): string {
     scifi_galaxy: '科幻星系',
     black_hole: '黑洞',
     nebula: '星云 / 星团',
+    galaxy: '河外星系',
+    star_cluster: '星团与星群',
     local_group: '本星系群星系',
     wormhole: '虫洞节点',
   };
@@ -2993,6 +3000,10 @@ function dismissBootSplash() {
 }
 
 onMounted(async () => {
+  const galaxiesRequest = loadGalaxyCatalog().catch((error: unknown) => {
+    console.warn('河外星系表加载失败', error);
+    return [];
+  });
   try {
     updateBootSplash(22, '正在加载 54,000+ 真实 HYG 星表数据...');
     const res = await fetch('/data/stars-hyg.json');
@@ -3076,7 +3087,8 @@ onMounted(async () => {
     exoHostLookup = new Map(hostPool.map((b) => [b.id, b]));
     exoplanetBodies.value = buildExoplanetBodies(hostPool, new Date(simEpochMs.value));
 
-    // Restore shared route from URL query parameters if present (supports all 54k stars, exoplanets & sci-fi worlds!)
+    galaxies.value = await galaxiesRequest;
+    // Restore shared routes after loading all catalog groups.
     applyRouteFromUrl();
 
     // Start focused on current/restored/shared route!

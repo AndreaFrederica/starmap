@@ -19,6 +19,7 @@ interface BodyGroups {
   solarBodies: CelestialBody[];
   exoplanets: CelestialBody[];
   deepSpaceBodies: CelestialBody[];
+  galaxies: CelestialBody[];
   stars: CelestialBody[];
 }
 
@@ -35,7 +36,7 @@ export interface BodyCatalog extends BodyGroups {
 }
 
 export function createBodyCatalog(groups: BodyGroups): BodyCatalog {
-  const bodies = [...groups.solarBodies, ...groups.exoplanets, ...groups.deepSpaceBodies, ...groups.stars];
+  const bodies = [...groups.solarBodies, ...groups.exoplanets, ...groups.deepSpaceBodies, ...groups.stars, ...groups.galaxies];
   const byId = new Map(bodies.map((body) => [body.id, body]));
   let searchEntries: SearchEntry[] | undefined;
 
@@ -55,21 +56,24 @@ export function createBodyCatalog(groups: BodyGroups): BodyCatalog {
     });
 
     const terms = query.normalize('NFKC').split(/\s+/u).map(normalizeSearch).filter(Boolean);
-    const matches: Array<{ body: CelestialBody; rank: number }> = [];
+    const matches: CelestialBody[][] = Array.from({ length: 5 }, () => []);
     for (const { body, names, context } of searchEntries) {
-      if (names.includes(compact)) matches.push({ body, rank: 0 });
-      else if (names.some((name) => name.startsWith(compact))) matches.push({ body, rank: 1 });
-      else if (names.some((name) => name.includes(compact))) matches.push({ body, rank: 2 });
+      if (names.includes(compact)) matches[0]!.push(body);
+      else if (names.some((name) => name.startsWith(compact))) matches[1]!.push(body);
+      else if (names.some((name) => name.includes(compact))) matches[2]!.push(body);
       else if (terms.every((term) => names.some((name) => name.includes(term)))) {
-        matches.push({ body, rank: 3 });
+        matches[3]!.push(body);
       } else if (terms.every((term) => context.includes(term) || names.some((name) => name.includes(term)))) {
-        matches.push({ body, rank: 4 });
+        matches[4]!.push(body);
       }
     }
-    return matches
-      .sort((a, b) => a.rank - b.rank || Number(Boolean(b.body.featured)) - Number(Boolean(a.body.featured)) || a.body.distLy - b.body.distLy)
-      .slice(0, 16)
-      .map(({ body }) => body);
+    const results: CelestialBody[] = [];
+    for (const bucket of matches) {
+      bucket.sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || a.distLy - b.distLy);
+      results.push(...bucket.slice(0, 16 - results.length));
+      if (results.length === 16) break;
+    }
+    return results;
   }
 
   return { ...groups, bodies, byId, search };

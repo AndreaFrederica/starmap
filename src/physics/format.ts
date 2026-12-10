@@ -44,7 +44,7 @@ export function bvToHexColor(bv = 0.65): string {
 export function formatDistanceLy(ly: number): string {
   if (!Number.isFinite(ly)) return '—';
   if (ly >= 1_000_000) return `${(ly / 1_000_000).toFixed(2)} 百万光年`;
-  if (ly >= 10_000) return `${(ly / 1000).toFixed(2)} 万光年`;
+  if (ly >= 10_000) return `${(ly / 10_000).toFixed(2)} 万光年`;
   if (ly >= 1) return `${ly.toFixed(2)} 光年`;
   const au = ly / AU_IN_LY;
   if (au >= 0.05) return `${au.toFixed(3)} AU`;

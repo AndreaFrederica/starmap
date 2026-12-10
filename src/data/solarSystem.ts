@@ -1,4 +1,5 @@
 import type { CelestialBody, Vec3, WormholeLink } from '@/types/astronomy';
+import { SOLAR_MOONS } from '@/data/solarMoons';
 
 export const AU_IN_KM = 149_597_870.7;
 export const LY_IN_KM = 9_460_730_472_580.8;
@@ -93,8 +94,8 @@ export function computeOrbitPositionLy(
   const zEcl = Pz * xOrb + Qz * yOrb;
 
   // Circular/elliptical orbital speed vector (km/s)
-  const rAU = Math.sqrt(xOrb * xOrb + yOrb * yOrb);
-  const speedScale = Math.sqrt(MU_SUN_KM3_S2 / (orbit.aAU * AU_IN_KM)) / (rAU / orbit.aAU);
+  const meanMotionRadSec = (2 * Math.PI) / (orbit.periodYears * 365.25 * 86400);
+  const speedScale = (orbit.aAU * AU_IN_KM * meanMotionRadSec) / (1 - orbit.e * cosE);
   const vxOrb = -sinE * speedScale;
   const vyOrb = sqrtOneMinusE2 * cosE * speedScale;
 
@@ -539,6 +540,31 @@ export function createSolarSystemBodies(epochDate: Date = new Date()): Celestial
       },
     },
   ];
+
+  for (const [parentId, horizonsId, name, zh, radiusKm, gm, axisKm, e, iDeg, omegaNodeDeg, argPeriDeg, meanAnomalyJ2000Deg, periodDays] of SOLAR_MOONS) {
+    rawDefs.push({
+      id: name.toLowerCase(),
+      name,
+      zh,
+      aliases: [`NAIF ${horizonsId}`, `Horizons ${horizonsId}`],
+      category: 'moon',
+      color: '#b8c4d0',
+      note: '轨道采用 JPL Horizons 的 J2000 瞬时根数作开普勒近似。',
+      orbit: {
+        parentId,
+        aAU: axisKm / AU_IN_KM,
+        e,
+        iDeg,
+        omegaNodeDeg,
+        argPeriDeg,
+        meanAnomalyJ2000Deg,
+        periodYears: periodDays / 365.25,
+        radiusKm,
+        muKm3S2: gm,
+        parkingAltKm: Math.max(2, Math.min(100, radiusKm * 0.3)),
+      },
+    });
+  }
 
   const resolved = new Map<string, CelestialBody>();
   const bodies: CelestialBody[] = [];
