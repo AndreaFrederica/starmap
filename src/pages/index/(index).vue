@@ -249,10 +249,9 @@
                   <label v-if="waypointRefuelAvailable" class="waypoint-refuel">
                     <q-icon name="local_gas_station" size="16px" />
                     <span>可供补给</span>
-                    <WaypointRefuelInput
-                      :tons="stop.refuelTons"
+                    <NonnegativeNumberInput
+                      v-model="waypoints[stop.index]!.refuelTons"
                       :aria-label="`${stop.body.zh}第 ${index + 1} 站补给量（吨）`"
-                      @update:tons="waypoints[stop.index]!.refuelTons = $event"
                     />
                     <span>吨</span>
                   </label>
@@ -358,19 +357,24 @@
             </div>
             <q-slider v-model="customAccelG" :min="0.05" :max="10" :step="0.05" color="primary" dense />
             <template v-if="propulsionMode === 'accel_coast_decel'">
-              <label class="param-title-row">
-                <span>巡航速度 (km/s)</span>
-                <input
-                  class="coast-speed"
-                  type="number"
-                  min="0"
-                  :max="C_KM_S"
-                  step="any"
-                  :value="coastSpeedKmS"
-                  @change="setCoastSpeed"
-                />
-              </label>
-              <div class="param-muted">加速 → 关机滑行 → 减速。填 0 按飞船可用 Δv 自动规划。</div>
+              <div class="param-title-row coast-speed-row">
+                <label for="coast-speed">目标巡航速度</label>
+                <div class="coast-speed-controls">
+                  <NonnegativeNumberInput
+                    id="coast-speed"
+                    :key="coastSpeedUnit"
+                    v-model="displayCoastSpeed"
+                    class="coast-speed"
+                    :max="coastSpeedUnit === 'c' ? 1 : C_KM_S"
+                    aria-describedby="coast-speed-hint"
+                  />
+                  <select v-model="coastSpeedUnit" class="coast-speed-unit" aria-label="巡航速度单位">
+                    <option value="c">c</option>
+                    <option value="km/s">km/s</option>
+                  </select>
+                </div>
+              </div>
+              <div id="coast-speed-hint" class="param-muted">加速 → 关机滑行 → 减速。留空或填 0 按飞船可用 Δv 自动规划。</div>
             </template>
           </div>
 
@@ -1257,7 +1261,7 @@ import ShipSelectorDialog from '@/components/ShipSelectorDialog.vue';
 import StarLeaderboardDialog from '@/components/StarLeaderboardDialog.vue';
 import CommunityAccountDialog from '@/components/CommunityAccountDialog.vue';
 import SimulationCalendar from '@/components/SimulationCalendar.vue';
-import WaypointRefuelInput from '@/components/WaypointRefuelInput.vue';
+import NonnegativeNumberInput from '@/components/NonnegativeNumberInput.vue';
 import { loadMissionCenters, loadMissionRoute, missionCenterPosition, type HistoricalMission, type MissionCenters, type MissionEvent } from '@/data/historicalMissions';
 import type { computeNBodyManeuverRoute } from '@/planning/nbody';
 import {
@@ -1359,6 +1363,7 @@ const {
   propulsionMode,
   customAccelG,
   coastSpeedKmS,
+  coastSpeedUnit,
   customWarp,
   customHyperClass,
   includeGravityWells,
@@ -1815,12 +1820,14 @@ const propulsionModes: Array<{ id: PropulsionMode; label: string }> = [
   { id: 'wormhole', label: '虫洞' },
 ];
 
-function setCoastSpeed(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const speed = input.valueAsNumber;
-  coastSpeedKmS.value = Number.isFinite(speed) ? Math.max(0, Math.min(C_KM_S, speed)) : 0;
-  input.value = String(coastSpeedKmS.value);
-}
+const displayCoastSpeed = computed({
+  get: () => coastSpeedUnit.value === 'c'
+    ? Number((coastSpeedKmS.value / C_KM_S).toPrecision(15))
+    : Number(coastSpeedKmS.value.toPrecision(15)),
+  set: (speed: number) => {
+    coastSpeedKmS.value = coastSpeedUnit.value === 'c' ? speed * C_KM_S : speed;
+  },
+});
 
 const shipAvailableDv = computed(() =>
   computeShipDeltaVKmS(
@@ -3638,14 +3645,31 @@ watch(
   color: #6b7280;
 }
 
-.coast-speed {
-  width: 8rem;
-  min-height: 36px;
+.coast-speed-row {
+  flex-wrap: wrap;
+  gap: 4px 10px;
   margin-bottom: 4px;
+}
+
+.coast-speed-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.coast-speed,
+.coast-speed-unit {
+  min-height: 36px;
   padding: 4px 8px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
+  background: #fff;
+  color: #0f172a;
   font-size: 16px;
+}
+
+.coast-speed {
+  width: 7.5rem;
 }
 
 .seg-group {

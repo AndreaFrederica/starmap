@@ -32,6 +32,7 @@ export interface StarMapSettingsState {
   propulsionMode: PropulsionMode;
   customAccelG: number;
   coastSpeedKmS: number;
+  coastSpeedUnit: 'c' | 'km/s';
   customWarp: number;
   customHyperClass: number;
   includeGravityWells: boolean;
@@ -85,6 +86,7 @@ function getDefaultState(): StarMapSettingsState {
     propulsionMode: 'hohmann',
     customAccelG: 0.9,
     coastSpeedKmS: 0,
+    coastSpeedUnit: 'c',
     customWarp: 6.0,
     customHyperClass: 0.5,
     includeGravityWells: true,
@@ -135,6 +137,7 @@ function loadHydratedState(): StarMapSettingsState {
     return {
       ...defaults,
       ...parsed,
+      coastSpeedUnit: parsed.coastSpeedUnit === 'km/s' ? 'km/s' : 'c',
       waypoints: waypoints.flatMap((stop) =>
         typeof stop?.bodyId === 'string' && stop.bodyId.length > 0
           ? [{ bodyId: stop.bodyId, refuelTons: Number.isFinite(stop.refuelTons) && stop.refuelTons > 0 ? stop.refuelTons : 0 }]

@@ -3,12 +3,13 @@
     v-model="draft"
     type="number"
     min="0"
+    :max="max"
     step="any"
     inputmode="decimal"
     enterkeyhint="done"
     placeholder="0"
     @focus="editing = true"
-    @input="updateTons"
+    @input="updateValue"
     @blur="finishEditing"
     @keydown.enter.stop.prevent="($event.target as HTMLInputElement).blur()"
   />
@@ -17,25 +18,25 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 
-const props = defineProps<{ tons: number }>();
-const emit = defineEmits<{ 'update:tons': [tons: number] }>();
-const draft = ref<number | string>(props.tons || '');
+const props = defineProps<{ modelValue: number; max?: number }>();
+const emit = defineEmits<{ 'update:modelValue': [value: number] }>();
+const draft = ref<number | string>(props.modelValue || '');
 let editing = false;
 
-watch(() => props.tons, (tons) => {
-  if (!editing) draft.value = tons || '';
+watch(() => props.modelValue, (value) => {
+  if (!editing) draft.value = value || '';
 });
 
-function updateTons(event: Event) {
+function updateValue(event: Event) {
   const input = event.target as HTMLInputElement;
   if (!input.validity.valid) return;
-  emit('update:tons', input.value === '' ? 0 : input.valueAsNumber);
+  emit('update:modelValue', input.value === '' ? 0 : input.valueAsNumber);
 }
 
 function finishEditing(event: FocusEvent) {
   const input = event.target as HTMLInputElement;
   editing = false;
-  draft.value = props.tons || '';
+  draft.value = props.modelValue || '';
   input.value = String(draft.value);
 }
 </script>
