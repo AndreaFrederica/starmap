@@ -1,5 +1,6 @@
 import { raDecDistToIcrs } from '@/data/solarSystem';
 import { MESSIER_CATALOG } from '@/data/messierCatalog';
+import { ANDROMEDA_DISK } from '@/data/galaxyDisks';
 import type { CelestialBody } from '@/types/astronomy';
 
 const heritageCredit = 'NASA, ESA and the Hubble Heritage Team (STScI/AURA)';
@@ -12,7 +13,7 @@ const entries: Record<string, [type: string, displayWidthLy: number, credit: str
   'm13-hercules': ['球状星团', 125, 'ESA/Hubble and NASA'],
   'eagle-nebula': ['星团与发射星云', 50, heritageCredit],
   'dumbbell-nebula': ['行星状星云', 3, heritageCredit],
-  andromeda: ['螺旋星系', 180_000, 'NASA, ESA, Benjamin F. Williams and Zhuo Chen (UWashington), L. Clifton Johnson (Northwestern); Image Processing: Joseph DePasquale (STScI)'],
+  andromeda: ['螺旋星系', ANDROMEDA_DISK.imageWidthLy, 'NASA, ESA, Benjamin F. Williams and Zhuo Chen (UWashington), L. Clifton Johnson (Northwestern); Image Processing: Joseph DePasquale (STScI)'],
   'orion-nebula': ['发射星云', 24, 'NASA, ESA, M. Robberto (STScI/ESA) and the Hubble Space Telescope Orion Treasury Project Team'],
   'whirlpool-m51': ['相互作用星系', 110_000, 'NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA)'],
   'ring-nebula': ['行星状星云', 2, 'NASA, ESA and the Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration'],

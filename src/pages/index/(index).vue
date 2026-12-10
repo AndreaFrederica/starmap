@@ -23,6 +23,14 @@
       :show-wormholes="showWormholes"
       :show-orbits="showOrbits"
       :show-labels="showLabels"
+      :show-route-endpoints="showRouteEndpoints"
+      :show-solar-models="showSolarModels"
+      :show-star-field="showStarField"
+      :show-galaxy-layer="showGalaxyLayer"
+      :show-observation-images="showObservationImages"
+      :show-sky-background="showSkyBackground"
+      :search-matches="mapSearchMatches"
+      :search-target-id="searchTargetId"
       :flight-progress="historicalRoute ? historicalProgress : flightProgress"
       :is-navigating="Boolean(historicalRoute) || isNavigating"
       :relativistic-view="relativisticView"
@@ -69,6 +77,11 @@
           aria-label="清空搜索"
           @click="clearSearch"
         ><q-icon name="close" size="18px" /></button>
+        <button type="button" class="collapse-btn search-filter-btn" aria-label="筛选搜索结果"
+          :class="{ active: searchFiltersOpen || hasSearchFilters }" :aria-expanded="searchOpen && searchFiltersOpen"
+          @click="toggleSearchFilters">
+          <q-icon name="filter_list" size="20px" />
+        </button>
         <button
           class="collapse-btn"
           :aria-expanded="!plannerCollapsed"
@@ -78,7 +91,19 @@
           <q-icon :name="compactLayout ? 'route' : plannerCollapsed ? 'expand_more' : 'expand_less'" size="20px" />
         </button>
 
-        <div v-if="searchOpen && (searchQuery.trim() || searchResults.length)" class="search-dropdown">
+        <div v-if="searchOpen && (searchFiltersOpen || searchQuery.trim() || searchResults.length)" class="search-dropdown">
+          <div v-if="searchFiltersOpen" class="search-filters">
+            <label>类型
+              <select v-model="searchCategory" aria-label="搜索天体类型">
+                <option value="all">全部类型</option>
+                <option v-for="category in searchCategories" :key="category" :value="category">{{ categoryLabel(category) }}</option>
+              </select>
+            </label>
+            <label>最远距离（光年）
+              <input v-model="searchMaxDistance" aria-label="搜索最远距离" type="number" min="0" placeholder="不限" />
+            </label>
+            <button v-if="hasSearchFilters" type="button" class="result-action" @click="resetSearchFilters">清除筛选</button>
+          </div>
           <div v-if="!searchResults.length" class="search-empty" role="status">没有找到匹配的天体</div>
           <div
             v-for="item in searchResults"
@@ -507,9 +532,11 @@
 
           <div v-else-if="propulsionMode === 'hohmann'" class="param-panel">
             <div class="param-title-row">
-              <span>航程提速 ({{ hohmannSpeedFactor <= 1.02 ? '标准霍曼' : '快速高能直飞' }})</span>
+              <span>飞行时间倍率</span>
               <strong>{{ hohmannSpeedFactor.toFixed(1) }}×</strong>
             </div>
+            <q-btn outline dense no-caps color="primary" icon="event" label="发射窗口"
+              :disable="!hohmannWindowRoute" @click="timePaused = true; hohmannWindowOpen = true" />
             <q-slider
               v-model="hohmannSpeedFactor"
               :min="1"
@@ -524,7 +551,7 @@
                 :class="{ active: hohmannSpeedFactor <= 1.02 }"
                 @click="hohmannSpeedFactor = 1.0"
               >
-                标准霍曼 1×
+                霍曼基准 1×
               </button>
               <button
                 class="nbody-preset"
@@ -740,6 +767,12 @@
               <div class="dv-caption">
                 {{ activeRoute.feasibilityNote }} · 峰值 {{ formatSpeed(activeRoute.peakVelKmS, activeRoute.peakBeta) }}
               </div>
+              <div v-if="activeRoute.mode === 'hohmann' && activeRoute.hohmannInfo" class="dv-caption">
+                出发点火 {{ formatDeltaV(activeRoute.hohmannInfo.departureBurnKmS) }} ·
+                抵达制动 {{ formatDeltaV(activeRoute.hohmannInfo.arrivalBurnKmS) }}
+                <br />
+                按当前出发日期和飞行时间求解，Δv 随发射窗口变化。
+              </div>
               <div v-if="activeRoute.sublightMass" class="dv-caption">
                 干重 {{ formatMassTons(activeRoute.sublightMass.dryTons) }} · 出发湿重
                 {{ formatMassTons(activeRoute.sublightMass.departureTons) }}
@@ -881,6 +914,14 @@
         <span>工具</span>
       </button>
       <div class="tool-group" :class="{ 'is-open': mobileToolsOpen }">
+      <button class="tool-item" aria-label="图层设置" @click="closeMapOverlays(); layersOpen = true">
+        <q-icon name="layers" size="18px" />
+        <span>图层</span>
+      </button>
+      <button class="tool-item" aria-label="星表导览" @click="closeMapOverlays(); catalogOpen = true">
+        <q-icon name="manage_search" size="18px" />
+        <span>星表</span>
+      </button>
       <button
         v-if="compactLayout"
         class="tool-item"
@@ -935,6 +976,12 @@
       <button class="tool-item" :class="{ active: showLabels }" title="显示/隐藏天体标注" @click="showLabels = !showLabels">
         <q-icon name="label" size="18px" />
         <span>标注</span>
+      </button>
+      <button class="tool-item" :class="{ active: showRouteEndpoints }" type="button"
+        aria-label="显示起点和终点" :aria-pressed="showRouteEndpoints" title="显示/隐藏起点和终点"
+        @click="showRouteEndpoints = !showRouteEndpoints">
+        <q-icon name="flag" size="18px" />
+        <span>起终点</span>
       </button>
       <button
         class="tool-item"
@@ -1273,6 +1320,33 @@
       </template>
     </div>
 
+    <q-dialog v-model="layersOpen">
+      <q-card class="layers-dialog" style="width: 380px">
+        <q-card-section class="row items-center justify-between">
+          <div class="text-h6">图层设置</div>
+          <q-btn flat round dense icon="close" aria-label="关闭图层设置" v-close-popup />
+        </q-card-section>
+        <q-list separator>
+          <q-item v-for="layer in layerOptions" :key="layer.key">
+            <q-item-section>{{ layer.label }}</q-item-section>
+            <q-item-section side>
+              <q-toggle v-model="starMapStore[layer.key]" :aria-label="layer.label" color="primary" />
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card>
+    </q-dialog>
+
+    <HohmannWindowDialog v-model="hohmannWindowOpen" :route="hohmannWindowRoute" :epoch-ms="simEpochMs" @choose="applyCalendarEpoch" />
+
+    <CatalogQueryDialog
+      v-model="catalogOpen"
+      :catalog="bodyCatalog"
+      :loading="loadingStars"
+      :category-label="categoryLabel"
+      @select="openSearchPlace"
+    />
+
     <q-dialog v-model="messierCatalogOpen">
       <q-card class="messier-catalog">
         <q-card-section class="row items-center justify-between">
@@ -1319,6 +1393,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRaw, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import StarMap3D, { type CameraTelemetry } from '@/components/StarMap3D.vue';
+import CatalogQueryDialog from '@/components/CatalogQueryDialog.vue';
+import HohmannWindowDialog from '@/components/HohmannWindowDialog.vue';
+import type { WindowRoute } from '@/planning/hohmannWindows';
 import ShipSelectorDialog from '@/components/ShipSelectorDialog.vue';
 import StarLeaderboardDialog from '@/components/StarLeaderboardDialog.vue';
 import CommunityAccountDialog from '@/components/CommunityAccountDialog.vue';
@@ -1352,6 +1429,7 @@ import {
   AU_IN_LY,
   createSolarSystemBodies,
   DEEP_SPACE_LANDMARKS,
+  isSolarSystemEphemerisBody,
   updateSolarBodiesAtMs,
   WORMHOLE_NETWORK,
 } from '@/data/solarSystem';
@@ -1402,6 +1480,20 @@ const bodyCatalog = computed(() =>
 const allBodies = computed(() => bodyCatalog.value.bodies);
 const bodiesById = computed(() => bodyCatalog.value.byId);
 const messierCatalogOpen = ref(false);
+const layersOpen = ref(false);
+const catalogOpen = ref(false);
+const layerOptions = [
+  { key: 'showSolarModels', label: '太阳系天体' },
+  { key: 'showStarField', label: '恒星点与银河系粒子' },
+  { key: 'showGalaxyLayer', label: '河外星系' },
+  { key: 'showObservationImages', label: '地图观测影像' },
+  { key: 'showSkyBackground', label: '全天背景' },
+  { key: 'showOrbits', label: '天体轨道' },
+  { key: 'showGrid', label: '参考系网格' },
+  { key: 'showWormholes', label: '虫洞网络' },
+  { key: 'showLabels', label: '天体标注' },
+  { key: 'showRouteEndpoints', label: '起点和终点' },
+] as const;
 const messierBodies = computed(() =>
   allBodies.value.filter((body) => body.messier).sort((a, b) => a.messier!.number - b.messier!.number),
 );
@@ -1431,6 +1523,12 @@ const {
   showWormholes,
   showOrbits,
   showLabels,
+  showRouteEndpoints,
+  showSolarModels,
+  showStarField,
+  showGalaxyLayer,
+  showObservationImages,
+  showSkyBackground,
   panelCollapsed,
   showDetails,
   originId,
@@ -1683,6 +1781,10 @@ function seekHistoricalMission(event: Event) {
 // Search State
 const searchQuery = ref('');
 const searchOpen = ref(false);
+const searchFiltersOpen = ref(false);
+const searchCategory = ref<BodyCategory | 'all'>('all');
+const searchMaxDistance = ref('');
+const searchTargetId = ref<string | null>(null);
 const searchInput = ref<HTMLInputElement | null>(null);
 type RoutePointKind = 'origin' | 'destination' | 'waypoint';
 const pickingTarget = ref<RoutePointKind | null>(null);
@@ -2015,6 +2117,29 @@ watch(
   { immediate: true },
 );
 
+const hohmannWindowOpen = ref(false);
+const transferOptions = computed(() => ({
+  ...waypointFuelOptions.value,
+  includeGravityWells: includeGravityWells.value,
+  enableGravityAssist: enableGravityAssist.value,
+  hohmannSpeedFactor: hohmannSpeedFactor.value,
+  originOrbitAltKm: originOrbitAltKm.value,
+  originOrbitEcc: originOrbitEcc.value,
+  originBurnAnomalyDeg: originBurnAnomalyDeg.value,
+  targetCaptureMode: targetCaptureMode.value,
+  targetOrbitAltKm: targetOrbitAltKm.value,
+  targetOrbitEcc: targetOrbitEcc.value,
+  shipDeltaVOverrideKmS: shipAvailableDv.value,
+}));
+const hohmannWindowRoute = computed<WindowRoute | null>(() => {
+  const origin = originBody.value;
+  const destination = destBody.value;
+  if (!origin || !destination) return null;
+  const stops: WindowRoute['stops'] = [origin, ...waypointBodies.value, destination];
+  if (!stops.every((body, index) => isSolarSystemEphemerisBody(body.id) && body.id !== stops[index - 1]?.id)) return null;
+  return { stops, ship: selectedShip.value, solarBodies: solarBodies.value, options: transferOptions.value };
+});
+
 const activeRoute = computed<RoutePlan | null>(() => {
   if (historicalRoute.value) return historicalRoute.value;
   if (isNavigating.value && frozenNavRoute.value) {
@@ -2032,21 +2157,11 @@ const activeRoute = computed<RoutePlan | null>(() => {
     allBodies.value,
     WORMHOLE_NETWORK,
     {
-      ...waypointFuelOptions.value,
+      ...transferOptions.value,
       accelG: customAccelG.value,
       coastSpeedKmS: coastSpeedKmS.value,
       warpFactor: customWarp.value,
       hyperdriveClass: customHyperClass.value,
-      includeGravityWells: includeGravityWells.value,
-      enableGravityAssist: enableGravityAssist.value,
-      hohmannSpeedFactor: hohmannSpeedFactor.value,
-      originOrbitAltKm: originOrbitAltKm.value,
-      originOrbitEcc: originOrbitEcc.value,
-      originBurnAnomalyDeg: originBurnAnomalyDeg.value,
-      targetCaptureMode: targetCaptureMode.value,
-      targetOrbitAltKm: targetOrbitAltKm.value,
-      targetOrbitEcc: targetOrbitEcc.value,
-      shipDeltaVOverrideKmS: shipAvailableDv.value,
       launchEpochMs: simEpochMs.value,
       nbodyParams: {
         parkingAltKm: nbodyParkingAltKm.value,
@@ -2168,21 +2283,11 @@ function startNavigation() {
     allBodies.value,
     WORMHOLE_NETWORK,
     {
-      ...waypointFuelOptions.value,
+      ...transferOptions.value,
       accelG: customAccelG.value,
       coastSpeedKmS: coastSpeedKmS.value,
       warpFactor: customWarp.value,
       hyperdriveClass: customHyperClass.value,
-      includeGravityWells: includeGravityWells.value,
-      enableGravityAssist: enableGravityAssist.value,
-      hohmannSpeedFactor: hohmannSpeedFactor.value,
-      originOrbitAltKm: originOrbitAltKm.value,
-      originOrbitEcc: originOrbitEcc.value,
-      originBurnAnomalyDeg: originBurnAnomalyDeg.value,
-      targetCaptureMode: targetCaptureMode.value,
-      targetOrbitAltKm: targetOrbitAltKm.value,
-      targetOrbitEcc: targetOrbitEcc.value,
-      shipDeltaVOverrideKmS: shipAvailableDv.value,
       launchEpochMs: navLaunchEpochMs.value,
       nbodyParams: {
         parkingAltKm: nbodyParkingAltKm.value,
@@ -2433,7 +2538,29 @@ function applyRouteFromUrl(): boolean {
 }
 
 // Search & Filtering
-const searchResults = computed(() => bodyCatalog.value.search(searchQuery.value));
+const searchCategories = computed(() => [...new Set(allBodies.value.map((body) => body.category))]);
+const hasSearchFilters = computed(() => searchCategory.value !== 'all' || searchMaxDistance.value !== '');
+const searchResults = computed(() => {
+  if (!hasSearchFilters.value) return bodyCatalog.value.search(searchQuery.value);
+  const limit = searchMaxDistance.value === '' ? Infinity : Number(searchMaxDistance.value);
+  const results = bodyCatalog.value.query(searchQuery.value, (body) =>
+    (searchCategory.value === 'all' || searchCategory.value === body.category) && body.distLy <= limit,
+  );
+  if (!searchQuery.value.trim()) results.sort((a, b) => a.distLy - b.distLy);
+  return results.slice(0, 16);
+});
+const mapSearchMatches = computed(() => searchOpen.value && (searchQuery.value.trim() || hasSearchFilters.value)
+  ? searchResults.value : []);
+
+function toggleSearchFilters() {
+  searchFiltersOpen.value = !searchOpen.value || !searchFiltersOpen.value;
+  searchOpen.value = true;
+}
+
+function resetSearchFilters() {
+  searchCategory.value = 'all';
+  searchMaxDistance.value = '';
+}
 
 function bodyLocation(body: CelestialBody): string {
   const parent = body.orbit && bodiesById.value.get(body.orbit.parentId);
@@ -2444,13 +2571,14 @@ function bodyLocation(body: CelestialBody): string {
 
 function clearSearch() {
   searchQuery.value = '';
+  searchTargetId.value = null;
   searchOpen.value = true;
   searchInput.value?.focus();
 }
 
 function openFirstSearchResult() {
   const first = searchResults.value[0];
-  if (searchQuery.value.trim() && first) pickSearchResult(first);
+  if ((searchQuery.value.trim() || hasSearchFilters.value) && first) pickSearchResult(first);
 }
 
 function pickSearchResult(body: CelestialBody) {
@@ -2465,6 +2593,7 @@ function openSearchPlace(body: CelestialBody, showReviews = false) {
   searchOpen.value = false;
   searchInput.value?.blur();
   onSelectBody(body);
+  searchTargetId.value = body.id;
   commentsExpanded.value = showReviews;
   mapRef.value?.flyToBody(body);
 }
@@ -3261,6 +3390,42 @@ watch(
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
   padding: 6px;
   z-index: 60;
+}
+
+.search-filter-btn.active {
+  color: #086ac4;
+  background: #e6f3ff;
+}
+
+.search-filters {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px;
+  background: white;
+  border-bottom: 1px solid #e2e8f0;
+
+  label {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+    color: #475569;
+    font-size: 12px;
+  }
+
+  input, select {
+    width: 100%;
+    min-height: 36px;
+    padding: 4px 7px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: white;
+    color: #1e293b;
+    font: inherit;
+  }
 }
 
 .search-row {

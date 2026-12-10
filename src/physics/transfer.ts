@@ -30,6 +30,7 @@ export function transferCandidates(
   minimumRadiusKm: number,
   centerId: string,
   launchMs: number,
+  verifyEndpoint = true,
 ): TransferArc[] {
   const arcs: TransferArc[] = [];
   for (const longWay of [false, true]) {
@@ -37,15 +38,19 @@ export function transferCandidates(
     if (!solution) continue;
     const { departure, arrival } = solution;
     if (periapsisWithinArcKm(departure, arrival, mu) <= minimumRadiusKm) continue;
-    const propagated = propagateKepler(departure, durationSec, mu);
-    if (
-      !propagated ||
-      norm(subtract(propagated.positionKm, endKm)) > Math.max(0.01, norm(endKm) * 1e-8)
-    )
-      continue;
-    arcs.push({ start: departure, end: propagated, durationSec, mu, centerId, launchMs, longWay });
+    const arc = { start: departure, end: arrival, durationSec, mu, centerId, launchMs, longWay };
+    const verified = verifyEndpoint ? verifyTransferEndpoint(arc) : arc;
+    if (verified) arcs.push(verified);
   }
   return arcs;
+}
+
+export function verifyTransferEndpoint(arc: TransferArc): TransferArc | null {
+  const end = propagateKepler(arc.start, arc.durationSec, arc.mu);
+  if (!end || norm(subtract(end.positionKm, arc.end.positionKm)) > Math.max(0.01, norm(arc.end.positionKm) * 1e-8)) {
+    return null;
+  }
+  return { ...arc, end };
 }
 
 export function sampleTransferArc(arc: TransferArc, count = 128) {

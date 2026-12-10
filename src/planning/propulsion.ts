@@ -28,6 +28,8 @@ const SEC_PER_YEAR = 365.25 * 86400;
 export type TargetCaptureMode = 'auto' | 'circular' | 'elliptical' | 'aerobrake' | 'flyby';
 
 export interface PlanOptions {
+  /** Use fewer coast samples when only the launch-window budget is needed. */
+  transferSampleCount?: number;
   /** Override acceleration in g for sublight powered routes */
   accelG?: number;
   /** Requested coast speed in km/s. Zero or omitted uses the available Δv budget. */
@@ -415,11 +417,11 @@ export function computeHohmannRoute(
       };
     }
   }
-  const sampled = sampleTransferArc(best.arc);
+  const sampled = sampleTransferArc(best.arc, options.transferSampleCount);
   if (!sampled) return unavailable('轨迹传播未收敛。');
   const flybyIndex = sampled.pointsLy.length - 1;
   if (selectedAssist) {
-    const continuation = sampleTransferArc(selectedAssist.outgoing);
+    const continuation = sampleTransferArc(selectedAssist.outgoing, options.transferSampleCount);
     if (!continuation) return unavailable('飞掠后的轨迹传播未收敛。');
     sampled.pointsLy.push(...continuation.pointsLy.slice(1));
     sampled.pointTimesSec.push(
@@ -494,7 +496,7 @@ export function computeHohmannRoute(
     steps: [
       {
         label: `${origin.zh} · 转移注入`,
-        detail: `相对速度变化 ${departureExcess.toFixed(2)} km/s`,
+        detail: `点火 Δv ${departureDv.toFixed(2)} km/s · 转移相对速度 ${departureExcess.toFixed(2)} km/s`,
         distanceLy: 0,
         distanceKm: 0,
         deltaVKmS: departureDv,
@@ -529,7 +531,9 @@ export function computeHohmannRoute(
       {
         label:
           captureMode === 'flyby' ? `${destination.zh} · 飞掠` : `${destination.zh} · 到达制动`,
-        detail: `交会相对速度 ${arrivalExcess.toFixed(2)} km/s`,
+        detail: captureMode === 'flyby'
+          ? `飞掠相对速度 ${arrivalExcess.toFixed(2)} km/s`
+          : `制动 Δv ${arrivalDv.toFixed(2)} km/s · 交会相对速度 ${arrivalExcess.toFixed(2)} km/s`,
         distanceLy: 0,
         distanceKm: 0,
         deltaVKmS: arrivalDv,

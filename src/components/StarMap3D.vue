@@ -15,6 +15,12 @@
 
     <!-- Clean Projected Labels & Target Reticle Overlay -->
     <div class="labels-layer">
+      <span
+        v-for="ring in gridDistanceLabels"
+        :key="ring.radius"
+        class="grid-distance-label"
+        :style="{ left: `${ring.x}px`, top: `${ring.y}px` }"
+      >{{ ring.text }}</span>
       <!-- Selected Target Reticle -->
       <div
         v-if="!cockpitActive && selectedReticle && selectedReticle.visible"
@@ -32,6 +38,7 @@
           'is-origin': item.isOrigin,
           'is-dest': item.isDest,
           'is-selected': item.isSelected,
+          'is-search-match': item.isSearchMatch,
         }"
         :style="{
           transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
@@ -41,6 +48,7 @@
       >
         <span v-if="item.isOrigin" class="map-pin origin">起</span>
         <span v-else-if="item.isDest" class="map-pin dest">终</span>
+        <q-icon v-else-if="item.isSearchMatch" name="place" size="20px" />
         <span v-else-if="item.showDot" class="subpixel-dot" :style="{ backgroundColor: item.color }" />
         <span class="label-text">{{ item.label }}</span>
       </div>
@@ -228,6 +236,9 @@ import {
 } from '@/data/solarSystem';
 import type { BodyCatalog } from '@/data/bodyCatalog';
 import { LOCAL_GALAXY_MAX_LY } from '@/data/galaxies';
+import { ANDROMEDA_DISK, TRIANGULUM_DISK } from '@/data/galaxyDisks';
+import { buildAndromedaStellarModel } from '@/rendering/galaxyModel';
+import { bodyOrientationIcrs } from '@/data/bodyOrientation';
 import { formatDistanceLy, formatDurationSec, formatSpeed } from '@/physics/format';
 import { sampleRouteAtProgress } from '@/physics/trajectory';
 import { missionCenterPosition, type MissionCenters } from '@/data/historicalMissions';
@@ -273,6 +284,14 @@ const props = defineProps<{
   showWormholes: boolean;
   showOrbits: boolean;
   showLabels: boolean;
+  showRouteEndpoints: boolean;
+  showSolarModels: boolean;
+  showStarField: boolean;
+  showGalaxyLayer: boolean;
+  showObservationImages: boolean;
+  showSkyBackground: boolean;
+  searchMatches: CelestialBody[];
+  searchTargetId: string | null;
   flightProgress: number;
   isNavigating: boolean;
   relativisticView: boolean;
@@ -350,6 +369,7 @@ interface ProjectedLabel {
   isOrigin: boolean;
   isDest: boolean;
   isSelected: boolean;
+  isSearchMatch: boolean;
   showDot: boolean;
   body: CelestialBody;
 }
@@ -357,6 +377,7 @@ interface ProjectedLabel {
 const containerRef = ref<HTMLDivElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const projectedLabels = ref<ProjectedLabel[]>([]);
+const gridDistanceLabels = ref<Array<{ radius: number; text: string; x: number; y: number }>>([]);
 const selectedReticle = ref<{ visible: boolean; x: number; y: number } | null>(null);
 const midpointLabel = ref<{ visible: boolean; x: number; y: number; text: string } | null>(null);
 const shipMarker = ref<{ visible: boolean; x: number; y: number } | null>(null);
@@ -498,13 +519,18 @@ let milkyWayPoints: THREE.Points | null = null;
 let milkyWayMat: THREE.PointsMaterial | null = null;
 
 const galaxyCloudGroup = new THREE.Group();
+const andromedaDiskBasis = new THREE.Matrix4();
 const galaxyClouds: Array<{
+  id: string;
   center: Vec3;
   radiusLy: number;
+  basis?: THREE.Matrix4;
   points: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
 }> = [];
 const galaxyBasis = new THREE.Matrix4();
 const galaxyPosition = new THREE.Vector3();
+const galaxyViewDirection = new THREE.Vector3();
+const galaxyDiskNormal = new THREE.Vector3();
 let catalogGalaxyPoints: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> | undefined;
 const localGalaxyCount = computed(() => props.catalog.galaxies.filter((body) => body.distLy <= LOCAL_GALAXY_MAX_LY).length);
 const distantGalaxyLabels = computed(() => props.catalog.galaxies.slice(localGalaxyCount.value)
@@ -514,10 +540,11 @@ const distantGalaxyLabels = computed(() => props.catalog.galaxies.slice(localGal
 
 // Dynamic grid, wormholes, route, selected-body Principia orbit
 const gridGroup = new THREE.Group();
+const GRID_RING_RADII = [1, 2, 5, 10];
 const wormholeGroup = new THREE.Group();
 const routeGroup = new THREE.Group();
 const messierTextures = new Map<string, THREE.Texture>();
-let messierSprite: THREE.Sprite | null = null;
+let andromedaImage: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
 let activeRouteLine: THREE.Line | null = null;
 let activeRouteCurvePtsLy: Vec3[] = [];
 let activeRoutePointTimesSec: number[] = [];
@@ -889,6 +916,26 @@ function onWheel(e: WheelEvent) {
 /**
  * Frustum-culled screen-space picking for map objects.
  */
+function bodyLayerVisible(body: CelestialBody) {
+  switch (body.category) {
+    case 'solar_star':
+    case 'planet':
+    case 'moon':
+    case 'dwarf_planet':
+      return props.showSolarModels;
+    case 'nearby_star':
+    case 'bright_star':
+    case 'exoplanet_host':
+      return props.showStarField;
+    case 'galaxy':
+    case 'local_group':
+    case 'scifi_galaxy':
+      return props.showGalaxyLayer;
+    default:
+      return true;
+  }
+}
+
 function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): CelestialBody | null {
   if (!camera || !containerRef.value) return null;
   const rect = containerRef.value.getBoundingClientRect();
@@ -921,7 +968,7 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
   }
 
   // 1. Check Solar System bodies (highest priority when inside/near Solar System)
-  if (camDistLy < 2) {
+  if (props.showSolarModels && camDistLy < 2) {
     for (const body of props.catalog.solarBodies) {
       icrsToScene(body.posLy, unitLy, tmp);
       if (!frustum.containsPoint(tmp)) continue;
@@ -962,6 +1009,7 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
 
   // 2. Check Deep Space & Local Group landmarks
   for (const body of props.catalog.deepSpaceBodies) {
+    if (!bodyLayerVisible(body)) continue;
     icrsToScene(body.posLy, unitLy, tmp);
     const len = tmp.length();
     if (len > 36000) tmp.multiplyScalar(32000 / len);
@@ -1014,7 +1062,24 @@ function flyToBody(body: CelestialBody) {
   lockSettled = false;
   desiredTargetIcrsLy = [...body.posLy];
 
-  if (body.messier?.displayWidthLy) {
+  if (body.id === 'andromeda') {
+    desiredCamDistLy = ANDROMEDA_DISK.radiusLy * 2.15;
+    if (props.viewMode === '3d') {
+      // Approach from the Sun-facing side with enough tilt to see the disk.
+      const normal = new THREE.Vector3().setFromMatrixColumn(andromedaDiskBasis, 2);
+      const towardSun = new THREE.Vector3(...body.posLy).normalize().negate();
+      if (normal.dot(towardSun) < 0) normal.negate();
+      towardSun.addScaledVector(normal, -towardSun.dot(normal)).normalize();
+      const approach = normal.addScaledVector(towardSun, 1.65).normalize();
+      const direction = icrsToScene([approach.x, approach.y, approach.z], 1)
+        .sub(icrsToScene([0, 0, 0], 1)).normalize();
+      const angle = Math.atan2(direction.z, direction.x);
+      desiredYaw = yaw + THREE.MathUtils.euclideanModulo(angle - yaw + Math.PI, 2 * Math.PI) - Math.PI;
+      desiredPitch = Math.asin(direction.y);
+    }
+  } else if (body.id === 'triangulum') {
+    desiredCamDistLy = TRIANGULUM_DISK.radiusLy * 3;
+  } else if (body.messier?.displayWidthLy) {
     desiredCamDistLy = body.messier.displayWidthLy * 1.6;
   } else if (body.id === 'sol') {
     desiredCamDistLy = 0.000045; // ~2.8 AU inner solar system view
@@ -1198,6 +1263,8 @@ function buildSkybox() {
 
 function updateSkyboxOrientation() {
   if (!skyboxMesh) return;
+  skyboxMesh.visible = props.showSkyBackground;
+  if (!skyboxMesh.visible) return;
   // Align skybox roughly with Galactic vs Equatorial/Ecliptic reference frame
   if (props.referenceFrame === 'galactocentric' || props.referenceFrame === 'lsr') {
     skyboxMesh.rotation.set(0, 0, 0);
@@ -1329,7 +1396,7 @@ function buildSolarSystemNodes() {
           depthWrite: false,
         }),
       );
-      ring.rotation.x = Math.PI / 2 - 0.466; // Real 26.7° axial tilt
+      ring.rotation.x = Math.PI / 2; // The body's pole sets the orientation of its equatorial ring plane.
       group.add(ring);
     }
 
@@ -1565,7 +1632,7 @@ function updateStarfieldPositions(unitLy: number) {
   if (!starPoints || !starPositionsAttr || !starfieldMat || starFrameCache.length === 0) return;
   // Unresolved HYG stars otherwise add all their radiance to the same pixels.
   const detail = 1 - THREE.MathUtils.smoothstep(camDistLy, 45_000, 700_000);
-  starPoints.visible = detail > 0;
+  starPoints.visible = props.showStarField && detail > 0;
   if (!starPoints.visible) return;
   starfieldMat.uniforms.uDetailOpacity!.value = detail * detail;
   const arr = starPositionsAttr.array as Float32Array;
@@ -1700,14 +1767,14 @@ function buildGalaxyCloudsOnce() {
 
   const m31 = props.catalog.deepSpaceBodies.find((b) => b.id === 'andromeda');
   const m33 = props.catalog.deepSpaceBodies.find((b) => b.id === 'triangulum');
-  const buildSpiral = (radiusLy: number, count: number) => {
+  const buildSpiral = (radiusLy: number, count: number, axisRatio: number) => {
     const arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       const arm = i % 2;
       const r = Math.pow(rand(), 0.9) * radiusLy;
       const ang = arm * Math.PI + (r / radiusLy) * 5.2 + (rand() - 0.5) * 0.7;
       arr[i * 3] = Math.cos(ang) * r;
-      arr[i * 3 + 1] = Math.sin(ang) * r * 0.55;
+      arr[i * 3 + 1] = Math.sin(ang) * r * axisRatio;
       arr[i * 3 + 2] = (rand() - 0.5) * radiusLy * 0.14;
     }
     return arr;
@@ -1717,28 +1784,46 @@ function buildGalaxyCloudsOnce() {
     radiusLy: number,
     count: number,
     color = body.color,
+    basis?: THREE.Matrix4,
   ) => {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(buildSpiral(radiusLy, count), 3));
+    const volume = body.id === 'andromeda';
+    const geometry = volume ? buildAndromedaStellarModel(radiusLy, rand) : new THREE.BufferGeometry();
+    if (!volume) geometry.setAttribute('position', new THREE.BufferAttribute(buildSpiral(radiusLy, count, basis ? 1 : 0.55), 3));
     const points = new THREE.Points(
       geometry,
       new THREE.PointsMaterial({
-        size: 2.4,
-        color,
+        size: volume ? 4.2 : 2.4,
+        color: volume ? '#ffffff' : color,
+        vertexColors: volume,
         map: getCrispStarTexture(),
         transparent: true,
         opacity: 0.72,
-        blending: THREE.AdditiveBlending,
+        blending: volume ? THREE.NormalBlending : THREE.AdditiveBlending,
         depthWrite: false,
       }),
     );
     points.matrixAutoUpdate = false;
-    galaxyClouds.push({ center: body.posLy, radiusLy, points });
+    galaxyClouds.push({ id: body.id, center: body.posLy, radiusLy, points, ...(basis && { basis }) });
     galaxyCloudGroup.add(points);
   };
-  if (m31 && m33) {
-    addGalaxyCloud(m31, 110_000, 1400, '#e2d4f8');
-    addGalaxyCloud(m33, 45_000, 700, '#c4b5fd');
+  const diskBasis = (body: CelestialBody, positionAngleDeg: number, inclinationDeg: number) => {
+    const radial = new THREE.Vector3(...body.posLy).normalize();
+    const east = new THREE.Vector3(-radial.y, radial.x, 0).normalize();
+    const north = new THREE.Vector3().crossVectors(radial, east);
+    const angle = THREE.MathUtils.degToRad(positionAngleDeg);
+    const inclination = THREE.MathUtils.degToRad(inclinationDeg);
+    const major = north.clone().multiplyScalar(Math.cos(angle)).addScaledVector(east, Math.sin(angle));
+    const minor = east.clone().multiplyScalar(Math.cos(angle)).addScaledVector(north, -Math.sin(angle));
+    minor.multiplyScalar(Math.cos(inclination)).addScaledVector(radial, Math.sin(inclination));
+    return new THREE.Matrix4().makeBasis(major, minor, new THREE.Vector3().crossVectors(major, minor));
+  };
+  if (m31) {
+    andromedaDiskBasis.copy(diskBasis(m31, ANDROMEDA_DISK.positionAngleDeg, ANDROMEDA_DISK.inclinationDeg));
+    addGalaxyCloud(m31, ANDROMEDA_DISK.radiusLy, 12_000, m31.color, andromedaDiskBasis);
+  }
+  if (m33) {
+    const { radiusLy, positionAngleDeg, inclinationDeg } = TRIANGULUM_DISK;
+    addGalaxyCloud(m33, radiusLy, 700, '#c4b5fd', diskBasis(m33, positionAngleDeg, inclinationDeg));
   }
   for (const galaxy of props.catalog.deepSpaceBodies) {
     if (galaxy.category === 'scifi_galaxy') addGalaxyCloud(galaxy, 55_000, 1000);
@@ -1756,13 +1841,14 @@ function updateGalaxyClouds(unitLy: number) {
   if (!camera || !milkyWayPoints || !milkyWayMat) return;
   const focalLengthPx = camera.projectionMatrix.elements[5] * (containerRef.value?.clientHeight ?? 0) / 2;
   milkyWayPoints.visible = false;
-  galaxyCloudGroup.visible = camDistLy > 15_000;
+  const nearAndromeda = (lockedBody ?? props.selectedBody)?.id === 'andromeda';
+  galaxyCloudGroup.visible = props.showGalaxyLayer && (camDistLy > 15_000 || nearAndromeda);
   if (catalogGalaxyPoints) {
     const count = camDistLy >= DISTANT_GALAXY_LAYER_MIN_DIST_LY ? props.catalog.galaxies.length : localGalaxyCount.value;
-    catalogGalaxyPoints.visible = camDistLy >= LOCAL_GALAXY_LAYER_MIN_DIST_LY && count > 0;
+    catalogGalaxyPoints.visible = props.showGalaxyLayer && camDistLy >= LOCAL_GALAXY_LAYER_MIN_DIST_LY && count > 0;
     catalogGalaxyPoints.geometry.setDrawRange(0, count);
   }
-  if (camDistLy <= 350 && !catalogGalaxyPoints?.visible) return;
+  if (camDistLy <= 350 && !galaxyCloudGroup.visible) return;
 
   // Each reference frame is affine at a given epoch. Move the whole point cloud with its
   // object matrix, leaving vertex buffers resident on the GPU as the camera moves.
@@ -1773,7 +1859,7 @@ function updateGalaxyClouds(unitLy: number) {
   const milkyWayDistanceLy = camera.position.distanceTo(galaxyPosition) * unitLy;
   // The Sun's position is close enough to the Galactic center at distances where the detail fades.
   const milkyWayDetail = galaxyDetailOpacity(52_000, focalLengthPx / Math.max(milkyWayDistanceLy, 1));
-  milkyWayPoints.visible = camDistLy > 350 && milkyWayDetail > 0;
+  milkyWayPoints.visible = props.showStarField && camDistLy > 350 && milkyWayDetail > 0;
   const x = transformToFrame([1, 0, 0], frame, ctx);
   const y = transformToFrame([0, 1, 0], frame, ctx);
   const z = transformToFrame([0, 0, 1], frame, ctx);
@@ -1794,15 +1880,34 @@ function updateGalaxyClouds(unitLy: number) {
     milkyWayPoints.matrixWorldNeedsUpdate = true;
   }
   if (galaxyCloudGroup.visible) {
-    for (const { center, radiusLy, points } of galaxyClouds) {
+    for (const { id, center, radiusLy, basis, points } of galaxyClouds) {
       frameLyToScene(transformToFrame(center, frame, ctx), unitLy, galaxyPosition);
       const distanceLy = camera.position.distanceTo(galaxyPosition) * unitLy;
       const detail = galaxyDetailOpacity(radiusLy, focalLengthPx / Math.max(distanceLy, 1));
-      points.visible = detail > 0;
-      if (!points.visible) continue;
-      points.material.opacity = 0.72 * detail;
-      points.matrix.copy(galaxyBasis).setPosition(galaxyPosition);
+      const isAndromeda = id === 'andromeda';
+      const imageVisible = isAndromeda && andromedaImage?.visible;
+      points.visible = (isAndromeda || camDistLy > 15_000) && detail > 0;
+      if (!points.visible && !imageVisible) continue;
+      points.matrix.copy(galaxyBasis);
+      if (basis) points.matrix.multiply(basis);
+      points.matrix.setPosition(galaxyPosition);
       points.matrixWorldNeedsUpdate = true;
+      let imageWeight = 0;
+      if (imageVisible && andromedaImage) {
+        galaxyViewDirection.subVectors(camera.position, galaxyPosition).normalize();
+        galaxyDiskNormal.setFromMatrixColumn(points.matrix, 2).normalize();
+        const facing = galaxyDiskNormal.dot(galaxyViewDirection);
+        const angleBlend = THREE.MathUtils.smoothstep(facing, 0.06, 0.25) *
+          (1 - THREE.MathUtils.smoothstep(facing, 0.58, 0.96));
+        const distanceBlend = THREE.MathUtils.smoothstep(distanceLy, 35_000, 110_000) *
+          (1 - THREE.MathUtils.smoothstep(distanceLy, 430_000, 1_150_000));
+        imageWeight = angleBlend * distanceBlend;
+        andromedaImage.visible = imageWeight > 0.002;
+        andromedaImage.material.opacity = 0.92 * imageWeight;
+        andromedaImage.matrix.copy(points.matrix);
+        andromedaImage.matrixWorldNeedsUpdate = true;
+      }
+      points.material.opacity = detail * (isAndromeda ? 0.82 - 0.60 * imageWeight : 0.72);
     }
   }
 }
@@ -1839,7 +1944,7 @@ function rebuildCatalogGalaxyPoints() {
 /**
  * Update Solar System True 1:1 Scale Meshes + Automatic Frustum & Angular-Size LOD Culling!
  */
-function updateSolarSystemFrame(unitLy: number, dt: number): { visible: number; culled: number } {
+function updateSolarSystemFrame(unitLy: number): { visible: number; culled: number } {
   let visible = 0;
   let culled = 0;
   const h = containerRef.value?.clientHeight || 800;
@@ -1852,6 +1957,12 @@ function updateSolarSystemFrame(unitLy: number, dt: number): { visible: number; 
 
   const tmpPos = new THREE.Vector3();
   const sphereBound = new THREE.Sphere();
+  const orientationMatrix = new THREE.Matrix4();
+  const scenePrime = new THREE.Vector3();
+  const scenePole = new THREE.Vector3();
+  const sceneWest = new THREE.Vector3();
+  const ctx = showSolarRange ? getFrameContext() : undefined;
+  const frameOrigin = ctx ? transformToFrame([0, 0, 0], props.referenceFrame, ctx) : undefined;
 
   for (const node of planetNodes) {
     // Update sun point light position
@@ -1876,12 +1987,20 @@ function updateSolarSystemFrame(unitLy: number, dt: number): { visible: number; 
     const inFrustum = frustum.intersectsSphere(sphereBound);
 
     // True 1:1 LOD culling: only draw 3D textured sphere if in frustum AND >= 1.8px wide!
-    if (inFrustum && pxDiameter >= 1.8) {
+    if (props.showSolarModels && inFrustum && pxDiameter >= 1.8) {
       node.group.visible = true;
       node.group.position.copy(tmpPos);
       node.group.scale.setScalar(rScene);
-      node.sphere.rotation.y += dt * (node.body.id === 'sol' ? 0.04 : 0.09);
-      if (node.clouds) node.clouds.rotation.y += dt * 0.12;
+      const orientation = bodyOrientationIcrs(node.body.id, props.simEpochMs);
+      if (orientation && ctx && frameOrigin) {
+        const prime = transformToFrame(orientation.prime, props.referenceFrame, ctx);
+        const pole = transformToFrame(orientation.pole, props.referenceFrame, ctx);
+        scenePrime.set(prime[0] - frameOrigin[0], prime[2] - frameOrigin[2], frameOrigin[1] - prime[1]).normalize();
+        scenePole.set(pole[0] - frameOrigin[0], pole[2] - frameOrigin[2], frameOrigin[1] - pole[1]).normalize();
+        sceneWest.crossVectors(scenePrime, scenePole).normalize();
+        orientationMatrix.makeBasis(scenePrime, scenePole, sceneWest);
+        node.group.quaternion.setFromRotationMatrix(orientationMatrix);
+      }
       visible++;
     } else {
       node.group.visible = false;
@@ -2197,6 +2316,7 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
   }
 
   for (const body of candidates) {
+    if (!bodyLayerVisible(body)) continue;
     if (body.id === 'sol' || body.orbit?.parentId === 'sol' || body.orbit?.parentId === 'earth') continue;
     if (
       body.category === 'local_group' ||
@@ -2236,33 +2356,43 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
   return visibleCount;
 }
 
-function updateMessierImage(unitLy: number) {
-  if (!messierSprite || !camera) return;
-  messierSprite.visible = false;
+function updateAndromedaImage(unitLy: number) {
+  if (!andromedaImage || !camera) return;
+  andromedaImage.visible = false;
   const body = lockedBody ?? props.selectedBody;
-  const observation = body?.messier;
-  if (cockpitActive.value || !body || !observation?.imageUrl || !observation.displayWidthLy) return;
-  if (camDistLy > observation.displayWidthLy * 12) return;
+  if (!props.showObservationImages || !props.showGalaxyLayer || cockpitActive.value || body?.id !== 'andromeda') return;
+  const imageUrl = ANDROMEDA_DISK.textureUrl;
+  if (camDistLy > ANDROMEDA_DISK.imageWidthLy * 12) return;
 
-  icrsToScene(body.posLy, unitLy, messierSprite.position);
-  if (messierSprite.position.distanceTo(camera.position) > CAM_SCENE_RADIUS * 12) return;
+  icrsToScene(body.posLy, unitLy, galaxyPosition);
+  if (galaxyPosition.distanceTo(camera.position) > CAM_SCENE_RADIUS * 12) return;
 
-  let texture = messierTextures.get(observation.imageUrl);
+  let texture = messierTextures.get(imageUrl);
   if (!texture) {
-    texture = new THREE.TextureLoader().load(observation.imageUrl);
+    texture = new THREE.TextureLoader().load(imageUrl);
     texture.colorSpace = THREE.SRGBColorSpace;
-    messierTextures.set(observation.imageUrl, texture);
+    messierTextures.set(imageUrl, texture);
   }
   const source = texture.image as HTMLImageElement | undefined;
   if (!source?.naturalWidth || !source.naturalHeight) return;
 
-  if (messierSprite.material.map !== texture) {
-    messierSprite.material.map = texture;
-    messierSprite.material.needsUpdate = true;
+  if (andromedaImage.material.map !== texture) {
+    const { imageWidthLy, inclinationDeg } = ANDROMEDA_DISK;
+    const height = imageWidthLy * source.naturalHeight / source.naturalWidth;
+    const foreshortening = Math.cos(THREE.MathUtils.degToRad(inclinationDeg));
+    const positions = andromedaImage.geometry.getAttribute('position');
+    const uv = andromedaImage.geometry.getAttribute('uv');
+    for (let i = 0; i < positions.count; i++) {
+      const right = (uv.getX(i) - 0.5) * imageWidthLy;
+      const up = (uv.getY(i) - 0.5) * height;
+      positions.setXYZ(i, right, up / foreshortening, 0);
+    }
+    positions.needsUpdate = true;
+    andromedaImage.geometry.computeBoundingSphere();
+    andromedaImage.material.map = texture;
+    andromedaImage.material.needsUpdate = true;
   }
-  const width = observation.displayWidthLy / unitLy;
-  messierSprite.scale.set(width, (width * source.naturalHeight) / source.naturalWidth, 1);
-  messierSprite.visible = true;
+  andromedaImage.visible = true;
 }
 
 const GAL_TO_EQ_MAT: readonly [Vec3, Vec3, Vec3] = [
@@ -2961,8 +3091,7 @@ function updateDynamicVectors(unitLy: number) {
 }
 
 function buildStaticGrid() {
-  const radii = [1, 2, 5, 10];
-  for (const r of radii) {
+  for (const r of GRID_RING_RADII) {
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i <= 96; i++) {
       const a = (i / 96) * Math.PI * 2;
@@ -3077,11 +3206,49 @@ function rebuildRouteLine() {
 }
 
 // ==================== CLEAN PROJECTED LABELS & RETICLE ====================
+function updateGridDistanceLabels(camera: THREE.Camera, width: number, height: number, unitLy: number) {
+  if (!gridGroup.visible || cockpitActive.value) {
+    if (gridDistanceLabels.value.length) gridDistanceLabels.value = [];
+    return;
+  }
+
+  const labels: typeof gridDistanceLabels.value = [];
+  const point = new THREE.Vector3();
+  const center = gridGroup.position.clone().project(camera);
+  const centerX = (center.x + 1) * width / 2;
+  const centerY = (1 - center.y) * height / 2;
+  for (const radius of GRID_RING_RADII) {
+    const sceneRadius = radius * gridGroup.scale.x;
+    let best: { x: number; y: number } | undefined;
+    let bestScore = Infinity;
+    // Sample vertices of the matching ring and pick a readable point in the viewport.
+    for (let i = 0; i < 24; i++) {
+      const angle = i * Math.PI / 12;
+      point.set(Math.cos(angle) * sceneRadius, 0, Math.sin(angle) * sceneRadius).add(gridGroup.position);
+      point.project(camera);
+      if (point.z < -1 || point.z > 1) continue;
+      const x = (point.x + 1) * width / 2;
+      const y = (1 - point.y) * height / 2;
+      if (x < 65 || x > width - 85 || y < 76 || y > height - 65) continue;
+      if (Math.hypot(x - centerX, y - centerY) < 48) continue;
+      if (labels.some((label) => Math.abs(label.x - x) < 112 && Math.abs(label.y - y) < 23)) continue;
+      const score = Math.hypot(x - width * 0.68, y - height * 0.27);
+      if (score < bestScore) {
+        best = { x, y };
+        bestScore = score;
+      }
+    }
+    if (best) labels.push({ radius, text: formatDistanceLy(sceneRadius * unitLy), ...best });
+  }
+  gridDistanceLabels.value = labels;
+}
+
 function updateProjectedOverlay(unitLy: number) {
   if (!camera || !containerRef.value) return;
   const w = containerRef.value.clientWidth;
   const h = containerRef.value.clientHeight;
   if (w === 0 || h === 0) return;
+  updateGridDistanceLabels(camera, w, h, unitLy);
 
   const tmp = new THREE.Vector3();
 
@@ -3154,9 +3321,14 @@ function updateProjectedOverlay(unitLy: number) {
   const ensure = (b: CelestialBody | null) => {
     if (b && !candidates.some((c) => c.id === b.id)) candidates.push(b);
   };
-  ensure(props.origin);
-  ensure(props.destination);
+  const origin = props.showRouteEndpoints ? props.origin : null;
+  const destination = props.showRouteEndpoints ? props.destination : null;
+  ensure(origin);
+  ensure(destination);
   ensure(props.selectedBody);
+  const searchIds = new Set(props.searchMatches.map((body) => body.id));
+  if (props.searchTargetId && props.searchTargetId === props.selectedBody?.id) searchIds.add(props.searchTargetId);
+  for (const body of props.searchMatches) ensure(body);
   if (catalogGalaxyPoints?.visible && props.showLabels) {
     const galaxies = camDistLy >= 50_000_000 ? distantGalaxyLabels.value : props.catalog.galaxies;
     let count = 0;
@@ -3175,10 +3347,12 @@ function updateProjectedOverlay(unitLy: number) {
 
   candidates.sort((a, b) => {
     const rank = (x: CelestialBody) =>
-      x.id === props.origin?.id || x.id === props.destination?.id
+      x.id === origin?.id || x.id === destination?.id
         ? 100
         : x.id === props.selectedBody?.id
           ? 90
+          : searchIds.has(x.id)
+            ? 80
           : x.featured
             ? 50
             : 10;
@@ -3189,11 +3363,12 @@ function updateProjectedOverlay(unitLy: number) {
   const occupied: Array<{ x: number; y: number }> = [];
 
   for (const body of candidates) {
-    const isOrigin = body.id === props.origin?.id;
-    const isDest = body.id === props.destination?.id;
+    const isOrigin = body.id === origin?.id;
+    const isDest = body.id === destination?.id;
     const isSelected = body.id === props.selectedBody?.id;
+    const isSearchMatch = searchIds.has(body.id) && !cockpitActive.value;
     if (cockpitActive.value && (isOrigin || isDest)) continue;
-    if (!props.showLabels && !isOrigin && !isDest && !isSelected) continue;
+    if ((!props.showLabels || !bodyLayerVisible(body)) && !isOrigin && !isDest && !isSelected && !isSearchMatch) continue;
 
     icrsToScene(body.posLy, unitLy, tmp);
     const len = tmp.length();
@@ -3232,6 +3407,7 @@ function updateProjectedOverlay(unitLy: number) {
       isOrigin,
       isDest,
       isSelected,
+      isSearchMatch,
       showDot,
       body,
     });
@@ -3302,7 +3478,7 @@ function updateProjectedOverlay(unitLy: number) {
 
   // Target Capture / Rendezvous Intercept Marker at arrival endpoint (hidden in flyby mode, which uses its own flyby encounter badge!)
   const isArrivalFlyby = Boolean(props.activeRoute?.arrivalFlyby || props.activeRoute?.patchedConics?.arrival?.isFlyby);
-  if (props.activeRoute && props.activeRoute.mode !== 'nbody_maneuver' && activeRouteCurvePtsLy.length >= 2 && !isArrivalFlyby) {
+  if (props.showRouteEndpoints && props.activeRoute && props.activeRoute.mode !== 'nbody_maneuver' && activeRouteCurvePtsLy.length >= 2 && !isArrivalFlyby) {
     const lastIdx = activeRouteCurvePtsLy.length - 1;
     const endPtLy = activeRouteCurvePtsLy[lastIdx]!;
     const baseEpochMs = props.activeRoute?.launchEpochMs ?? props.simEpochMs;
@@ -3727,10 +3903,10 @@ function animate() {
 
   updateSkyboxOrientation();
   updateStarfieldPositions(unitLy);
+  updateAndromedaImage(unitLy);
   updateGalaxyClouds(unitLy);
-  const { visible, culled } = updateSolarSystemFrame(unitLy, dt);
+  const { visible, culled } = updateSolarSystemFrame(unitLy);
   const dynVisible = updateDynamicBodyModels(unitLy, dt);
-  updateMessierImage(unitLy);
   updateGalacticAndHaloOrbits(unitLy);
   updateDynamicVectors(unitLy);
 
@@ -3830,14 +4006,16 @@ onMounted(() => {
   buildSolarSystemNodes();
   buildGalaxyCloudsOnce();
   rebuildCatalogGalaxyPoints();
-  messierSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+  andromedaImage = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
     depthWrite: false,
     toneMapped: false,
   }));
-  messierSprite.visible = false;
-  scene.add(messierSprite);
+  andromedaImage.matrixAutoUpdate = false;
+  andromedaImage.visible = false;
+  scene.add(andromedaImage);
 
   scene.add(
     gridGroup,
@@ -3913,7 +4091,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize);
   window.removeEventListener('pointerdown', resetGestureClick, true);
   window.removeEventListener('click', suppressGestureClick, true);
-  messierSprite?.material.dispose();
+  andromedaImage?.geometry.dispose();
+  andromedaImage?.material.dispose();
   for (const texture of messierTextures.values()) texture.dispose();
   messierTextures.clear();
   catalogGalaxyPoints?.geometry.dispose();
@@ -3998,6 +4177,19 @@ watch(
   overflow: hidden;
 }
 
+.grid-distance-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(5, 11, 22, 0.82);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .target-reticle {
   position: absolute;
   top: 0;
@@ -4041,6 +4233,22 @@ watch(
     color: #93c5fd;
     font-weight: 600;
     z-index: 24;
+  }
+
+  &.is-search-match:not(.is-origin, .is-dest) {
+    margin-left: -10px;
+    margin-top: -20px;
+    padding: 2px 7px 2px 0;
+    border-radius: 8px;
+    background: #12375b;
+    color: #e8f5ff;
+    opacity: 1;
+    z-index: 23;
+  }
+
+  &.is-search-match.is-selected:not(.is-origin, .is-dest) {
+    background: #086ac4;
+    z-index: 25;
   }
 
   &.is-origin,

@@ -33,6 +33,7 @@ export interface BodyCatalog extends BodyGroups {
   bodies: CelestialBody[];
   byId: ReadonlyMap<string, CelestialBody>;
   search: (query: string) => CelestialBody[];
+  query: (keyword: string, include: (body: CelestialBody) => boolean) => CelestialBody[];
 }
 
 export function createBodyCatalog(groups: BodyGroups): BodyCatalog {
@@ -40,9 +41,9 @@ export function createBodyCatalog(groups: BodyGroups): BodyCatalog {
   const byId = new Map(bodies.map((body) => [body.id, body]));
   let searchEntries: SearchEntry[] | undefined;
 
-  function search(query: string): CelestialBody[] {
-    if (!query.trim()) return bodies.filter((body) => body.featured).slice(0, 12);
-    const compact = normalizeSearch(query);
+  function query(keyword: string, include: (body: CelestialBody) => boolean): CelestialBody[] {
+    if (!keyword.trim()) return bodies.filter(include);
+    const compact = normalizeSearch(keyword);
     if (!compact) return [];
     searchEntries ??= bodies.map((body) => {
       const host = body.orbit && byId.get(body.orbit.parentId);
@@ -55,9 +56,10 @@ export function createBodyCatalog(groups: BodyGroups): BodyCatalog {
       };
     });
 
-    const terms = query.normalize('NFKC').split(/\s+/u).map(normalizeSearch).filter(Boolean);
+    const terms = keyword.normalize('NFKC').split(/\s+/u).map(normalizeSearch).filter(Boolean);
     const matches: CelestialBody[][] = Array.from({ length: 5 }, () => []);
     for (const { body, names, context } of searchEntries) {
+      if (!include(body)) continue;
       if (names.includes(compact)) matches[0]!.push(body);
       else if (names.some((name) => name.startsWith(compact))) matches[1]!.push(body);
       else if (names.some((name) => name.includes(compact))) matches[2]!.push(body);
@@ -67,14 +69,15 @@ export function createBodyCatalog(groups: BodyGroups): BodyCatalog {
         matches[4]!.push(body);
       }
     }
-    const results: CelestialBody[] = [];
     for (const bucket of matches) {
       bucket.sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || a.distLy - b.distLy);
-      results.push(...bucket.slice(0, 16 - results.length));
-      if (results.length === 16) break;
     }
-    return results;
+    return matches.flat();
   }
 
-  return { ...groups, bodies, byId, search };
+  function search(keyword: string): CelestialBody[] {
+    return keyword.trim() ? query(keyword, () => true).slice(0, 16) : bodies.filter((body) => body.featured).slice(0, 12);
+  }
+
+  return { ...groups, bodies, byId, search, query };
 }

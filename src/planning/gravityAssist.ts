@@ -1,7 +1,7 @@
 import { AU_IN_KM, MU_SUN_KM3_S2 } from '@/data/solarSystem';
 import { solarStateAt } from '@/physics/ephemeris';
 import { dot, norm, subtract } from '@/physics/orbits';
-import { transferCandidates, type TransferArc } from '@/physics/transfer';
+import { transferCandidates, verifyTransferEndpoint, type TransferArc } from '@/physics/transfer';
 import type { CelestialBody } from '@/types/astronomy';
 
 interface Flyby {
@@ -49,6 +49,7 @@ export function findGravityAssists(
         696_340,
         'sol',
         launchMs,
+        false,
       );
       const outgoing = transferCandidates(
         state.positionKm,
@@ -58,6 +59,7 @@ export function findGravityAssists(
         696_340,
         'sol',
         flybyMs,
+        false,
       );
       return incoming.flatMap((first) =>
         outgoing.map((second) => {
@@ -93,6 +95,7 @@ export function findGravityAssists(
           const result = at(middle).find(({ key }) => key === candidate.key);
           if (!result) break;
           match = result;
+          if (Math.abs(result.difference) < 1e-7) break;
           if (earlier.difference * result.difference > 0) low = middle;
           else high = middle;
         }
@@ -107,7 +110,9 @@ export function findGravityAssists(
         const hillRadiusKm = orbit.aAU * AU_IN_KM * Math.cbrt(orbit.muKm3S2 / (3 * MU_SUN_KM3_S2));
         if (periapsisKm < orbit.radiusKm + orbit.parkingAltKm || periapsisKm > hillRadiusKm)
           continue;
-        results.push({ body, incoming: match.first, outgoing: match.second, periapsisKm });
+        const incoming = verifyTransferEndpoint(match.first);
+        const outgoing = verifyTransferEndpoint(match.second);
+        if (incoming && outgoing) results.push({ body, incoming, outgoing, periapsisKm });
       }
       previous = current;
       previousFraction = fraction;

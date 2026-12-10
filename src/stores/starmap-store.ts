@@ -23,6 +23,12 @@ export interface StarMapSettingsState {
   showWormholes: boolean;
   showOrbits: boolean;
   showLabels: boolean;
+  showRouteEndpoints: boolean;
+  showSolarModels: boolean;
+  showStarField: boolean;
+  showGalaxyLayer: boolean;
+  showObservationImages: boolean;
+  showSkyBackground: boolean;
   panelCollapsed: boolean;
   showDetails: boolean;
   originId: string;
@@ -77,6 +83,12 @@ function getDefaultState(): StarMapSettingsState {
     showWormholes: false,
     showOrbits: true,
     showLabels: true,
+    showRouteEndpoints: true,
+    showSolarModels: true,
+    showStarField: true,
+    showGalaxyLayer: true,
+    showObservationImages: true,
+    showSkyBackground: true,
     panelCollapsed: false,
     showDetails: false,
     originId: 'earth',

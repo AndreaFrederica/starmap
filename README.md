@@ -87,6 +87,7 @@ pnpm build
 ### 数据与纹理说明
 - 星表数据生成脚本位于 [`scripts/build-star-catalog.mjs`](./scripts/build-star-catalog.mjs)，预生成的紧凑星表位于 `public/data/stars-hyg.json`。
 - 太阳系行星纹理位于 `public/textures/`。
+- M31 地图影像将 Hubble PHAT/PHAST 拼图重投影到 DSS2 彩色巡天底图，并在两者间羽化过渡。底图由 STScI/NASA 的 Digitized Sky Survey 提供，CDS 负责着色、HiPS 转换和 TAN 切图。地图去除了 M32 和 M110 的影像叠影，以便按星表三维位置显示这两颗伴星系。[Hubble 拼图及署名](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-31/) · [DSS 版权与署名](https://archive.stsci.edu/dss/copyright.html) · [CDS HiPS 元数据](https://alasky.cds.unistra.fr/DSS/DSSColor/properties)
 
 ---
 

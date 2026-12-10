@@ -69,6 +69,7 @@ export function solveLambert(
   let high = 4 * Math.PI ** 2 - 1e-6;
   for (let i = 0; i < 80; i++) {
     const mid = (low + high) / 2;
+    if (mid === low || mid === high) break;
     if (evaluate(mid).tof < target) low = mid;
     else high = mid;
   }
@@ -106,6 +107,7 @@ export function propagateKepler(
   for (let i = 0; i < 64 && elapsed(high) < target; i++) high *= 2;
   for (let i = 0; i < 65; i++) {
     const mid = (low + high) / 2;
+    if (mid === low || mid === high) break;
     const time = elapsed(mid);
     if (Number.isFinite(time) && time < target) low = mid;
     else high = mid;
