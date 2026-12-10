@@ -21,6 +21,7 @@
 - **全星表 HDR 高动态亮度与独立辉光**：全部 54,000+ 颗恒星按真实星等（Pogson 压缩）与 MK 光谱型计算独立 HDR 辐射度；提供 **HDR 高动态亮度**（零开销单通道 ACES Filmic）与 **星体辉光 Bloom**（独立半分辨率 16-bit HalfFloat 后处理）双开关，及星体大小、亮度增益、行星放大倍数滑块。
 
 ### 2. 真实系外行星、本星系群与经典科幻宇宙
+- **近邻星系**取自 Karachentsev、Makarov 和 Kaisina 的近邻星系目录，选取目录距离不超过 11 Mpc 的 795 条记录并与现有星表去重。数据包含 J2000 天球坐标及目录距离。[VizieR 数据表](https://doi.org/10.26093/cds.vizier.51450101) · [原论文](https://doi.org/10.1088/0004-6256/145/4/101)
 - **真实系外行星与本星系群**：TRAPPIST-1 七行星系、比邻星 b/d、天仓五 e/f、Kepler-186f、Kepler-22b、K2-18 b、LHS 1140 b；大/小麦哲伦云、仙女座星系 M31、三角座星系 M33、M87 等本星系群及河外星系，并支持银河系公转轨道与矮星系晕轨道可视化。
 - **深空目录**覆盖 M1–M110，并收录 9,765 个具有红移的 OpenNGC 河外星系。批量星系采用 \(D \approx cz/H_0\) 估算距离，取 \(H_0 = 70\) km/s/Mpc，范围为 \(0.003 \le z \le 0.1\)。梅西耶距离采用目录估计，区间取中点，已有天体沿用星图原坐标。M102 采用纺锤星系 NGC 5866 的识别方案。[OpenNGC，Mattia Verga，CC BY-SA 4.0](https://github.com/mattiaverga/OpenNGC) · [梅西耶天体距离表，CC BY-SA 4.0](https://en.wikipedia.org/wiki/Messier_object#Objects) · [许可证](https://creativecommons.org/licenses/by-sa/4.0/)
 - **经典科幻与游戏星系**：

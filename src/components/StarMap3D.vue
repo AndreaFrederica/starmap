@@ -227,6 +227,7 @@ import {
   OBLIQUITY_J2000_RAD,
 } from '@/data/solarSystem';
 import type { BodyCatalog } from '@/data/bodyCatalog';
+import { LOCAL_GALAXY_MAX_LY } from '@/data/galaxies';
 import { formatDistanceLy, formatDurationSec, formatSpeed } from '@/physics/format';
 import { sampleRouteAtProgress } from '@/physics/trajectory';
 import { missionCenterPosition, type MissionCenters } from '@/data/historicalMissions';
@@ -399,7 +400,9 @@ const cockpitActive = computed(() => props.isNavigating && props.cockpitView);
 // ==================== FLOAT64 FLOATING-ORIGIN CAMERA STATE ====================
 // Stored in active-frame light-years for exact 15-order-of-magnitude zoom precision!
 const CAM_DIST_MIN_LY = 1.5e-11; // ~140 km
-const CAM_DIST_MAX_LY = 8.0e7; // 80 million ly
+const CAM_DIST_MAX_LY = 1.5e9; // Covers the OpenNGC distance range.
+const LOCAL_GALAXY_LAYER_MIN_DIST_LY = 150_000;
+const DISTANT_GALAXY_LAYER_MIN_DIST_LY = 8_000_000;
 const CAM_SCENE_RADIUS = 100; // Camera always sits at r=100 in Three.js float32 world!
 
 let targetIcrsLy: Vec3 = [0, 0, 0]; // Frame-invariant ICRS J2000 target (ly)!
@@ -495,10 +498,19 @@ let milkyWayPoints: THREE.Points | null = null;
 let milkyWayMat: THREE.PointsMaterial | null = null;
 
 const galaxyCloudGroup = new THREE.Group();
-const galaxyClouds: Array<{ center: Vec3; points: THREE.Points }> = [];
+const galaxyClouds: Array<{
+  center: Vec3;
+  radiusLy: number;
+  points: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+}> = [];
 const galaxyBasis = new THREE.Matrix4();
 const galaxyPosition = new THREE.Vector3();
 let catalogGalaxyPoints: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> | undefined;
+const localGalaxyCount = computed(() => props.catalog.galaxies.filter((body) => body.distLy <= LOCAL_GALAXY_MAX_LY).length);
+const distantGalaxyLabels = computed(() => props.catalog.galaxies.slice(localGalaxyCount.value)
+  .filter((body) => body.distLy <= 350_000_000)
+  .filter((_, index) => index % 11 === 0)
+  .slice(0, 90));
 
 // Dynamic grid, wormholes, route, selected-body Principia orbit
 const gridGroup = new THREE.Group();
@@ -875,7 +887,7 @@ function onWheel(e: WheelEvent) {
 }
 
 /**
- * Frustum-culled screen-space picking across ALL 7,417 renderable stars, planets, moons, and galaxies!
+ * Frustum-culled screen-space picking for map objects.
  */
 function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): CelestialBody | null {
   if (!camera || !containerRef.value) return null;
@@ -889,6 +901,24 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
   let best: CelestialBody | null = null;
   let bestScore = maxRadiusPx;
   const tmp = new THREE.Vector3();
+
+  if (catalogGalaxyPoints?.visible) {
+    const geometry = catalogGalaxyPoints.geometry;
+    const positions = geometry.getAttribute('position');
+    for (let i = 0; i < geometry.drawRange.count; i++) {
+      tmp.fromBufferAttribute(positions, i).applyMatrix4(catalogGalaxyPoints.matrixWorld);
+      if (!frustum.containsPoint(tmp)) continue;
+      tmp.project(camera);
+      const dx = (tmp.x * 0.5 + 0.5) * w - mx;
+      const dy = (-tmp.y * 0.5 + 0.5) * h - my;
+      const distance = Math.hypot(dx, dy);
+      if (distance < bestScore) {
+        bestScore = distance;
+        best = props.catalog.galaxies[i]!;
+      }
+    }
+    if (bestScore < 8) return best;
+  }
 
   // 1. Check Solar System bodies (highest priority when inside/near Solar System)
   if (camDistLy < 2) {
@@ -947,23 +977,8 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
     }
   }
 
-  if (catalogGalaxyPoints?.visible) {
-    const positions = catalogGalaxyPoints.geometry.getAttribute('position');
-    for (let i = 0; i < positions.count; i++) {
-      tmp.fromBufferAttribute(positions, i).applyMatrix4(catalogGalaxyPoints.matrixWorld);
-      if (!frustum.containsPoint(tmp)) continue;
-      tmp.project(camera);
-      const dx = (tmp.x * 0.5 + 0.5) * w - mx;
-      const dy = (-tmp.y * 0.5 + 0.5) * h - my;
-      const distance = Math.hypot(dx, dy);
-      if (distance < bestScore) {
-        bestScore = distance;
-        best = props.catalog.galaxies[i]!;
-      }
-    }
-  }
-
   // Check the HYG star field using its cached reference-frame positions.
+  if (!starPoints?.visible) return best;
   const stars = props.catalog.stars;
   for (let i = 0; i < stars.length; i++) {
     const f = starFrameCache[i];
@@ -1435,6 +1450,7 @@ function rebuildStarCatalogBuffers() {
       uFrameScale: { value: 0 },
       uSizeScale: { value: props.starSizeScale },
       uBrightness: { value: props.starBrightnessGain },
+      uDetailOpacity: { value: 1 },
       uHdrEnabled: { value: props.hdrEnabled ? 1.0 : 0.0 },
       uInlineToneMap: { value: props.hdrEnabled && !props.hdrBloomEnabled ? 1.0 : 0.0 },
       uExposure: { value: 0.85 + props.starBrightnessGain * 0.25 },
@@ -1503,6 +1519,7 @@ function rebuildStarCatalogBuffers() {
     fragmentShader: `
       uniform sampler2D pointTexture;
       uniform float uBrightness;
+      uniform float uDetailOpacity;
       uniform float uHdrEnabled;
       uniform float uInlineToneMap;
       uniform float uExposure;
@@ -1525,7 +1542,7 @@ function rebuildStarCatalogBuffers() {
           finalCol = acesFilm(finalCol * uExposure);
         }
         float alpha = tex.a * min(1.0, (0.86 + 0.14 * min(vHdrLum, 2.0)) * vBoost * max(0.55, uBrightness));
-        gl_FragColor = vec4(finalCol, alpha);
+        gl_FragColor = vec4(finalCol, alpha * uDetailOpacity);
       }
     `,
     blending: THREE.AdditiveBlending,
@@ -1545,7 +1562,12 @@ function rebuildStarCatalogBuffers() {
  * Update reusable Float32 starfield positions relative to current floating origin (only when dirty!)
  */
 function updateStarfieldPositions(unitLy: number) {
-  if (!starPositionsAttr || !starfieldMat || starFrameCache.length === 0) return;
+  if (!starPoints || !starPositionsAttr || !starfieldMat || starFrameCache.length === 0) return;
+  // Unresolved HYG stars otherwise add all their radiance to the same pixels.
+  const detail = 1 - THREE.MathUtils.smoothstep(camDistLy, 45_000, 700_000);
+  starPoints.visible = detail > 0;
+  if (!starPoints.visible) return;
+  starfieldMat.uniforms.uDetailOpacity!.value = detail * detail;
   const arr = starPositionsAttr.array as Float32Array;
   const tx = targetFrameLy[0];
   const ty = targetFrameLy[1];
@@ -1711,7 +1733,7 @@ function buildGalaxyCloudsOnce() {
       }),
     );
     points.matrixAutoUpdate = false;
-    galaxyClouds.push({ center: body.posLy, points });
+    galaxyClouds.push({ center: body.posLy, radiusLy, points });
     galaxyCloudGroup.add(points);
   };
   if (m31 && m33) {
@@ -1724,21 +1746,34 @@ function buildGalaxyCloudsOnce() {
   scene.add(galaxyCloudGroup);
 }
 
-/**
- * Update Milky Way & Local Group clouds with automatic distance culling!
- */
+// Fade additive galaxy detail before unresolved particles form a saturated pixel.
+function galaxyDetailOpacity(radiusLy: number, projectedPixelsPerLy: number) {
+  const detail = THREE.MathUtils.smoothstep(radiusLy * projectedPixelsPerLy, 12, 64);
+  return detail * detail;
+}
+
 function updateGalaxyClouds(unitLy: number) {
-  if (!milkyWayPoints || !milkyWayMat) return;
-  milkyWayPoints.visible = camDistLy > 350 && camDistLy < 2.5e7;
+  if (!camera || !milkyWayPoints || !milkyWayMat) return;
+  const focalLengthPx = camera.projectionMatrix.elements[5] * (containerRef.value?.clientHeight ?? 0) / 2;
+  milkyWayPoints.visible = false;
   galaxyCloudGroup.visible = camDistLy > 15_000;
-  if (catalogGalaxyPoints) catalogGalaxyPoints.visible = camDistLy >= 8_000_000;
-  if (!milkyWayPoints.visible && !galaxyCloudGroup.visible) return;
+  if (catalogGalaxyPoints) {
+    const count = camDistLy >= DISTANT_GALAXY_LAYER_MIN_DIST_LY ? props.catalog.galaxies.length : localGalaxyCount.value;
+    catalogGalaxyPoints.visible = camDistLy >= LOCAL_GALAXY_LAYER_MIN_DIST_LY && count > 0;
+    catalogGalaxyPoints.geometry.setDrawRange(0, count);
+  }
+  if (camDistLy <= 350 && !catalogGalaxyPoints?.visible) return;
 
   // Each reference frame is affine at a given epoch. Move the whole point cloud with its
   // object matrix, leaving vertex buffers resident on the GPU as the camera moves.
   const ctx = getFrameContext();
   const frame = props.referenceFrame;
   const origin = transformToFrame([0, 0, 0], frame, ctx);
+  frameLyToScene(origin, unitLy, galaxyPosition);
+  const milkyWayDistanceLy = camera.position.distanceTo(galaxyPosition) * unitLy;
+  // The Sun's position is close enough to the Galactic center at distances where the detail fades.
+  const milkyWayDetail = galaxyDetailOpacity(52_000, focalLengthPx / Math.max(milkyWayDistanceLy, 1));
+  milkyWayPoints.visible = camDistLy > 350 && milkyWayDetail > 0;
   const x = transformToFrame([1, 0, 0], frame, ctx);
   const y = transformToFrame([0, 1, 0], frame, ctx);
   const z = transformToFrame([0, 0, 1], frame, ctx);
@@ -1749,20 +1784,23 @@ function updateGalaxyClouds(unitLy: number) {
     0, 0, 0, 1,
   );
   if (catalogGalaxyPoints?.visible) {
-    frameLyToScene(origin, unitLy, galaxyPosition);
     catalogGalaxyPoints.matrix.copy(galaxyBasis).setPosition(galaxyPosition);
     catalogGalaxyPoints.matrixWorldNeedsUpdate = true;
   }
 
   if (milkyWayPoints.visible) {
-    milkyWayMat.opacity = Math.min(0.68, (camDistLy - 350) / 3500);
-    frameLyToScene(origin, unitLy, galaxyPosition);
+    milkyWayMat.opacity = Math.min(0.68, (camDistLy - 350) / 3500) * milkyWayDetail;
     milkyWayPoints.matrix.copy(galaxyBasis).setPosition(galaxyPosition);
     milkyWayPoints.matrixWorldNeedsUpdate = true;
   }
   if (galaxyCloudGroup.visible) {
-    for (const { center, points } of galaxyClouds) {
+    for (const { center, radiusLy, points } of galaxyClouds) {
       frameLyToScene(transformToFrame(center, frame, ctx), unitLy, galaxyPosition);
+      const distanceLy = camera.position.distanceTo(galaxyPosition) * unitLy;
+      const detail = galaxyDetailOpacity(radiusLy, focalLengthPx / Math.max(distanceLy, 1));
+      points.visible = detail > 0;
+      if (!points.visible) continue;
+      points.material.opacity = 0.72 * detail;
       points.matrix.copy(galaxyBasis).setPosition(galaxyPosition);
       points.matrixWorldNeedsUpdate = true;
     }
@@ -1787,11 +1825,11 @@ function rebuildCatalogGalaxyPoints() {
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   catalogGalaxyPoints = new THREE.Points(geometry, new THREE.PointsMaterial({
     color: '#a5b4fc',
-    size: 2.4,
+    size: 6,
     sizeAttenuation: false,
     map: getCrispStarTexture(),
     transparent: true,
-    opacity: 0.75,
+    opacity: 0.95,
     depthWrite: false,
   }));
   catalogGalaxyPoints.matrixAutoUpdate = false;
@@ -3119,6 +3157,21 @@ function updateProjectedOverlay(unitLy: number) {
   ensure(props.origin);
   ensure(props.destination);
   ensure(props.selectedBody);
+  if (catalogGalaxyPoints?.visible && props.showLabels) {
+    const galaxies = camDistLy >= 50_000_000 ? distantGalaxyLabels.value : props.catalog.galaxies;
+    let count = 0;
+    for (const body of galaxies) {
+      if (camDistLy < 50_000_000 && body.distLy > LOCAL_GALAXY_MAX_LY) break;
+      const distance = Math.hypot(
+        body.posLy[0] - targetIcrsLy[0],
+        body.posLy[1] - targetIcrsLy[1],
+        body.posLy[2] - targetIcrsLy[2],
+      );
+      if (distance < camDistLy * 0.25 || distance > camDistLy * 1.25) continue;
+      ensure(body);
+      if (++count >= 40) break;
+    }
+  }
 
   candidates.sort((a, b) => {
     const rank = (x: CelestialBody) =>
@@ -3164,6 +3217,7 @@ function updateProjectedOverlay(unitLy: number) {
     const showDot =
       Boolean(node && !node.group.visible) ||
       body.category === 'local_group' ||
+      body.category === 'galaxy' ||
       body.category === 'scifi_galaxy' ||
       body.category === 'exoplanet' ||
       body.category === 'scifi_planet';

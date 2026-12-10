@@ -819,6 +819,7 @@
           v-for="cat in quickScaleJumps"
           :key="cat.id"
           class="white-pill"
+          :title="cat.id === 'extragalactic' || cat.id === 'local_group' ? '点击淡紫色星系点可选中' : undefined"
           @click="jumpToPresetScale(cat)"
         >
           {{ cat.label }}
@@ -1733,7 +1734,7 @@ const quickScaleJumps: QuickScaleJump[] = [
   { id: 'nearby', label: '近邻恒星', distLy: 24, frame: 'heliocentric_ecliptic' },
   { id: 'galaxy', label: '银河系', distLy: 65_000, frame: 'galactocentric' },
   { id: 'local_group', label: '本星系群', distLy: 3_600_000, frame: 'galactocentric' },
-  { id: 'extragalactic', label: '河外星系', distLy: 78_000_000, frame: 'galactocentric' },
+  { id: 'extragalactic', label: '河外星系', distLy: 250_000_000, frame: 'galactocentric' },
 ];
 
 function jumpToPresetScale(item: QuickScaleJump) {
@@ -1747,6 +1748,10 @@ function jumpToPresetScale(item: QuickScaleJump) {
     }
   }
   if (item.distLy !== undefined) {
+    if (item.id === 'extragalactic' || item.id === 'local_group') {
+      selectedBody.value = null;
+      contextMenu.value = null;
+    }
     mapRef.value?.jumpToDistanceLy(item.distLy, true);
   }
 }
@@ -3000,10 +3005,7 @@ function dismissBootSplash() {
 }
 
 onMounted(async () => {
-  const galaxiesRequest = loadGalaxyCatalog().catch((error: unknown) => {
-    console.warn('河外星系表加载失败', error);
-    return [];
-  });
+  const galaxiesRequest = loadGalaxyCatalog(deepSpaceBodies.value);
   try {
     updateBootSplash(22, '正在加载 54,000+ 真实 HYG 星表数据...');
     const res = await fetch('/data/stars-hyg.json');
