@@ -843,7 +843,9 @@ export function computeWarpRoute(
   const directDistLy = distanceLy(origin.posLy, destination.posLy);
   const hasWarp = ship.supportedModes.includes('warp');
   const warp = options.warpFactor ?? ship.cruiseWarp ?? 6.0;
-  const speedC = warpFactorToSpeedC(warp);
+  const curvature = ship.curvatureSpeedC !== undefined;
+  const speedC = ship.curvatureSpeedC ?? warpFactorToSpeedC(warp);
+  const driveName = curvature ? '曲率推进' : '曲速';
   const speedKmS = speedC * C_KM_S;
 
   const tSec = (directDistLy / speedC) * SEC_PER_YEAR;
@@ -851,7 +853,10 @@ export function computeWarpRoute(
   const impulseDvKmS = 45.0;
   const propNeeded = computePropellantNeededTons(ship, impulseDvKmS);
 
-  const notes: string[] = [
+  const notes: string[] = curvature ? [
+    ship.description,
+    '巡航按视在速度计时，船上计时沿用航程时间。Δv 预算只计算常规出入轨。',
+  ] : [
     `采用《星际迷航》TNG 曲速标度：Warp ${warp.toFixed(1)} ≈ ${speedC.toFixed(1)} 倍光速。`,
     '阿库别瑞度规（Alcubierre Metric）曲速泡内飞船处于局域静止惯性系，无相对论时间膨胀（船上时间 = 地球时间）。',
   ];
@@ -863,8 +868,8 @@ export function computeWarpRoute(
 
   return {
     id: `warp-${origin.id}-${destination.id}`,
-    title: `曲速航线 · Warp ${warp.toFixed(1)}`,
-    subtitle: `表观速度 ${speedC.toFixed(0)} c · 零时间膨胀`,
+    title: curvature ? '曲率推进航线' : `曲速航线 · Warp ${warp.toFixed(1)}`,
+    subtitle: curvature ? `表观速度 ${speedC} c` : `表观速度 ${speedC.toFixed(0)} c · 零时间膨胀`,
     mode: 'warp',
     origin,
     destination,
@@ -876,7 +881,7 @@ export function computeWarpRoute(
     deltaVUtilization: impulseDvKmS / Math.max(0.01, shipDv),
     feasible: hasWarp && shipDv >= impulseDvKmS,
     feasibilityNote: hasWarp
-      ? `曲速核心就绪（冲量离轨 Δv = ${impulseDvKmS.toFixed(0)} km/s）`
+      ? `${driveName}就绪（常规出入轨 Δv = ${impulseDvKmS.toFixed(0)} km/s）`
       : `当前舰船无曲速引擎（建议切换企业号-D / 企业号）`,
     propellantNeededTons: propNeeded,
     coordTimeSec: tSec,
@@ -884,12 +889,12 @@ export function computeWarpRoute(
     peakVelKmS: speedKmS,
     peakBeta: speedC,
     peakGamma: 1,
-    warpFactorUsed: warp,
+    ...(!curvature ? { warpFactorUsed: warp } : {}),
     pointsLy: sampleLine(origin.posLy, destination.posLy, 48),
     pointTimesSec: sampleLinearTimes(49, tSec),
     steps: [
       {
-        label: '脉冲引擎离轨至安全曲速界限',
+        label: `脉冲引擎离轨至安全${driveName}界限`,
         detail: `脱离 ${origin.zh} 引力井，冲量消耗 Δv = ${(impulseDvKmS / 2).toFixed(1)} km/s`,
         distanceLy: 0,
         distanceKm: 0,
@@ -899,7 +904,7 @@ export function computeWarpRoute(
         kind: 'burn',
       },
       {
-        label: `展开曲速泡 · Warp ${warp.toFixed(1)} 巡航`,
+        label: curvature ? '启动曲率推进 · 光速巡航' : `展开曲速泡 · Warp ${warp.toFixed(1)} 巡航`,
         detail: `时空压缩表观航速 ${speedC.toFixed(1)} c，跨越 ${directDistLy.toFixed(3)} 光年`,
         distanceLy: directDistLy,
         distanceKm: directDistLy * LY_IN_KM,
@@ -909,7 +914,7 @@ export function computeWarpRoute(
         kind: 'warp',
       },
       {
-        label: '脱离曲速并切入目标标准轨道',
+        label: `结束${driveName}巡航并切入目标标准轨道`,
         detail: `脉冲引擎微调入轨 ${destination.zh}，Δv = ${(impulseDvKmS / 2).toFixed(1)} km/s`,
         distanceLy: 0,
         distanceKm: 0,

@@ -37,6 +37,7 @@
       :burn-phase-deg="nbodyBurnPhaseDeg"
       @select-body="onSelectBody"
       @context-body="onContextBody"
+      @context-spacecraft="onContextSpacecraft"
       @select-maneuver-node="activeManeuverNodeId = $event"
       @adjust-maneuver-node="adjustManeuverNode"
       @add-maneuver-at-days="addManeuverNodeAtDays"
@@ -379,11 +380,17 @@
           </div>
 
           <div v-else-if="propulsionMode === 'warp'" class="param-panel">
-            <div class="param-title-row">
-              <span>曲速级别 (TNG)</span>
-              <strong>Warp {{ customWarp.toFixed(1) }} ({{ warpFactorToSpeedC(customWarp).toFixed(0) }} c)</strong>
+            <div v-if="selectedShip.curvatureSpeedC !== undefined" class="param-title-row">
+              <span>曲率推进表观巡航速度</span>
+              <strong>{{ selectedShip.curvatureSpeedC }} c</strong>
             </div>
-            <q-slider v-model="customWarp" :min="1" :max="9.9" :step="0.1" color="primary" dense />
+            <template v-else>
+              <div class="param-title-row">
+                <span>曲速级别 (TNG)</span>
+                <strong>Warp {{ customWarp.toFixed(1) }} ({{ warpFactorToSpeedC(customWarp).toFixed(0) }} c)</strong>
+              </div>
+              <q-slider v-model="customWarp" :min="1" :max="9.9" :step="0.1" color="primary" dense />
+            </template>
           </div>
 
           <div v-else-if="propulsionMode === 'hyperspace'" class="param-panel">
@@ -816,6 +823,7 @@
         >
           {{ cat.label }}
         </button>
+        <button v-if="!compactLayout" class="white-pill" @click="messierCatalogOpen = true">梅西耶目录</button>
       </div>
 
       <!-- Reference Frame Selector (Inertial + KSP Principia Rotating Frames) -->
@@ -872,6 +880,15 @@
         <span>工具</span>
       </button>
       <div class="tool-group" :class="{ 'is-open': mobileToolsOpen }">
+      <button
+        v-if="compactLayout"
+        class="tool-item"
+        aria-label="梅西耶目录"
+        @click="mobileToolsOpen = false; messierCatalogOpen = true"
+      >
+        <q-icon name="collections" size="18px" />
+        <span>梅西耶</span>
+      </button>
       <button
         class="tool-item"
         :class="{ active: leaderboardOpen }"
@@ -1081,9 +1098,16 @@
           </button>
         </div>
       </div>
+      <figure v-if="selectedBody.messier" class="messier-observation">
+        <img :src="selectedBody.messier.imageUrl" :alt="`M${selectedBody.messier.number} 的哈勃观测影像`" />
+        <figcaption>
+          <a :href="selectedBody.messier.sourceUrl" target="_blank" rel="noopener noreferrer">影像来源</a>
+          · {{ selectedBody.messier.credit }}
+        </figcaption>
+      </figure>
       <div v-if="selectedBody.note" class="insp-note">{{ selectedBody.note }}</div>
       <div class="insp-tags">
-        <span>{{ categoryLabel(selectedBody.category) }}</span>
+        <span>{{ selectedBody.messier?.type ?? categoryLabel(selectedBody.category) }}</span>
         <span>{{ bodyLocation(selectedBody) }}</span>
         <span v-if="selectedBody.spect">{{ selectedBody.spect }}</span>
         <span v-if="selectedBody.mag !== undefined">星等 {{ selectedBody.mag.toFixed(2) }}</span>
@@ -1174,8 +1198,8 @@
       </div>
     </div>
 
-    <!-- KSP-Style Right-Click Context Menu on Any Celestial Body -->
-    <button v-if="contextMenu?.touch" class="context-backdrop" aria-label="关闭天体操作" @click="contextMenu = null" />
+    <!-- Map context menu shared by celestial bodies and spacecraft -->
+    <button v-if="contextMenu?.touch" class="context-backdrop" aria-label="关闭地图菜单" @click="contextMenu = null" />
     <div
       v-if="contextMenu"
       ref="contextMenuElement"
@@ -1185,52 +1209,88 @@
       @click.stop
     >
       <div class="ctx-header">
-        <div class="ctx-name">{{ contextMenu.body.zh }}</div>
-        <button v-if="contextMenu.touch" class="ctx-close" aria-label="关闭天体操作" @click="contextMenu = null">
+        <div class="ctx-name">{{ contextMenu.body?.zh ?? (activeRoute?.historical ? activeRoute.title : activeRoute?.ship.zh) }}</div>
+        <button v-if="contextMenu.touch" class="ctx-close" aria-label="关闭地图菜单" @click="contextMenu = null">
           <q-icon name="close" size="20px" />
         </button>
         <div class="ctx-sub">
-          {{ categoryLabel(contextMenu.body.category) }} · {{ formatDistanceLy(contextMenu.body.distLy) }}
+          {{ contextMenu.body ? `${categoryLabel(contextMenu.body.category)} · ${formatDistanceLy(contextMenu.body.distLy)}` : '航天器' }}
         </div>
       </div>
 
-      <button class="ctx-item" @click="ctxFocus">
-        <q-icon name="center_focus_strong" size="16px" color="primary" />
-        <span>聚焦视角 (飞往 1:1)</span>
-      </button>
-      <button class="ctx-item" @click="ctxSetDest">
-        <q-icon name="flag" size="16px" color="red-6" />
-        <span>设为目标 (终点)</span>
-      </button>
-      <button class="ctx-item" @click="ctxSetOrigin">
-        <q-icon name="flight_takeoff" size="16px" color="green-7" />
-        <span>设为出发地 (起点)</span>
-      </button>
-      <button v-if="canAddWaypoint" class="ctx-item" :disabled="isLastRouteStop(contextMenu.body)" @click="pickSearchEndpoint('waypoint', contextMenu.body)">
-        <q-icon name="add_location_alt" size="16px" color="primary" />
-        <span>{{ isLastRouteStop(contextMenu.body) ? '已在路线中' : '添加途经点' }}</span>
-      </button>
-      <button class="ctx-item" @click="ctxInspectOrbit">
-        <q-icon name="track_changes" size="16px" color="grey-7" />
-        <span>显示轨道与星体详情</span>
-      </button>
-      <button class="ctx-item" @click="ctxSetFrameOrigin">
-        <q-icon name="my_location" size="16px" color="deep-purple-6" />
-        <span>设为惯性坐标系原点 (0,0,0)</span>
-      </button>
-      <button class="ctx-item" @click="ctxToggleFavorite">
-        <q-icon :name="isFavorite(contextMenu.body.id) ? 'star' : 'star_border'" size="16px" color="amber-8" />
-        <span>{{ isFavorite(contextMenu.body.id) ? '取消收藏' : '收藏此天体' }}</span>
-      </button>
-
-      <template v-if="contextFrameShortcut">
-        <div class="ctx-divider" />
-        <button class="ctx-item" @click="ctxSwitchFrame(contextFrameShortcut.id)">
-          <q-icon name="public" size="16px" color="indigo-6" />
-          <span>切换至「{{ contextFrameShortcut.label }}」</span>
+      <template v-if="!contextMenu.body">
+        <button class="ctx-item" @click="ctxFocusSpacecraft">
+          <q-icon name="center_focus_strong" size="16px" color="primary" />
+          <span>聚焦航天器</span>
+        </button>
+        <button v-if="isNavigating" class="ctx-item" @click="ctxCockpitView">
+          <q-icon name="visibility" size="16px" color="primary" />
+          <span>切换到第一人称</span>
+        </button>
+        <button class="ctx-item" @click="ctxShowRoute">
+          <q-icon name="route" size="16px" color="primary" />
+          <span>查看全程航迹</span>
         </button>
       </template>
+      <template v-else>
+        <button class="ctx-item" @click="ctxFocus">
+          <q-icon name="center_focus_strong" size="16px" color="primary" />
+          <span>聚焦视角 (飞往 1:1)</span>
+        </button>
+        <button class="ctx-item" @click="ctxSetDest">
+          <q-icon name="flag" size="16px" color="red-6" />
+          <span>设为目标 (终点)</span>
+        </button>
+        <button class="ctx-item" @click="ctxSetOrigin">
+          <q-icon name="flight_takeoff" size="16px" color="green-7" />
+          <span>设为出发地 (起点)</span>
+        </button>
+        <button v-if="canAddWaypoint" class="ctx-item" :disabled="isLastRouteStop(contextMenu.body)" @click="pickSearchEndpoint('waypoint', contextMenu.body)">
+          <q-icon name="add_location_alt" size="16px" color="primary" />
+          <span>{{ isLastRouteStop(contextMenu.body) ? '已在路线中' : '添加途经点' }}</span>
+        </button>
+        <button class="ctx-item" @click="ctxInspectOrbit">
+          <q-icon name="track_changes" size="16px" color="grey-7" />
+          <span>显示轨道与星体详情</span>
+        </button>
+        <button class="ctx-item" @click="ctxSetFrameOrigin">
+          <q-icon name="my_location" size="16px" color="deep-purple-6" />
+          <span>设为惯性坐标系原点 (0,0,0)</span>
+        </button>
+        <button class="ctx-item" @click="ctxToggleFavorite">
+          <q-icon :name="isFavorite(contextMenu.body.id) ? 'star' : 'star_border'" size="16px" color="amber-8" />
+          <span>{{ isFavorite(contextMenu.body.id) ? '取消收藏' : '收藏此天体' }}</span>
+        </button>
+
+        <template v-if="contextFrameShortcut">
+          <div class="ctx-divider" />
+          <button class="ctx-item" @click="ctxSwitchFrame(contextFrameShortcut.id)">
+            <q-icon name="public" size="16px" color="indigo-6" />
+            <span>切换至「{{ contextFrameShortcut.label }}」</span>
+          </button>
+        </template>
+      </template>
     </div>
+
+    <q-dialog v-model="messierCatalogOpen">
+      <q-card class="messier-catalog">
+        <q-card-section class="row items-center justify-between">
+          <h2>梅西耶目录</h2>
+          <q-btn flat round dense icon="close" aria-label="关闭梅西耶目录" @click="messierCatalogOpen = false" />
+        </q-card-section>
+        <q-list separator>
+          <q-item v-for="body in messierBodies" :key="body.id" clickable @click="openMessierBody(body)">
+            <q-item-section avatar>
+              <img class="messier-thumb" :src="body.messier?.imageUrl" alt="" loading="lazy" />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label>M{{ body.messier?.number }} · {{ body.zh.replace(/^M\d+\s*|\s*\(M\d+\)$/g, '') }}</q-item-label>
+              <q-item-label caption>{{ body.messier?.type }} · {{ formatDistanceLy(body.distLy) }}</q-item-label>
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card>
+    </q-dialog>
 
     <!-- Ship Selector Modal -->
     <ShipSelectorDialog
@@ -1297,6 +1357,7 @@ import { buildExoplanetBodies, updateExoplanetBodiesAtMs } from '@/data/exoplane
 import { SCIFI_LANDMARKS } from '@/data/scifiSystems';
 import { createBodyCatalog } from '@/data/bodyCatalog';
 import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
+import { NEW_MESSIER_BODIES, withMessierMetadata } from '@/data/messier';
 import { C_KM_S, computeShipDeltaVKmS, HAIL_MARY_CONSTANT_ACCEL, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
 import {
@@ -1319,7 +1380,9 @@ const mapRef = ref<InstanceType<typeof StarMap3D> | null>(null);
 const loadingStars = ref(true);
 const hygStars = ref<CelestialBody[]>([]);
 const solarBodies = ref<CelestialBody[]>(createSolarSystemBodies(new Date()));
-const deepSpaceBodies = ref<CelestialBody[]>([...DEEP_SPACE_LANDMARKS, ...SCIFI_LANDMARKS]);
+const deepSpaceBodies = ref<CelestialBody[]>(
+  [...DEEP_SPACE_LANDMARKS, ...SCIFI_LANDMARKS, ...NEW_MESSIER_BODIES].map(withMessierMetadata),
+);
 const exoplanetBodies = ref<CelestialBody[]>([]);
 let exoHostLookup = new Map<string, CelestialBody>();
 
@@ -1333,6 +1396,15 @@ const bodyCatalog = computed(() =>
 );
 const allBodies = computed(() => bodyCatalog.value.bodies);
 const bodiesById = computed(() => bodyCatalog.value.byId);
+const messierCatalogOpen = ref(false);
+const messierBodies = computed(() =>
+  allBodies.value.filter((body) => body.messier).sort((a, b) => a.messier!.number - b.messier!.number),
+);
+
+function openMessierBody(body: CelestialBody) {
+  messierCatalogOpen.value = false;
+  openSearchPlace(body);
+}
 
 // Pinia Store for all persisted settings, layers, ship & multi-node flight plan
 const starMapStore = useStarMapStore();
@@ -2126,9 +2198,7 @@ function startNavigation() {
   if (!cockpitView.value) {
     void nextTick(() => mapRef.value?.focusCameraOnRoute(followShipNav.value ? 0.6 : 1.0));
   }
-  speakZh(
-    `导航开始。当前航天器 ${selectedShip.value.zh}，前往 ${lockedRoute.destination.zh}。`,
-  );
+  speakZh(`导航开始，前往 ${lockedRoute.destination.zh}。`);
 
   const playbackSeconds = navigationPlaybackSeconds(lockedRoute.coordTimeSec);
   let lastTs = performance.now();
@@ -2414,10 +2484,21 @@ function isLastRouteStop(body: CelestialBody): boolean {
 }
 
 // KSP-style right-click context menu state
-const contextMenu = ref<{ body: CelestialBody; x: number; y: number; touch: boolean } | null>(null);
+type ContextPosition = { x: number; y: number; touch: boolean };
+const contextMenu = shallowRef<(ContextPosition & { body: CelestialBody | null }) | null>(null);
 const contextMenuElement = ref<HTMLElement | null>(null);
 
-async function onContextBody(payload: { body: CelestialBody; x: number; y: number; touch: boolean }) {
+function onContextBody(payload: ContextPosition & { body: CelestialBody }) {
+  void openContextMenu(payload);
+}
+
+function onContextSpacecraft(position: ContextPosition) {
+  if (activeRoute.value && (isNavigating.value || historicalRoute.value)) {
+    void openContextMenu({ ...position, body: null });
+  }
+}
+
+async function openContextMenu(payload: ContextPosition & { body: CelestialBody | null }) {
   closeMapOverlays();
   if (payload.touch) {
     mobilePlannerOpen.value = false;
@@ -2427,7 +2508,7 @@ async function onContextBody(payload: { body: CelestialBody; x: number; y: numbe
   if (payload.touch) return;
   await nextTick();
   const box = contextMenuElement.value?.getBoundingClientRect();
-  if (!box || contextMenu.value?.body !== payload.body) return;
+  if (!box || contextMenu.value !== payload) return;
   contextMenu.value = {
     ...payload,
     x: Math.max(8, Math.min(payload.x, window.innerWidth - box.width - 8)),
@@ -2444,19 +2525,35 @@ function closeMapOverlays() {
 }
 
 const contextFrameShortcut = computed<{ id: ReferenceFrameId; label: string } | null>(() => {
-  const id = contextMenu.value?.body.id;
+  const id = contextMenu.value?.body?.id;
   if (id === 'sol') return { id: 'heliocentric_ecliptic', label: '日心惯性系' };
   if (id === 'earth') return { id: 'sun_earth_rotating', label: '日地旋转系 (Principia)' };
   if (id === 'moon') return { id: 'earth_moon_rotating', label: '地月旋转系 (Principia)' };
   if (id === 'mars') return { id: 'sun_mars_rotating', label: '日火旋转系 (Principia)' };
-  if (id === 'sgr-a' || contextMenu.value?.body.category === 'local_group') {
+  if (id === 'sgr-a' || contextMenu.value?.body?.category === 'local_group') {
     return { id: 'galactocentric', label: '银道 / 银心系' };
   }
   return null;
 });
 
+function ctxFocusSpacecraft() {
+  contextMenu.value = null;
+  mapRef.value?.focusSpacecraft();
+}
+
+function ctxCockpitView() {
+  contextMenu.value = null;
+  if (isNavigating.value && !cockpitView.value) toggleCockpitView();
+}
+
+function ctxShowRoute() {
+  contextMenu.value = null;
+  followShipNav.value = false;
+  mapRef.value?.focusCameraOnRoute();
+}
+
 function ctxFocus() {
-  if (!contextMenu.value) return;
+  if (!contextMenu.value?.body) return;
   const b = contextMenu.value.body;
   selectedBody.value = b;
   mapRef.value?.flyToBody(b);
@@ -2464,26 +2561,26 @@ function ctxFocus() {
 }
 
 function ctxSetDest() {
-  if (!contextMenu.value) return;
+  if (!contextMenu.value?.body) return;
   setAsDest(contextMenu.value.body);
   contextMenu.value = null;
 }
 
 function ctxSetOrigin() {
-  if (!contextMenu.value) return;
+  if (!contextMenu.value?.body) return;
   setAsOrigin(contextMenu.value.body);
   contextMenu.value = null;
 }
 
 function ctxInspectOrbit() {
-  if (!contextMenu.value) return;
+  if (!contextMenu.value?.body) return;
   selectedBody.value = contextMenu.value.body;
   contextMenu.value = null;
 }
 
 function ctxSwitchFrame(frameId: ReferenceFrameId) {
   referenceFrame.value = frameId;
-  if (contextMenu.value) {
+  if (contextMenu.value?.body) {
     selectedBody.value = contextMenu.value.body;
   }
   contextMenu.value = null;
@@ -2497,7 +2594,7 @@ function setAsCustomFrameOrigin(body: CelestialBody) {
 }
 
 function ctxSetFrameOrigin() {
-  if (!contextMenu.value) return;
+  if (!contextMenu.value?.body) return;
   setAsCustomFrameOrigin(contextMenu.value.body);
   contextMenu.value = null;
 }
@@ -2515,7 +2612,7 @@ function toggleFavorite(bodyId: string) {
 }
 
 function ctxToggleFavorite() {
-  if (!contextMenu.value) return;
+  if (!contextMenu.value?.body) return;
   toggleFavorite(contextMenu.value.body.id);
   contextMenu.value = null;
 }
@@ -2736,6 +2833,23 @@ const routePresets: RoutePreset[] = [
     coastSpeedKmS: 0.89 * C_KM_S,
   },
   {
+    label: '三体 · 第一舰队',
+    originMatch: 'trisolaris',
+    destMatch: 'earth',
+    shipId: 'trisolaris-first-fleet',
+    mode: 'accel_coast_decel',
+    coastSpeedKmS: 0.011 * C_KM_S,
+    frame: 'heliocentric_ecliptic',
+  },
+  {
+    label: '三体 · 第二舰队',
+    originMatch: 'trisolaris',
+    destMatch: 'earth',
+    shipId: 'trisolaris-second-fleet',
+    mode: 'warp',
+    frame: 'heliocentric_ecliptic',
+  },
+  {
     label: '星际穿越 · 米勒星球',
     originMatch: 'earth',
     destMatch: 'miller-planet',
@@ -2954,7 +3068,7 @@ onMounted(async () => {
     }
 
     // Merge 51,800+ real HYG stars + famous Milky Way supergiants/pulsars + 2,500 selectable spiral-arm stars!
-    hygStars.value = [...realHyg, ...FAMOUS_GALACTIC_STARS, ...generateMilkyWaySectorStars(2500)];
+    hygStars.value = [...realHyg, ...FAMOUS_GALACTIC_STARS.map(withMessierMetadata), ...generateMilkyWaySectorStars(2500)];
 
     // Build real confirmed exoplanets & sci-fi movie planets orbiting their host stars!
     updateBootSplash(92, '正在初始化 3D 场景与太阳系历表...');
@@ -4649,6 +4763,43 @@ watch(
 
   &:hover {
     color: #111827;
+  }
+}
+
+.messier-catalog {
+  width: min(460px, 100%);
+
+  h2 {
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.4;
+  }
+}
+
+.messier-thumb {
+  width: 60px;
+  height: 44px;
+  border-radius: 5px;
+  object-fit: cover;
+  background: #0f172a;
+}
+
+.messier-observation {
+  margin: 8px 0;
+
+  img {
+    display: block;
+    width: 100%;
+    max-height: 180px;
+    object-fit: contain;
+    background: #080b12;
+    border-radius: 6px;
+  }
+
+  figcaption {
+    margin-top: 4px;
+    font-size: 10px;
+    color: #475569;
   }
 }
 

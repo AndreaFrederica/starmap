@@ -22,6 +22,14 @@ export interface CelestialBody {
   name: string;
   zh: string;
   aliases?: readonly string[] | undefined;
+  messier?: {
+    number: number;
+    type: string;
+    imageUrl: string;
+    sourceUrl: string;
+    credit: string;
+    displayWidthLy: number;
+  };
   category: BodyCategory;
   note?: string | undefined;
   /** Position in ICRS Equatorial J2000 light-years relative to Sun */
@@ -150,6 +158,8 @@ export interface ShipSpec {
   /** Star Trek TNG Warp factor (if warp capable) */
   cruiseWarp?: number;
   maxWarp?: number;
+  /** Fixed apparent cruise speed for fictional curvature propulsion, in multiples of c. */
+  curvatureSpeedC?: number;
   /** Star Wars Hyperdrive class (lower is faster, e.g. 0.5 = Millennium Falcon) */
   hyperdriveClass?: number;
   /** Whether ship can traverse wormholes safely */
