@@ -63,7 +63,10 @@ const windows = ref<DepartureWindow[]>([]);
 const status = ref('');
 let searchController: AbortController | undefined;
 
-const date = (epoch: number) => new Date(epoch).toISOString().slice(0, 10);
+const date = (epoch: number) => {
+  const iso = new Date(epoch).toISOString();
+  return iso.slice(0, iso.indexOf('T'));
+};
 
 function cancelSearch() {
   searchController?.abort();

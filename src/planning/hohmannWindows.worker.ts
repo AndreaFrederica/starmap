@@ -9,7 +9,7 @@ function evaluate(day: number): DepartureWindow | null {
   if (!search) throw new Error('Launch window search is missing its route');
   const { route, startMs } = search;
   const launchMs = startMs + day * WINDOW_DAY_MS;
-  const plan = computeItinerary('hohmann', route.stops, route.ship, route.solarBodies, [], {
+  const plan = computeItinerary('hohmann', route.stops, route.ship, route.ephemerisBodies, [], {
     ...route.options, launchEpochMs: launchMs, transferSampleCount: 1,
   });
   const window = plan.pointsLy.length >= 2 && plan.coordTimeSec > 0 && Number.isFinite(plan.requiredDeltaVKmS)

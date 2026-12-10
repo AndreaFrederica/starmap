@@ -53,7 +53,7 @@ export function verifyTransferEndpoint(arc: TransferArc): TransferArc | null {
   return { ...arc, end };
 }
 
-export function sampleTransferArc(arc: TransferArc, count = 128) {
+export function sampleTransferArc(arc: TransferArc, count = 128, centerAt = (epochMs: number) => solarStateAt(arc.centerId, epochMs)) {
   const pointsLy: Vec3[] = [];
   const pointTimesSec: number[] = [];
   const pointSpeedsKmS: number[] = [];
@@ -61,10 +61,10 @@ export function sampleTransferArc(arc: TransferArc, count = 128) {
     const time = (index / count) * arc.durationSec;
     const state = index === count ? arc.end : propagateKepler(arc.start, time, arc.mu);
     if (!state) return null;
-    const center = solarStateAt(arc.centerId, arc.launchMs + time * 1000);
+    const center = centerAt(arc.launchMs + time * 1000);
     pointsLy.push(scale(add(state.positionKm, center.positionKm), 1 / LY_IN_KM));
     pointTimesSec.push(time);
-    pointSpeedsKmS.push(norm(add(state.velocityKmS, center.velocityKmS)));
+    pointSpeedsKmS.push(norm(state.velocityKmS));
   }
   return { pointsLy, pointTimesSec, pointSpeedsKmS };
 }

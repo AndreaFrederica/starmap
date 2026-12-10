@@ -7,6 +7,7 @@ export interface ExoplanetSeed {
   name: string;
   zh: string;
   aliases?: readonly string[];
+  fiction?: CelestialBody['fiction'];
   /** Keyword or exact ID to resolve parent host star in allBodies */
   hostMatch: string;
   category: 'exoplanet' | 'scifi_planet';
@@ -344,7 +345,8 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
     name: 'Adrian (Project Hail Mary)',
     zh: '阿德里安 (《挽救计划》天仓五系)',
     aliases: ['Tau Ceti e', '天仓五 e', '阿德里安星', 'Adrian'],
-    hostMatch: 'tau ceti',
+    hostMatch: 'hyg-8087',
+    fiction: { work: '挽救计划', source: 'https://www.penguinrandomhouse.com/books/611060/project-hail-mary-by-andy-weir/', kind: 'world' },
     category: 'scifi_planet',
     note: '《挽救计划》中格雷斯与洛基在天仓五系发现的噬星体生态行星，高层大气栖息着天敌 Taumoeba',
     color: '#2dd4bf',
@@ -367,7 +369,8 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
     name: 'Erid (40 Eridani A · Keid)',
     zh: '厄里达尼亚 Erid（洛基母星）',
     aliases: ['Erid', '伊利德', '厄里德', '洛基母星'],
-    hostMatch: '40 eridani a',
+    hostMatch: 'hyg-19799',
+    fiction: { work: '挽救计划', source: 'https://www.penguinrandomhouse.com/books/611060/project-hail-mary-by-andy-weir/', kind: 'world' },
     category: 'scifi_planet',
     note: '《挽救计划》中洛基的母星。剧本将它置于波江座40（40 Eridani）系统，星图将其锚定在主星 A（Keid）并使用模拟轨道。',
     color: '#f59e0b',
@@ -389,7 +392,8 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
     id: 'vulcan-startrek',
     name: 'Vulcan (Star Trek · 40 Eridani A)',
     zh: '瓦肯星 (《星际迷航》史波克母星)',
-    hostMatch: '40 eridani',
+    hostMatch: 'hyg-19799',
+    fiction: { work: '星际迷航', source: 'https://memory-alpha.fandom.com/wiki/40_Eridani', kind: 'world' },
     category: 'scifi_planet',
     note: '《星际迷航》星际联邦创始成员瓦肯人母星，1.4g 炎热红岩沙漠世界',
     color: '#ef4444',
@@ -411,9 +415,10 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
     id: 'trisolaris',
     name: 'Trisolaris (Three-Body Problem)',
     zh: '三体行星 (《三体》南门二星系)',
-    hostMatch: 'alpha centauri a',
+    hostMatch: 'hyg-71456',
+    fiction: { work: '三体', source: 'https://www.torpublishinggroup.com/books/9780765382030', kind: 'world' },
     category: 'scifi_planet',
-    note: '《三体》中在半人马座α三颗恒星混沌引力下历经恒纪元与乱纪元的文明母星',
+    note: '《三体》中在半人马座 α 三颗恒星混沌引力下历经恒纪元与乱纪元的文明母星。星图用 A 星定位，轨道为示意。',
     color: '#f97316',
     featured: true,
     orbit: {
@@ -430,14 +435,14 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
     },
   },
   {
-    id: 'pandora-avatar',
-    name: 'Pandora (Avatar · Alpha Centauri A)',
-    zh: '潘多拉 (《阿凡达》南门二 A)',
-    hostMatch: 'alpha centauri a',
+    id: 'polyphemus-avatar',
+    name: 'Polyphemus (Avatar)',
+    zh: '波吕斐摩斯（《阿凡达》）',
+    hostMatch: 'hyg-71456',
+    fiction: { work: '阿凡达', source: 'https://www.avatar.com/pandorapedia/polyphemus', kind: 'world' },
     category: 'scifi_planet',
-    note: '《阿凡达》围绕南门二 A 气态巨行星波吕斐摩斯运行的宜居雨林卫星，富含室温超导矿石',
-    color: '#22c55e',
-    featured: true,
+    note: '《阿凡达》中潘多拉环绕的气态巨行星，位于半人马座 α A。轨道及物理参数为星图示意。',
+    color: '#91a9ce',
     orbit: {
       aAU: 1.12,
       e: 0.02,
@@ -446,6 +451,29 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
       argPeriDeg: 60,
       meanAnomalyJ2000Deg: 280,
       periodYears: 1.14,
+      radiusKm: 70000,
+      muKm3S2: 126686534,
+      parkingAltKm: 2000,
+    },
+  },
+  {
+    id: 'pandora-avatar',
+    name: 'Pandora (Avatar · Alpha Centauri A)',
+    zh: '潘多拉 (《阿凡达》南门二 A)',
+    hostMatch: 'polyphemus-avatar',
+    fiction: { work: '阿凡达', source: 'https://www.avatar.com/pandorapedia/pandora', kind: 'world' },
+    category: 'scifi_planet',
+    note: '《阿凡达》围绕气态巨行星波吕斐摩斯运行的宜居雨林卫星，富含室温超导矿石。轨道为星图示意。',
+    color: '#22c55e',
+    featured: true,
+    orbit: {
+      aAU: 0.007,
+      e: 0.02,
+      iDeg: 1.8,
+      omegaNodeDeg: 210,
+      argPeriDeg: 60,
+      meanAnomalyJ2000Deg: 280,
+      periodYears: 0.009,
       radiusKm: 5720,
       muKm3S2: 286000,
       parkingAltKm: 250,
@@ -584,7 +612,8 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
     id: 'reach-halo',
     name: 'Reach (Halo · Epsilon Eridani)',
     zh: '致远星 (《光环》天苑四系)',
-    hostMatch: 'epsilon eridani',
+    hostMatch: 'hyg-16496',
+    fiction: { work: '光环', source: 'https://www.halopedia.org/Epsilon_Eridani_system', kind: 'world' },
     category: 'scifi_planet',
     note: '《光环》UNSC 军事重镇与斯巴达战士训练基地，环绕天苑四运行',
     color: '#60a5fa',
@@ -1338,7 +1367,8 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
     id: 'arrakis-dune',
     name: 'Arrakis / Dune (Canopus)',
     zh: '厄拉科斯 / 沙丘 (《沙丘》老人星系)',
-    hostMatch: 'canopus',
+    hostMatch: 'hyg-30365',
+    fiction: { work: '沙丘', source: 'https://www.dunenovels.com/', kind: 'world' },
     category: 'scifi_planet',
     note: '《沙丘》环绕船底座α（老人星）运行的沙漠行星，宇宙唯一香料产地',
     color: '#d97706',
@@ -1370,11 +1400,12 @@ export function buildExoplanetBodies(
   const result: CelestialBody[] = [];
   // Dynamic pool so second-level moons (like Unity & Marble orbiting Olympus) can resolve their parent planet!
   const dynamicPool = [...hostPool];
+  const exactHosts = new Map(dynamicPool.map((body) => [body.id.toLowerCase(), body]));
 
   for (const seed of EXOPLANET_SEEDS) {
     const low = seed.hostMatch.toLowerCase();
     const host =
-      dynamicPool.find((b) => b.id.toLowerCase() === low) ||
+      exactHosts.get(low) ||
       dynamicPool.find((b) => b.name.toLowerCase().includes(low)) ||
       dynamicPool.find((b) => b.zh.toLowerCase().includes(low));
     if (!host) continue;
@@ -1391,6 +1422,7 @@ export function buildExoplanetBodies(
       name: seed.name,
       zh: seed.zh,
       aliases: seed.aliases,
+      fiction: seed.fiction ?? (host.fiction && seed.category === 'scifi_planet' ? { ...host.fiction, kind: 'world' } : undefined),
       category: seed.category,
       note: seed.note,
       posLy: absPos,
@@ -1402,6 +1434,7 @@ export function buildExoplanetBodies(
     };
     result.push(body);
     dynamicPool.push(body);
+    exactHosts.set(body.id.toLowerCase(), body);
   }
 
   return result;
@@ -1412,7 +1445,7 @@ export function buildExoplanetBodies(
  */
 export function updateExoplanetBodiesAtMs(
   exoBodies: CelestialBody[],
-  hostLookup: Map<string, CelestialBody>,
+  hostLookup: ReadonlyMap<string, CelestialBody>,
   timeMs: number,
 ): void {
   const date = new Date(timeMs);

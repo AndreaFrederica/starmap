@@ -42,7 +42,7 @@ function getRouteMetrics(route: RoutePlan) {
     const legs = route.legs ?? [{ firstStep: 0, stepCount: route.steps.length, endSec: route.coordTimeSec }];
     for (const leg of legs) {
       const steps = route.steps.slice(leg.firstStep, leg.firstStep + leg.stepCount);
-      const lastBurn = steps.findLastIndex((step) => step.kind === 'burn');
+      const lastBurn = steps.findLastIndex((step) => step.kind === 'burn' && step.coordTimeSec > 0);
       for (const [index, step] of steps.entries()) {
         if (step.coordTimeSec <= 0) continue;
         phases.push({

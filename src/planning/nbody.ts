@@ -1,7 +1,9 @@
 import type {
   CelestialBody,
+  LocalOrbitConic,
   ManeuverMarker3D,
   ManeuverNodeSpec,
+  ParkingOrientation,
   RoutePlan,
   RouteSegment,
   ShipSpec,
@@ -10,7 +12,6 @@ import type {
 import {
   AU_IN_KM,
   computeOrbitPositionLy,
-  eclipticToEquatorial,
   LY_IN_KM,
   MU_SUN_KM3_S2,
 } from '@/data/solarSystem';
@@ -22,12 +23,16 @@ import {
   GRAVITY_BODIES,
 } from '@/physics/gravity';
 import { C_KM_S, computeShipDeltaVKmS } from '@/data/ships';
+import { cross, dot, norm, scale, subtract } from '@/physics/orbits';
+import { parkingBasis, parkingStateOnBasis } from '@/physics/localEncounter';
 
 export interface NBodyManeuverParams {
   /** Parking orbit altitude above origin body surface (km) */
   parkingAltKm: number;
   /** True anomaly / burn phase angle around origin body (0..360 deg) */
   burnPhaseDeg: number;
+  parkingEcc?: number;
+  departureOrientation?: ParkingOrientation;
   /** Ordered list of KSP Maneuver Nodes along the flight plan */
   nodes: ManeuverNodeSpec[];
   /** Total N-body propagation horizon (days) */
@@ -130,16 +135,14 @@ export function computeNBodyManeuverRoute(
 
   const originMu = origin.orbit?.muKm3S2 ?? (origin.id === 'sol' ? MU_SUN_KM3_S2 : 398600.4418);
   const originRadiusKm = origin.orbit?.radiusKm ?? (origin.id === 'sol' ? 696_340 : 6371);
-  const rParkKm = originRadiusKm + Math.max(100, params.parkingAltKm);
-  const vParkCircKmS = Math.sqrt(originMu / rParkKm);
-
-  const phi = (params.burnPhaseDeg * Math.PI) / 180;
-  const relPosEq = eclipticToEquatorial([rParkKm * Math.cos(phi), rParkKm * Math.sin(phi), 0]);
-  const relVelEq = eclipticToEquatorial([
-    -vParkCircKmS * Math.sin(phi),
-    vParkCircKmS * Math.cos(phi),
-    0,
-  ]);
+  const orientation = params.departureOrientation ?? [0, 0, 0, params.burnPhaseDeg];
+  const departure: LocalOrbitConic = {
+    bodyId: origin.id, bodyZh: origin.zh, bodyRadiusKm: originRadiusKm, muKm3S2: originMu,
+    periAltKm: Math.max(100, params.parkingAltKm), ecc: params.parkingEcc ?? 0,
+    isDeparture: true, isFlyby: false, vInfKmS: 0, burnDvKmS: 0, periAngleRad: 0,
+    basis: parkingBasis(orientation), burnAnomalyDeg: orientation[3], osculating: true,
+  };
+  const { positionKm: relPosEq, velocityKmS: relVelEq } = parkingStateOnBasis(departure);
 
   let rx = originPosKm[0] + relPosEq[0];
   let ry = originPosKm[1] + relPosEq[1];
@@ -152,7 +155,7 @@ export function computeNBodyManeuverRoute(
   const steps: RouteSegment[] = [
     {
       label: `停泊于 ${origin.zh} ${Math.round(params.parkingAltKm).toLocaleString()} km 圆轨`,
-      detail: `初始圆轨速度 ${vParkCircKmS.toFixed(2)} km/s · 相位角 ${params.burnPhaseDeg.toFixed(0)}°`,
+      detail: `初始轨道速度 ${norm(relVelEq).toFixed(2)} km/s · 真近点角 ${orientation[3].toFixed(0)}°`,
       distanceLy: 0,
       distanceKm: 0,
       deltaVKmS: 0,
@@ -302,7 +305,32 @@ export function computeNBodyManeuverRoute(
       : `${Math.round(minDestDistKm).toLocaleString()} km`;
 
   const completed = !collision && !precisionLimit && tSec + 1e-6 >= horizonSec;
-  const feasible = completed && shipDv >= totalDv;
+  let arrival: LocalOrbitConic | undefined;
+  const destinationOrbit = destination.orbit;
+  if (completed && destinationOrbit && destinationOrbit.muKm3S2 > 0) {
+    const endMs = t0Ms + tSec * 1000;
+    const r = subtract([rx, ry, rz], getBodyPosKm(destination.id, endMs));
+    const v = subtract([vx, vy, vz], getBodyVelKmS(destination, endMs));
+    const distance = norm(r);
+    const h = cross(r, v);
+    const hNorm = norm(h);
+    const mu = destinationOrbit.muKm3S2;
+    if (distance > destinationOrbit.radiusKm && distance <= destSoiKm && hNorm > 0 && dot(v, v) < 2 * mu / distance) {
+      const eccentricity = subtract(scale(cross(v, h), 1 / mu), scale(r, 1 / distance));
+      const ecc = norm(eccentricity);
+      const periAltKm = hNorm ** 2 / (mu * (1 + ecc)) - destinationOrbit.radiusKm;
+      if (ecc < 1 && periAltKm > 0) {
+        const radial = ecc > 1e-8 ? scale(eccentricity, 1 / ecc) : scale(r, 1 / distance);
+        arrival = {
+          bodyId: destination.id, bodyZh: destination.zh, bodyRadiusKm: destinationOrbit.radiusKm, muKm3S2: mu,
+          periAltKm, ecc, vInfKmS: 0, burnDvKmS: 0, isFlyby: false, isDeparture: false, periAngleRad: 0,
+          basis: [radial, cross(scale(h, 1 / hNorm), radial)],
+          osculating: true,
+        };
+      }
+    }
+  }
+  const feasible = completed && Boolean(arrival) && shipDv >= totalDv;
   const propNeeded =
     totalDv / Math.max(0.1, ship.exhaustVelKmS) > 50
       ? Infinity
@@ -377,6 +405,8 @@ export function computeNBodyManeuverRoute(
       ? `轨迹撞击 ${collision}，推演在撞击处终止`
       : !completed
         ? '推演只完成了部分时间范围，剩余节点的燃料需求尚未计入'
+        : !arrival
+          ? `${destination.zh}尚未捕获，请检查终态或增加捕获机动节点`
       : feasible
         ? `总变轨燃料充裕（余量 ${(shipDv - totalDv).toFixed(2)} km/s）`
         : `总变轨 Δv 超出飞船燃料上限（缺 ${(totalDv - shipDv).toFixed(2)} km/s）`,
@@ -390,6 +420,7 @@ export function computeNBodyManeuverRoute(
     pointTimesSec: displayIndices.map((index) => timesSec[index]!),
     pointSpeedsKmS: displayIndices.map((index) => speedsKmS[index]!),
     maneuverMarkers,
+    patchedConics: { departure, ...(arrival && { arrival }) },
     ...(highlightIdx !== undefined ? { highlightIndex: highlightIdx } : {}),
     ...(highlightLbl !== undefined ? { highlightLabel: highlightLbl } : {}),
     steps,

@@ -4,7 +4,7 @@ import type { PlanOptions } from './propulsion';
 export interface WindowRoute {
   stops: [CelestialBody, ...CelestialBody[], CelestialBody];
   ship: ShipSpec;
-  solarBodies: CelestialBody[];
+  ephemerisBodies: CelestialBody[];
   options: PlanOptions;
 }
 

@@ -81,6 +81,29 @@ export const HAIL_MARY_CONSTANT_ACCEL: ShipSpec = {
   propellantMassTons: 42_000,
 };
 
+export const RELATIVITY_DEMO_SHIP: ShipSpec = {
+  id: 'relativity-demo',
+  name: 'Relativity Demonstrator',
+  zh: '相对论演示号',
+  franchise: '物理教学模拟',
+  era: 'hard_scifi',
+  tagline: '1g 恒定固有加速度 · 亚光速上限 0.999999 c',
+  description:
+    '理想光子火箭。以 1g 恒定固有加速度飞行，半程翻转制动。推进剂在模型中以 100% 效率转化为定向辐射，计算计入质量消耗。干重和装载量为演示参数。',
+  dryMassTons: 1,
+  propellantMassTons: 2_100_000,
+  exhaustVelKmS: C_KM_S,
+  ispSec: C_KM_S / G0_KM_S2,
+  cruiseAccelG: 1,
+  maxAccelG: 1,
+  maxSublightBeta: 0.999999,
+  supportedModes: ['constant_accel'],
+  defaultMode: 'constant_accel',
+  wormholeCapable: false,
+  accentColor: '#a5b4fc',
+  badge: '物理演示',
+};
+
 export const SHIP_ROSTER: ShipSpec[] = [
   // ======================== REALISTIC ========================
   {
@@ -688,6 +711,7 @@ export const SHIP_ROSTER: ShipSpec[] = [
   // ======================== HARD SCI-FI ========================
   HAIL_MARY,
   HAIL_MARY_CONSTANT_ACCEL,
+  RELATIVITY_DEMO_SHIP,
   {
     id: 'rocinante',
     name: 'Rocinante (Corvette-class)',

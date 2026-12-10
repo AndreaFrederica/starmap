@@ -9,6 +9,9 @@ interface Flyby {
   incoming: TransferArc;
   outgoing: TransferArc;
   periapsisKm: number;
+  excessKmS: number;
+  turnDeg: number;
+  heliocentricSpeedChangeKmS: number;
 }
 
 /** Search single, unpowered flybys at a fixed departure epoch and total flight time. */
@@ -106,13 +109,22 @@ export function findGravityAssists(
           match.energy <= 0
         )
           continue;
-        const periapsisKm = (orbit.muKm3S2 / match.energy) * (1 / Math.sin(match.turn / 2) - 1);
-        const hillRadiusKm = orbit.aAU * AU_IN_KM * Math.cbrt(orbit.muKm3S2 / (3 * MU_SUN_KM3_S2));
-        if (periapsisKm < orbit.radiusKm + orbit.parkingAltKm || periapsisKm > hillRadiusKm)
-          continue;
         const incoming = verifyTransferEndpoint(match.first);
         const outgoing = verifyTransferEndpoint(match.second);
-        if (incoming && outgoing) results.push({ body, incoming, outgoing, periapsisKm });
+        if (!incoming || !outgoing) continue;
+        const encounter = solarStateAt(body.id, outgoing.launchMs);
+        const entry = subtract(incoming.end.velocityKmS, encounter.velocityKmS);
+        const exit = subtract(outgoing.start.velocityKmS, encounter.velocityKmS);
+        const entrySpeed = norm(entry);
+        const exitSpeed = norm(exit);
+        if (Math.abs(entrySpeed - exitSpeed) > 1e-4 || entrySpeed <= 0 || exitSpeed <= 0) continue;
+        const turn = Math.acos(Math.max(-1, Math.min(1, dot(entry, exit) / (entrySpeed * exitSpeed))));
+        const excessKmS = (entrySpeed + exitSpeed) / 2;
+        const periapsisKm = orbit.muKm3S2 / excessKmS ** 2 * (1 / Math.sin(turn / 2) - 1);
+        const hillRadiusKm = norm(encounter.positionKm) * Math.cbrt(orbit.muKm3S2 / (3 * MU_SUN_KM3_S2));
+        if (!(periapsisKm >= orbit.radiusKm + orbit.parkingAltKm && periapsisKm <= hillRadiusKm)) continue;
+        results.push({ body, incoming, outgoing, periapsisKm, excessKmS, turnDeg: turn * 180 / Math.PI,
+          heliocentricSpeedChangeKmS: norm(outgoing.start.velocityKmS) - norm(incoming.end.velocityKmS) });
       }
       previous = current;
       previousFraction = fraction;

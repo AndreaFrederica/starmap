@@ -5,7 +5,7 @@
       ref="mapRef"
       :mission-centers="missionCenters"
       :catalog="bodyCatalog"
-      :wormholes="WORMHOLE_NETWORK"
+      :wormholes="availableWormholes"
       :reference-frame="referenceFrame"
       :custom-frame-origin-id="customFrameOriginId"
       :view-mode="viewMode"
@@ -151,7 +151,7 @@
             <strong>{{ historicalMission.name }}</strong>
             <q-btn flat dense icon="close" aria-label="退出任务回放" @click="clearHistoricalMission" />
           </div>
-          <div class="param-muted">{{ historicalMission.summary }} · NASA/JPL Horizons</div>
+          <div class="param-muted">{{ historicalMission.summary }} · {{ isCloudMission ? '用户星历' : 'NASA/JPL Horizons' }}</div>
           <q-list dense class="q-mt-sm">
             <q-item v-for="event in historicalMission.events" :key="event.date" clickable @click="jumpToMissionEvent(event)">
               <q-item-section>{{ event.title }}</q-item-section>
@@ -176,9 +176,18 @@
               <span>时间进度 {{ (flightProgress * 100).toFixed(1) }}%</span>
               <span>剩余航程 {{ formatDistanceLy(liveNavMetrics?.remainingLy ?? 0) }}</span>
             </div>
-            <div class="progress-bar">
-              <div class="progress-fill" :style="{ width: `${flightProgress * 100}%` }" />
-            </div>
+            <input
+              class="nav-timeline"
+              type="range"
+              min="0"
+              max="100000"
+              step="1"
+              :value="Math.round(flightProgress * 100000)"
+              :style="{ '--progress': `${flightProgress * 100}%` }"
+              aria-label="模拟导航时间进度"
+              :aria-valuetext="`${(flightProgress * 100).toFixed(1)}%`"
+              @input="seekNavigation"
+            />
 
             <div class="metric-grid q-mt-md">
               <div class="metric-box">
@@ -230,8 +239,11 @@
             </div>
 
             <div class="nav-action-row">
+              <button class="btn-outline" type="button" aria-label="重播导航" title="从出发时刻重新播放" @click="replayNavigation">
+                <q-icon name="replay" size="18px" />
+                重播
+              </button>
               <button class="btn-danger flex-1" @click="stopNavigation">退出导航</button>
-              <button class="btn-outline" @click="cycleSimSpeed" :title="`全程播放约 ${formatDurationSec(navigationPlaybackSeconds(activeRoute.coordTimeSec) / simSpeed)}`">{{ simSpeed }}× 倍速</button>
               <button class="btn-outline" @click="voiceEnabled = !voiceEnabled">
                 <q-icon :name="voiceEnabled ? 'volume_up' : 'volume_off'" size="18px" />
               </button>
@@ -575,15 +587,14 @@
                 高能直飞 10×
               </button>
             </div>
-            <div class="param-title-row">
-              <span>计入停泊轨道奥伯特效应 Δv</span>
-              <q-toggle v-model="includeGravityWells" color="primary" dense />
-            </div>
             <div v-if="hohmannSpeedFactor <= 1.02" class="param-title-row q-mt-xs">
               <span>搜索单次无动力引力辅助</span>
               <q-toggle v-model="enableGravityAssist" color="positive" dense />
             </div>
 
+          </div>
+
+          <div v-if="propulsionMode !== 'nbody_maneuver'" class="param-panel">
             <!-- Departure Parking Orbit Parameters -->
             <div class="param-title-row q-mt-sm">
               <span>出发轨道近心点</span>
@@ -632,7 +643,7 @@
               <strong>
                 {{
                   originBurnAnomalyDeg === 0
-                    ? '0° (近心点 Pe · 最省燃料)'
+                    ? '0° (近心点 Pe)'
                     : originBurnAnomalyDeg === 180
                       ? '180° (远心点 Ap)'
                       : `${originBurnAnomalyDeg}°`
@@ -642,7 +653,7 @@
             <q-slider
               v-model="originBurnAnomalyDeg"
               :min="0"
-              :max="180"
+              :max="360"
               :step="15"
               color="cyan-7"
               dense
@@ -726,10 +737,34 @@
               />
             </template>
           </div>
+          <div class="param-panel">
+            <q-expansion-item dense :label="propulsionMode === 'nbody_maneuver' ? '多体出发轨道面' : '出发与到达轨道面'" class="q-mt-sm">
+              <div v-for="(orbit, side) in parkingOrientations" v-show="side === 'departure' || targetCaptureMode !== 'flyby'" :key="side" class="q-mb-sm">
+                <template v-if="side === 'departure' || propulsionMode !== 'nbody_maneuver'">
+                <q-toggle v-model="orbit.manual" dense :label="side === 'departure' ? '指定出发轨道面' : '指定到达轨道面'" />
+                <div v-if="orbit.manual" class="row q-col-gutter-xs q-mt-xs">
+                  <div v-for="(label, index) in parkingAngleLabels" :key="label" class="col-6">
+                    <q-input :model-value="orbit.angles[index]" @update:model-value="value => setParkingAngle(orbit.angles, index, value)"
+                      dense outlined type="number" min="0" :max="index === 0 ? 180 : 360" step="any" :label="label" />
+                  </div>
+                </div>
+                </template>
+              </div>
+              <div class="text-caption">轨道角度以 J2000 黄道面为基准。启用手动轨道面后，真近点角指定该端的点火位置。</div>
+            </q-expansion-item>
+          </div>
 
           <!-- Route Summary Card -->
           <div v-if="activeRoute" class="route-result">
             <div v-if="activeRoute.legs" class="param-muted">{{ activeRoute.subtitle }}</div>
+            <div v-else-if="activeRoute.speedReferenceBodyId === 'sgr-a' && activeRoute.mode === 'hohmann'" class="param-muted">
+              {{ activeRoute.subtitle }}
+            </div>
+            <div v-if="orbitPreviews.length" class="row q-gutter-xs q-mb-sm" aria-label="预估轨道">
+              <q-btn v-for="(orbit, index) in orbitPreviews" :key="index" flat dense no-caps color="primary"
+                :label="`${orbit.bodyZh} · ${orbit.isFlyby ? '预估飞掠' : '预估轨道'}`"
+                @click="mapRef?.focusEncounterOrbit(orbit)" />
+            </div>
             <div class="result-head">
               <div>
                 <div class="result-time">{{ formatDurationSec(activeRoute.properTimeSec) }}</div>
@@ -765,7 +800,10 @@
                 />
               </div>
               <div class="dv-caption">
-                {{ activeRoute.feasibilityNote }} · 峰值 {{ formatSpeed(activeRoute.peakVelKmS, activeRoute.peakBeta) }}
+                {{ activeRoute.feasibilityNote }} · {{ activeRoute.speedReferenceBodyId
+                  ? `相对${bodiesById.get(activeRoute.speedReferenceBodyId)?.zh ?? activeRoute.speedReferenceBodyId}峰值`
+                  : activeRoute.mode === 'hohmann' && activeRoute.legs?.length ? '各航段峰值的最大值' : '峰值' }}
+                {{ formatSpeed(activeRoute.peakVelKmS, activeRoute.peakBeta) }}
               </div>
               <div v-if="activeRoute.mode === 'hohmann' && activeRoute.hohmannInfo" class="dv-caption">
                 出发点火 {{ formatDeltaV(activeRoute.hohmannInfo.departureBurnKmS) }} ·
@@ -914,6 +952,10 @@
         <span>工具</span>
       </button>
       <div class="tool-group" :class="{ 'is-open': mobileToolsOpen }">
+      <button class="tool-item" aria-label="云端星表编辑器" @click="closeMapOverlays(); cloudEditorOpen = true">
+        <q-icon name="edit" size="18px" />
+        <span>编辑</span>
+      </button>
       <button class="tool-item" aria-label="图层设置" @click="closeMapOverlays(); layersOpen = true">
         <q-icon name="layers" size="18px" />
         <span>图层</span>
@@ -969,9 +1011,9 @@
         <q-icon name="grid_on" size="18px" />
         <span>网格</span>
       </button>
-      <button class="tool-item" :class="{ active: showWormholes }" title="显示/隐藏虫洞网络" @click="showWormholes = !showWormholes">
+      <button class="tool-item" :class="{ active: showWormholes }" title="显示/隐藏科幻航道" @click="showWormholes = !showWormholes">
         <q-icon name="hub" size="18px" />
-        <span>虫洞</span>
+        <span>航道</span>
       </button>
       <button class="tool-item" :class="{ active: showLabels }" title="显示/隐藏天体标注" @click="showLabels = !showLabels">
         <q-icon name="label" size="18px" />
@@ -1056,35 +1098,19 @@
       <div class="time-warp-controls">
         <button
           class="tw-btn"
-          :title="timePaused ? '继续时间演化' : '暂停时间'"
-          @click="timePaused = !timePaused"
+          :aria-label="playbackPaused ? '继续播放' : '暂停播放'"
+          :title="playbackPaused ? '继续播放' : '暂停播放'"
+          @click="togglePlaybackPause"
         >
-          <q-icon :name="timePaused ? 'play_arrow' : 'pause'" size="16px" />
+          <q-icon :name="playbackPaused ? 'play_arrow' : 'pause'" size="16px" />
         </button>
         <button class="tw-date" type="button" aria-label="选择模拟日期和时间" @click="openCalendar">
           {{ formattedSimDate }}
           <q-icon name="event" size="14px" />
         </button>
-        <div class="tw-speeds">
-          <button
-            v-for="sp in timeWarpOptions"
-            :key="sp.label"
-            class="tw-chip"
-            :class="{ active: !timePaused && timeWarpSecPerSec === sp.secPerSec }"
-            @click="setTimeWarp(sp.secPerSec)"
-          >
-            {{ sp.label }}
-          </button>
-        </div>
-        <select
-          v-if="compactLayout"
-          class="tw-select"
-          aria-label="时间倍率"
-          :value="timeWarpSecPerSec"
-          @change="setTimeWarp(Number(($event.target as HTMLSelectElement).value))"
-        >
-          <option v-for="sp in timeWarpOptions" :key="sp.label" :value="sp.secPerSec">{{ sp.label }}</option>
-        </select>
+        <TimeWarpControl v-if="isNavigating" v-model="simSpeed" :rates="NAVIGATION_RATES" label="导航倍速"
+          :title="activeRoute ? `全程播放约 ${formatDurationSec(navigationPlaybackSeconds(activeRoute.coordTimeSec) / simSpeed)}` : '导航倍速'" />
+        <TimeWarpControl v-else :model-value="timeWarpSecPerSec" :rates="CLOCK_RATES" label="星图时钟倍率" @update:model-value="setTimeWarp" />
         <button class="tw-btn" title="重置为当前现实时间" @click="resetSimTime">
           <q-icon name="restart_alt" size="15px" />
         </button>
@@ -1146,6 +1172,23 @@
           </button>
         </div>
       </div>
+      <div class="insp-quick-actions" role="group" aria-label="天体快捷操作">
+        <button type="button" class="btn-outline sm" @click="mapRef?.flyToBody(selectedBody)">
+          <q-icon name="my_location" size="16px" /> 快速聚焦
+        </button>
+        <button type="button" class="btn-outline sm" :disabled="selectedBody.id === originId"
+          @click="pickInspectorEndpoint('origin', selectedBody)">
+          <q-icon name="trip_origin" size="16px" /> {{ selectedBody.id === originId ? '当前起点' : '设为起点' }}
+        </button>
+        <button v-if="canAddWaypoint" type="button" class="btn-outline sm" :disabled="isLastRouteStop(selectedBody)"
+          @click="pickInspectorEndpoint('waypoint', selectedBody)">
+          <q-icon name="add_location_alt" size="16px" /> {{ waypoints.at(-1)?.bodyId === selectedBody.id ? '已添加途经点' : '添加途经点' }}
+        </button>
+        <button type="button" class="btn-primary sm" :disabled="selectedBody.id === destId"
+          @click="pickInspectorEndpoint('destination', selectedBody)">
+          <q-icon name="flag" size="16px" /> {{ selectedBody.id === destId ? '当前终点' : '设为终点' }}
+        </button>
+      </div>
       <figure v-if="selectedBody.messier?.imageUrl" class="messier-observation">
         <img :src="selectedBody.messier.imageUrl" :alt="`M${selectedBody.messier.number} 的哈勃观测影像`" />
         <figcaption>
@@ -1154,6 +1197,29 @@
         </figcaption>
       </figure>
       <div v-if="selectedBody.note" class="insp-note">{{ selectedBody.note }}</div>
+      <div v-if="selectedMultipleSystem" class="q-mt-sm">
+        <div class="text-caption">{{ selectedMultipleSystem.name }} · HYG 星表位置</div>
+        <div class="insp-btns">
+          <button type="button" class="btn-outline sm" @click="mapRef?.flyToMultipleStars(selectedMultipleSystem.members)">聚焦整个系统</button>
+          <button v-for="member in selectedMultipleSystem.members" :key="member.id" type="button" class="btn-outline sm"
+            :disabled="member.id === selectedBody.id" @click="openSearchPlace(member)">{{ member.zh }}</button>
+        </div>
+      </div>
+      <div v-if="selectedBody.fiction || selectedFictionReferences.length || relatedFictionBodies.length" class="q-mt-sm">
+        <div v-if="selectedBody.fiction" class="text-caption">
+          《{{ selectedBody.fiction.work }}》 · {{ selectedBody.fiction.kind === 'system' ? '示意坐标' : '示意轨道' }}
+          · <a :href="selectedBody.fiction.source" target="_blank" rel="noopener noreferrer">作品资料</a>
+        </div>
+        <div v-for="entry in selectedFictionReferences" :key="entry.id" class="q-mb-sm text-caption">
+          <strong>{{ entry.zh }}</strong> · 《{{ entry.work }}》
+          · <a :href="entry.source" target="_blank" rel="noopener noreferrer">设定来源</a>
+          <div>{{ entry.note }}</div>
+        </div>
+        <div v-if="relatedFictionBodies.length" class="insp-btns">
+          <button v-for="body in relatedFictionBodies" :key="body.id" type="button" class="btn-outline sm"
+            @click="openSearchPlace(body)">{{ body.zh }}</button>
+        </div>
+      </div>
       <div class="insp-tags">
         <span>{{ selectedBody.messier?.type ?? categoryLabel(selectedBody.category) }}</span>
         <span>{{ bodyLocation(selectedBody) }}</span>
@@ -1164,11 +1230,8 @@
         {{ currentFrameShortLabel }}: ({{ selectedFrameCoord[0] }}, {{ selectedFrameCoord[1] }}, {{ selectedFrameCoord[2] }})
       </div>
       <div class="insp-btns">
-        <button class="btn-outline sm" @click="mapRef?.flyToBody(selectedBody)">飞往 1:1</button>
+        <button class="btn-outline sm" type="button" @click="cloudEditorOpen = true">在编辑器中复制</button>
         <button class="btn-outline sm" @click="setAsCustomFrameOrigin(selectedBody)">设为原点</button>
-        <button class="btn-outline sm" @click="setAsOrigin(selectedBody)">设为起点</button>
-        <button v-if="canAddWaypoint" class="btn-outline sm" :disabled="isLastRouteStop(selectedBody)" @click="pickSearchEndpoint('waypoint', selectedBody)">添加途经点</button>
-        <button class="btn-primary sm" @click="setAsDest(selectedBody)">设为终点</button>
       </div>
 
       <!-- Cloudflare D1 Community Comments & Check-In Section -->
@@ -1385,15 +1448,23 @@
       @route-to="onLeaderboardRouteTo"
       @toggle-favorite="toggleFavorite"
     />
+    <CloudCatalogDialog v-model="cloudEditorOpen" :username="communityAccount?.username" :source="cloudDraftSource"
+      :route-source="currentCloudRoute" :wormholes="availableWormholes"
+      :load-error="cloudLoadError" @login="cloudEditorOpen = false; accountOpen = true"
+      @load="loadCloudEntry" @preview="previewCloudEntry" @remove="removeCloudEntry" />
     <CommunityAccountDialog v-model="accountOpen" v-model:account="communityAccount" />
   </q-page>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRaw, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRaw, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import StarMap3D, { type CameraTelemetry } from '@/components/StarMap3D.vue';
 import CatalogQueryDialog from '@/components/CatalogQueryDialog.vue';
+import CloudCatalogDialog from '@/components/CloudCatalogDialog.vue';
+import TimeWarpControl from '@/components/TimeWarpControl.vue';
+import { CLOCK_RATES, NAVIGATION_RATES, stepRate } from '@/physics/timeRates';
+import { CLOUD_BODY_TYPES, cloudBody, cloudWormhole, type CatalogDraft, type CloudEntry, type CloudSample } from '@/data/cloudCatalog';
 import HohmannWindowDialog from '@/components/HohmannWindowDialog.vue';
 import type { WindowRoute } from '@/planning/hohmannWindows';
 import ShipSelectorDialog from '@/components/ShipSelectorDialog.vue';
@@ -1401,11 +1472,12 @@ import StarLeaderboardDialog from '@/components/StarLeaderboardDialog.vue';
 import CommunityAccountDialog from '@/components/CommunityAccountDialog.vue';
 import SimulationCalendar from '@/components/SimulationCalendar.vue';
 import NonnegativeNumberInput from '@/components/NonnegativeNumberInput.vue';
-import { loadMissionCenters, loadMissionRoute, missionCenterPosition, type HistoricalMission, type MissionCenters, type MissionEvent } from '@/data/historicalMissions';
+import { buildEphemerisRoute, loadMissionCenters, loadMissionRoute, missionCenterPosition, type HistoricalMission, type MissionCenters, type MissionEvent } from '@/data/historicalMissions';
 import type { computeNBodyManeuverRoute } from '@/planning/nbody';
 import {
   fetchBodyComments,
   fetchBodyStat,
+  fetchCloudEntry,
   hitBodyStat,
   likeBodyComment,
   postBodyComment,
@@ -1419,6 +1491,7 @@ import type {
   CelestialBody,
   HygStarRaw,
   ManeuverNodeSpec,
+  ParkingOrientation,
   PropulsionMode,
   ReferenceFrameId,
   RoutePlan,
@@ -1427,19 +1500,20 @@ import type {
 } from '@/types/astronomy';
 import {
   AU_IN_LY,
+  LY_IN_KM,
   createSolarSystemBodies,
   DEEP_SPACE_LANDMARKS,
-  isSolarSystemEphemerisBody,
   updateSolarBodiesAtMs,
   WORMHOLE_NETWORK,
 } from '@/data/solarSystem';
 import { buildExoplanetBodies, updateExoplanetBodiesAtMs } from '@/data/exoplanets';
 import { SCIFI_LANDMARKS } from '@/data/scifiSystems';
 import { createBodyCatalog } from '@/data/bodyCatalog';
+import { MULTIPLE_STAR_NAMES } from '@/data/multipleStars';
 import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
 import { NEW_MESSIER_BODIES, withMessierMetadata } from '@/data/messier';
 import { loadGalaxyCatalog } from '@/data/galaxies';
-import { C_KM_S, computeShipDeltaVKmS, HAIL_MARY_CONSTANT_ACCEL, SHIP_ROSTER } from '@/data/ships';
+import { C_KM_S, computeShipDeltaVKmS, HAIL_MARY_CONSTANT_ACCEL, RELATIVITY_DEMO_SHIP, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
 import {
   computeItinerary,
@@ -1466,13 +1540,25 @@ const deepSpaceBodies = ref<CelestialBody[]>(
 );
 const exoplanetBodies = ref<CelestialBody[]>([]);
 const galaxies = shallowRef<CelestialBody[]>([]);
+const cloudEntries = shallowRef<CloudEntry[]>([]);
+const cloudEditorOpen = ref(false);
+const cloudLoadError = ref('');
+let cloudLoadVersion = 0;
+const cloudBodies = computed(() => cloudEntries.value.flatMap((entry) => {
+  const body = cloudBody(entry);
+  return body ? [body] : [];
+}));
+const availableWormholes = computed(() => [...WORMHOLE_NETWORK, ...cloudEntries.value.flatMap((entry) => {
+  const link = cloudWormhole(entry);
+  return link ? [link] : [];
+})]);
 let exoHostLookup = new Map<string, CelestialBody>();
 
 const bodyCatalog = computed(() =>
   createBodyCatalog({
     solarBodies: solarBodies.value,
-    exoplanets: exoplanetBodies.value,
-    deepSpaceBodies: deepSpaceBodies.value,
+    exoplanets: [...exoplanetBodies.value, ...cloudBodies.value.filter((body) => body.orbit)],
+    deepSpaceBodies: [...deepSpaceBodies.value, ...cloudBodies.value.filter((body) => !body.orbit)],
     stars: hygStars.value,
     galaxies: galaxies.value,
   }),
@@ -1490,7 +1576,7 @@ const layerOptions = [
   { key: 'showSkyBackground', label: '全天背景' },
   { key: 'showOrbits', label: '天体轨道' },
   { key: 'showGrid', label: '参考系网格' },
-  { key: 'showWormholes', label: '虫洞网络' },
+  { key: 'showWormholes', label: '科幻航道' },
   { key: 'showLabels', label: '天体标注' },
   { key: 'showRouteEndpoints', label: '起点和终点' },
 ] as const;
@@ -1627,6 +1713,7 @@ const navLaunchEpochMs = ref<number>(Date.now());
 const timePaused = ref<boolean>(true);
 const calendarOpen = ref(false);
 const historicalMission = shallowRef<HistoricalMission | null>(null);
+const isCloudMission = computed(() => /^(community-|preview-cloud$)/.test(historicalMission.value?.id ?? ''));
 const historicalRoute = shallowRef<RoutePlan | null>(null);
 const missionCenters = shallowRef<MissionCenters>({});
 const historicalPending = ref(false);
@@ -1639,13 +1726,31 @@ const historicalProgress = computed(() => {
 });
 let simClockRaf = 0;
 
-const timeWarpOptions = [
-  { label: '1×', secPerSec: 1 },
-  { label: '1天/s', secPerSec: 86400 },
-  { label: '7天/s', secPerSec: 86400 * 7 },
-  { label: '30天/s', secPerSec: 86400 * 30 },
-  { label: '1年/s', secPerSec: 86400 * 365.25 },
-];
+const navigationPaused = ref(false);
+const playbackPaused = computed(() => isNavigating.value ? navigationPaused.value : timePaused.value);
+
+function togglePlaybackPause() {
+  if (!isNavigating.value) {
+    timePaused.value = !timePaused.value;
+  } else if (flightProgress.value >= 1) {
+    replayNavigation();
+  } else if (navigationPaused.value) {
+    playNavigation();
+  } else {
+    pauseNavigation();
+  }
+}
+
+function onTimeWarpKey(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
+  if (document.querySelector('.q-dialog[aria-modal="true"]')) return;
+  const direction = event.code === 'Comma' ? -1 : event.code === 'Period' ? 1 : 0;
+  if (!direction) return;
+  event.preventDefault();
+  if (isNavigating.value) simSpeed.value = stepRate(NAVIGATION_RATES, simSpeed.value, direction);
+  else setTimeWarp(stepRate(CLOCK_RATES, timeWarpSecPerSec.value, direction));
+}
 
 const formattedSimDate = computed(() => {
   const d = new Date(simEpochMs.value);
@@ -1683,6 +1788,7 @@ function setSimulationEpoch(epochMs: number) {
     }
   }
   updateExoplanetBodiesAtMs(exoplanetBodies.value, exoHostLookup, simEpochMs.value);
+  if (cloudBodies.value.length) updateExoplanetBodiesAtMs(cloudBodies.value, bodiesById.value, epochMs);
 }
 
 function openCalendar() {
@@ -1881,6 +1987,177 @@ const destBody = computed<CelestialBody | null>({
 });
 
 const selectedBody = ref<CelestialBody | null>(null);
+const cloudDraftSource = computed<CatalogDraft | null>(() => {
+  const body = selectedBody.value;
+  if (body) {
+    const category = CLOUD_BODY_TYPES.find(({ value }) => value === body.category)?.value ??
+      (body.orbit ? 'scifi_planet' : 'exoplanet_host');
+    return {
+      kind: 'body', title: body.zh, note: body.note ?? '', category, posLy: [...body.posLy],
+      color: body.color, aliases: [...body.aliases ?? []], ...(body.orbit && { orbit: { ...body.orbit } }),
+    };
+  }
+  return currentCloudRoute();
+});
+
+function currentCloudRoute(): CatalogDraft | null {
+  if (historicalRoute.value) {
+    const route = historicalRoute.value;
+    const samples: CloudSample[] = [];
+    const spacing = Math.max(1, Math.ceil(route.pointsLy.length / 600));
+    for (const [index, point] of route.pointsLy.entries()) {
+      if (index % spacing !== 0 && index !== route.pointsLy.length - 1) continue;
+      const [vx, vy, vz] = route.pointVelocitiesKmS?.[index] ?? [0, 0, 0];
+      samples.push([route.pointTimesSec[index]!, point[0] * LY_IN_KM, point[1] * LY_IN_KM, point[2] * LY_IN_KM, vx, vy, vz]);
+    }
+    return { kind: 'ephemeris', title: route.title, note: route.subtitle, samples,
+      fromId: route.origin.id, toId: route.destination.id, startEpochMs: route.launchEpochMs ?? simEpochMs.value };
+  }
+  if (!originBody.value || !destBody.value) return null;
+  const query = new URLSearchParams(buildShareUrl().split('?').at(-1));
+  query.set('wells', includeGravityWells.value ? '1' : '0');
+  query.set('assist', enableGravityAssist.value ? '1' : '0');
+  query.set('view', viewMode.value);
+  if (propulsionMode.value === 'hohmann') {
+    query.set('spd', String(hohmannSpeedFactor.value));
+    query.set('oalt', String(originOrbitAltKm.value));
+    query.set('oecc', String(originOrbitEcc.value));
+    query.set('onu', String(originBurnAnomalyDeg.value));
+    query.set('cap', targetCaptureMode.value);
+    query.set('talt', String(targetOrbitAltKm.value));
+    query.set('tecc', String(targetOrbitEcc.value));
+  }
+  return { kind: 'route', title: `${originBody.value.zh} → ${destBody.value.zh}`, note: '',
+    query: query.toString(), startEpochMs: planEpochMs.value,
+    ...(propulsionMode.value === 'nbody_maneuver' && { nbody: {
+      parkingAltKm: nbodyParkingAltKm.value, burnPhaseDeg: nbodyBurnPhaseDeg.value,
+      horizonDays: nbodyHorizonDays.value, toleranceLog: nbodyToleranceLog.value, stepLog: nbodyStepLog.value,
+      nodes: maneuverNodes.value.map(({ label, tDays, progradeKmS, normalKmS, radialKmS }) =>
+        ({ label, tDays, progradeKmS, normalKmS, radialKmS })),
+    } }),
+  };
+}
+
+function removeCloudEntry(id: string) {
+  cloudEntries.value = cloudEntries.value.filter((entry) => entry.id !== id);
+  if (selectedBody.value?.id === id) selectedBody.value = null;
+  if (historicalMission.value?.id === id) clearHistoricalMission();
+}
+
+async function loadCloudEntry(entry: CloudEntry) {
+  const version = ++cloudLoadVersion;
+  cloudLoadError.value = '';
+  const staged = new Map<string, CloudEntry>();
+  const visiting = new Set<string>();
+  const previouslyLoaded = new Map(cloudEntries.value.map((item) => [item.id, item]));
+  async function loadDependencies(item: CloudEntry) {
+    if (visiting.has(item.id) || visiting.size >= 16) throw new Error('天体母体关系形成循环或嵌套过深');
+    if (staged.has(item.id)) return;
+    visiting.add(item.id);
+    const { draft } = item;
+    let dependencies: string[];
+    if (draft.kind === 'body') dependencies = draft.orbit ? [draft.orbit.parentId] : [];
+    else if (draft.kind === 'route') {
+      const params = new URLSearchParams(draft.query);
+      dependencies = [...params.getAll('from'), ...params.getAll('via'), ...params.getAll('to'), ...params.getAll('forig')];
+    } else dependencies = [draft.fromId, draft.toId];
+    for (const id of dependencies) {
+      if (id.startsWith('community-')) {
+        const bodyEntry = previouslyLoaded.get(id) ?? await fetchCloudEntry(id);
+        if (bodyEntry.draft.kind !== 'body') throw new Error(`引用的条目不是天体 ${id}`);
+        await loadDependencies(bodyEntry);
+      } else if (!bodiesById.value.has(id)) {
+        throw new Error(`找不到天体 ${id}`);
+      }
+    }
+    visiting.delete(item.id);
+    if (draft.kind === 'wormhole' || draft.kind === 'hyperlane') {
+      const fromId = bodiesById.value.get(draft.fromId)?.id ?? draft.fromId;
+      const toId = bodiesById.value.get(draft.toId)?.id ?? draft.toId;
+      if (fromId === toId) throw new Error('航道两端需要不同天体');
+      staged.set(item.id, { ...item, draft: { ...draft, fromId, toId } });
+    } else if (draft.kind === 'body') staged.set(item.id, item);
+  }
+  try {
+    await loadDependencies(entry);
+    if (version !== cloudLoadVersion) return;
+    cloudEntries.value = [...cloudEntries.value.filter((item) => item.id !== 'preview-cloud' && !staged.has(item.id)), ...staged.values()];
+    updateExoplanetBodiesAtMs(cloudBodies.value, bodiesById.value, simEpochMs.value);
+    const { draft } = entry;
+    if (draft.kind === 'body') {
+      const body = bodiesById.value.get(entry.id);
+      if (body) openSearchPlace(body);
+    } else if (draft.kind === 'wormhole' || draft.kind === 'hyperlane') {
+      if (isNavigating.value) stopNavigation();
+      clearHistoricalMission();
+      waypoints.value = [];
+      showWormholes.value = true;
+      setAsOrigin(bodiesById.value.get(draft.fromId)!);
+      setAsDest(bodiesById.value.get(draft.toId)!);
+      propulsionMode.value = 'wormhole';
+    } else if (draft.kind === 'route') {
+      if (isNavigating.value) stopNavigation();
+      clearHistoricalMission();
+      applyCalendarEpoch(draft.startEpochMs);
+      applyRouteFromUrl(draft.query);
+      if (draft.nbody) {
+        const settings = draft.nbody;
+        nbodyParkingAltKm.value = settings.parkingAltKm;
+        nbodyBurnPhaseDeg.value = settings.burnPhaseDeg;
+        nbodyHorizonDays.value = settings.horizonDays;
+        nbodyToleranceLog.value = settings.toleranceLog;
+        nbodyStepLog.value = settings.stepLog;
+        maneuverNodes.value = settings.nodes.map((node) => ({ ...node, id: `mn-${nextNodeUid++}` }));
+        activeManeuverNodeId.value = maneuverNodes.value[0]?.id ?? '';
+      }
+    } else {
+      const origin = bodiesById.value.get(draft.fromId)!;
+      const destination = bodiesById.value.get(draft.toId)!;
+      const mission = {
+        id: entry.id, name: draft.title, summary: draft.note, destination: destination.id,
+        shipId: selectedShip.value.id, events: [],
+      };
+      if (isNavigating.value) stopNavigation();
+      clearHistoricalMission();
+      historicalMission.value = mission;
+      historicalRoute.value = buildEphemerisRoute(mission, origin, destination, selectedShip.value, draft);
+      referenceFrame.value = 'heliocentric_ecliptic';
+      applyCalendarEpoch(draft.startEpochMs);
+    }
+    cloudEditorOpen.value = false;
+    if (draft.kind !== 'body') {
+      await nextTick();
+      mapRef.value?.focusCameraOnRoute();
+    }
+  } catch (error) {
+    if (version === cloudLoadVersion) cloudLoadError.value = error instanceof Error ? error.message : '无法载入条目';
+  }
+}
+
+async function previewCloudEntry(draft: CatalogDraft) {
+  await loadCloudEntry({ id: 'preview-cloud', author: communityAccount.value?.username ?? '', mine: false, updatedAt: Date.now(), draft });
+}
+const selectedFictionReferences = computed(() =>
+  bodyCatalog.value.fictionByBody.get(selectedBody.value?.id ?? '') ?? [],
+);
+const selectedMultipleSystem = computed(() => bodyCatalog.value.multipleStarSystems.get(selectedBody.value?.id ?? ''));
+const relatedFictionBodies = computed(() => {
+  const body = selectedBody.value;
+  if (!body) return [];
+  const links: Readonly<Record<string, string>> = {
+    'm78-nebula': 'm78-ultra-system',
+    'm78-ultra-system': 'm78-nebula',
+  };
+  const parentId = body.fiction || selectedFictionReferences.value.some((entry) => entry.kind === 'world')
+    ? body.orbit?.parentId : undefined;
+  const related = [parentId, links[body.id]].flatMap((id) => {
+    const match = id && bodiesById.value.get(id);
+    return match ? [match] : [];
+  });
+  return [...related, ...[...exoplanetBodies.value, ...solarBodies.value].filter((world) =>
+    world.orbit?.parentId === body.id && (world.fiction || bodyCatalog.value.fictionByBody.has(world.id)),
+  )];
+});
 
 const selectedShip = computed<ShipSpec>({
   get: () => SHIP_ROSTER.find((s) => s.id === selectedShipId.value) ?? SHIP_ROSTER[0]!,
@@ -2001,7 +2278,7 @@ const propulsionModes: Array<{ id: PropulsionMode; label: string }> = [
   { id: 'accel_coast_decel', label: '三段巡航' },
   { id: 'warp', label: '曲速' },
   { id: 'hyperspace', label: '超空间' },
-  { id: 'wormhole', label: '虫洞' },
+  { id: 'wormhole', label: '科幻航道' },
 ];
 
 const displayCoastSpeed = computed({
@@ -2055,6 +2332,15 @@ function removeWaypoint(index: number) {
 // and freeze to frozenNavRoute ONLY while actively flying!
 const planEpochMs = ref<number>(Date.now());
 const frozenNavRoute = ref<RoutePlan | null>(null);
+const parkingOrientations = reactive({
+  departure: { manual: false, angles: [0, 0, 0, 0] as ParkingOrientation },
+  arrival: { manual: false, angles: [0, 0, 0, 0] as ParkingOrientation },
+});
+const parkingAngleLabels = ['倾角 i（°）', '升交点经度 Ω（°）', '近心点幅角 ω（°）', '真近点角 ν（°）'] as const;
+function setParkingAngle(angles: ParkingOrientation, index: number, value: string | number | null) {
+  const angle = Number(value);
+  if (value !== '' && value !== null && Number.isFinite(angle)) angles[index] = Math.min(index === 0 ? 180 : 360, Math.max(0, angle));
+}
 const nbodyRoute = shallowRef<RoutePlan | null>(null);
 const nbodyPending = ref(false);
 const nbodyError = ref('');
@@ -2065,6 +2351,7 @@ watch(
     return JSON.stringify([toRaw(originBody.value), toRaw(destBody.value), toRaw(selectedShip.value), {
       parkingAltKm: nbodyParkingAltKm.value,
       burnPhaseDeg: nbodyBurnPhaseDeg.value,
+      ...(parkingOrientations.departure.manual && { parkingEcc: originOrbitEcc.value, departureOrientation: parkingOrientations.departure.angles }),
       horizonDays: nbodyHorizonDays.value,
       positionToleranceM: 10 ** nbodyToleranceLog.value,
       maxStepSec: nbodyMaxStepSec.value,
@@ -2129,6 +2416,8 @@ const transferOptions = computed(() => ({
   targetCaptureMode: targetCaptureMode.value,
   targetOrbitAltKm: targetOrbitAltKm.value,
   targetOrbitEcc: targetOrbitEcc.value,
+  ...(parkingOrientations.departure.manual && { departureOrientation: [...parkingOrientations.departure.angles] as ParkingOrientation }),
+  ...(parkingOrientations.arrival.manual && { arrivalOrientation: [...parkingOrientations.arrival.angles] as ParkingOrientation }),
   shipDeltaVOverrideKmS: shipAvailableDv.value,
 }));
 const hohmannWindowRoute = computed<WindowRoute | null>(() => {
@@ -2136,8 +2425,17 @@ const hohmannWindowRoute = computed<WindowRoute | null>(() => {
   const destination = destBody.value;
   if (!origin || !destination) return null;
   const stops: WindowRoute['stops'] = [origin, ...waypointBodies.value, destination];
-  if (!stops.every((body, index) => isSolarSystemEphemerisBody(body.id) && body.id !== stops[index - 1]?.id)) return null;
-  return { stops, ship: selectedShip.value, solarBodies: solarBodies.value, options: transferOptions.value };
+  if (stops.some((body, index) => body.id === stops[index - 1]?.id)) return null;
+  const ephemerisBodies = new Map(solarBodies.value.map((body) => [body.id, body]));
+  for (const stop of stops) {
+    let body: CelestialBody | undefined = stop;
+    while (body && !ephemerisBodies.has(body.id)) {
+      ephemerisBodies.set(body.id, body);
+      body = body.orbit ? bodiesById.value.get(body.orbit.parentId) : undefined;
+    }
+  }
+  return { stops, ship: selectedShip.value, ephemerisBodies: [...ephemerisBodies.values()],
+    options: { ...transferOptions.value, ephemerisReferenceMs: simEpochMs.value } };
 });
 
 const activeRoute = computed<RoutePlan | null>(() => {
@@ -2155,14 +2453,15 @@ const activeRoute = computed<RoutePlan | null>(() => {
     [originBody.value, ...waypointBodies.value, destBody.value],
     selectedShip.value,
     allBodies.value,
-    WORMHOLE_NETWORK,
+    availableWormholes.value,
     {
       ...transferOptions.value,
       accelG: customAccelG.value,
       coastSpeedKmS: coastSpeedKmS.value,
       warpFactor: customWarp.value,
       hyperdriveClass: customHyperClass.value,
-      launchEpochMs: simEpochMs.value,
+      launchEpochMs: planEpochMs.value,
+      ephemerisReferenceMs: simEpochMs.value,
       nbodyParams: {
         parkingAltKm: nbodyParkingAltKm.value,
         burnPhaseDeg: nbodyBurnPhaseDeg.value,
@@ -2196,24 +2495,17 @@ const flightProgress = ref(0);
 let navTimer: number | null = null;
 let lastSpokenStepIdx = -1;
 
+const orbitPreviews = computed(() => {
+  const route = activeRoute.value;
+  if (!route?.pointsLy.length) return [];
+  return [...(route.encounterOrbits ?? []), ...(route.patchedConics?.arrival ? [route.patchedConics.arrival] : [])];
+});
+
 const currentNavStepIdx = computed(() => {
   const route = activeRoute.value;
   if (!route || route.steps.length === 0) return 0;
-  if (route.legs?.length) {
-    const elapsed = flightProgress.value * route.coordTimeSec;
-    const leg = route.legs.find((entry) => elapsed < entry.endSec) ?? route.legs.at(-1)!;
-    const fraction = (elapsed - leg.startSec) / (leg.endSec - leg.startSec);
-    if (route.mode === 'constant_accel' || route.mode === 'accel_coast_decel') {
-      let phaseEnd = leg.startSec;
-      const index = route.steps.slice(leg.firstStep, leg.firstStep + leg.stepCount).findIndex((step) => {
-        phaseEnd += step.coordTimeSec;
-        return elapsed < phaseEnd;
-      });
-      return leg.firstStep + (index < 0 ? leg.stepCount - 1 : index);
-    }
-    return leg.firstStep + Math.min(leg.stepCount - 1, Math.floor(fraction * leg.stepCount));
-  }
-  if (route.mode === 'accel_coast_decel' || route.mode === 'constant_accel') {
+  const useStepTimes = route.mode === 'hohmann' || route.mode === 'accel_coast_decel' || route.mode === 'constant_accel';
+  if (useStepTimes) {
     const elapsed = flightProgress.value * route.coordTimeSec;
     let phaseEnd = 0;
     const index = route.steps.findIndex((step) => {
@@ -2221,6 +2513,12 @@ const currentNavStepIdx = computed(() => {
       return elapsed < phaseEnd;
     });
     return index < 0 ? route.steps.length - 1 : index;
+  }
+  if (route.legs?.length) {
+    const elapsed = flightProgress.value * route.coordTimeSec;
+    const leg = route.legs.find((entry) => elapsed < entry.endSec) ?? route.legs.at(-1)!;
+    const fraction = (elapsed - leg.startSec) / (leg.endSec - leg.startSec);
+    return leg.firstStep + Math.min(leg.stepCount - 1, Math.floor(fraction * leg.stepCount));
   }
   return Math.min(route.steps.length - 1, Math.floor(flightProgress.value * route.steps.length));
 });
@@ -2270,37 +2568,15 @@ function speakZh(text: string) {
 }
 
 function startNavigation() {
-  if (!originBody.value || !destBody.value || !activeRoute.value) return;
-  // Lock launch epoch to current simulation clock and compute & freeze the exact inertial trajectory!
+  const lockedRoute = activeRoute.value;
+  if (!originBody.value || !destBody.value || !lockedRoute) return;
   if (propulsionMode.value === 'nbody_maneuver' && nbodyPending.value) return;
-  const nbody = propulsionMode.value === 'nbody_maneuver' ? nbodyRoute.value : null;
-  navLaunchEpochMs.value = nbody?.launchEpochMs ?? simEpochMs.value;
+  navLaunchEpochMs.value = lockedRoute.launchEpochMs ?? planEpochMs.value;
   planEpochMs.value = navLaunchEpochMs.value;
-  const lockedRoute = propulsionMode.value === 'nbody_maneuver' ? nbody : computeItinerary(
-    propulsionMode.value,
-    [originBody.value, ...waypointBodies.value, destBody.value],
-    selectedShip.value,
-    allBodies.value,
-    WORMHOLE_NETWORK,
-    {
-      ...transferOptions.value,
-      accelG: customAccelG.value,
-      coastSpeedKmS: coastSpeedKmS.value,
-      warpFactor: customWarp.value,
-      hyperdriveClass: customHyperClass.value,
-      launchEpochMs: navLaunchEpochMs.value,
-      nbodyParams: {
-        parkingAltKm: nbodyParkingAltKm.value,
-        burnPhaseDeg: nbodyBurnPhaseDeg.value,
-        nodes: maneuverNodes.value,
-        horizonDays: nbodyHorizonDays.value,
-      },
-    },
-  );
   if (!lockedRoute || lockedRoute.pointsLy.length < 2 || !Number.isFinite(lockedRoute.coordTimeSec) || lockedRoute.coordTimeSec <= 0) return;
   frozenNavRoute.value = lockedRoute;
   isNavigating.value = true;
-  flightProgress.value = 0;
+  setNavigationProgress(0);
   lastSpokenStepIdx = -1;
   cockpitView.value = viewMode.value === '3d' && lockedRoute.peakBeta > 0.05;
   // Record destination popularity hit to Cloudflare D1 leaderboard
@@ -2314,22 +2590,50 @@ function startNavigation() {
     void nextTick(() => mapRef.value?.focusCameraOnRoute(followShipNav.value ? 0.6 : 1.0));
   }
   speakZh(`导航开始，前往 ${lockedRoute.destination.zh}。`);
+  playNavigation();
+}
 
-  const playbackSeconds = navigationPlaybackSeconds(lockedRoute.coordTimeSec);
+function setNavigationProgress(progress: number) {
+  const route = frozenNavRoute.value;
+  if (!route || !Number.isFinite(progress)) return;
+  flightProgress.value = Math.max(0, Math.min(1, progress));
+  setSimulationEpoch(navLaunchEpochMs.value + flightProgress.value * route.coordTimeSec * 1000);
+}
+
+function pauseNavigation() {
+  navigationPaused.value = true;
+  if (navTimer !== null) cancelAnimationFrame(navTimer);
+  navTimer = null;
+}
+
+function seekNavigation(event: Event) {
+  pauseNavigation();
+  setNavigationProgress((event.target as HTMLInputElement).valueAsNumber / 100000);
+  lastSpokenStepIdx = currentNavStepIdx.value;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+function replayNavigation() {
+  if (!isNavigating.value || !frozenNavRoute.value) return;
+  pauseNavigation();
+  setNavigationProgress(0);
+  lastSpokenStepIdx = currentNavStepIdx.value;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  playNavigation();
+}
+
+function playNavigation() {
+  const route = frozenNavRoute.value;
+  if (!isNavigating.value || !route || navTimer !== null || flightProgress.value >= 1) return;
+  navigationPaused.value = false;
+  const playbackSeconds = navigationPlaybackSeconds(route.coordTimeSec);
   let lastTs = performance.now();
   const tick = (now: number) => {
-    if (!isNavigating.value) return;
+    navTimer = null;
+    if (!isNavigating.value || navigationPaused.value) return;
     const dt = (now - lastTs) / 1000;
     lastTs = now;
-    flightProgress.value = Math.min(1, flightProgress.value + (dt * simSpeed.value) / playbackSeconds);
-
-    // Sync planetary & exoplanet ephemeris clock to flight coordinate time during navigation!
-    if (activeRoute.value) {
-      simEpochMs.value =
-        navLaunchEpochMs.value + flightProgress.value * activeRoute.value.coordTimeSec * 1000;
-      updateSolarBodiesAtMs(solarBodies.value, simEpochMs.value);
-      updateExoplanetBodiesAtMs(exoplanetBodies.value, exoHostLookup, simEpochMs.value);
-    }
+    setNavigationProgress(flightProgress.value + (dt * simSpeed.value) / playbackSeconds);
 
     if (currentNavStepIdx.value !== lastSpokenStepIdx && currentNavStep.value) {
       lastSpokenStepIdx = currentNavStepIdx.value;
@@ -2339,6 +2643,7 @@ function startNavigation() {
     }
 
     if (flightProgress.value >= 1) {
+      navigationPaused.value = true;
       speakZh(`已抵达 ${activeRoute.value?.destination.zh ?? ''}。`);
       return;
     }
@@ -2348,13 +2653,12 @@ function startNavigation() {
 }
 
 function stopNavigation() {
+  pauseNavigation();
   isNavigating.value = false;
   followShipNav.value = false;
   frozenNavRoute.value = null;
   planEpochMs.value = simEpochMs.value;
   cockpitView.value = false;
-  if (navTimer !== null) cancelAnimationFrame(navTimer);
-  navTimer = null;
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
@@ -2382,12 +2686,6 @@ function toggleMapView() {
   viewMode.value = viewMode.value === '3d' ? '2d' : '3d';
 }
 
-function cycleSimSpeed() {
-  const speeds = [1, 2, 5, 10, 20];
-  const idx = speeds.indexOf(simSpeed.value);
-  simSpeed.value = speeds[(idx + 1) % speeds.length]!;
-}
-
 /**
  * Build a compact shareable URL encoding the active route, spacecraft, reference frame, and orbit parameters.
  */
@@ -2408,11 +2706,15 @@ function buildShareUrl(): string {
   if (viewMode.value === '2d') {
     params.set('view', '2d');
   }
-  if (propulsionMode.value === 'hohmann') {
-    if (hohmannSpeedFactor.value > 1.02) params.set('spd', hohmannSpeedFactor.value.toFixed(1));
+  if (propulsionMode.value === 'hohmann' && hohmannSpeedFactor.value > 1.02) params.set('spd', hohmannSpeedFactor.value.toFixed(1));
+  if (propulsionMode.value !== 'nbody_maneuver') {
     if (originOrbitAltKm.value !== 200) params.set('oalt', String(originOrbitAltKm.value));
     if (originOrbitEcc.value > 0.01) params.set('oecc', originOrbitEcc.value.toFixed(2));
     if (originBurnAnomalyDeg.value > 0) params.set('onu', String(originBurnAnomalyDeg.value));
+    for (const side of ['departure', 'arrival'] as const) {
+      const orientation = parkingOrientations[side];
+      if (orientation.manual) params.set(side === 'departure' ? 'oplane' : 'tplane', orientation.angles.join(','));
+    }
     if (targetCaptureMode.value !== 'auto') params.set('cap', targetCaptureMode.value);
     if (targetCaptureMode.value !== 'auto' && targetCaptureMode.value !== 'flyby') {
       params.set('talt', String(targetOrbitAltKm.value));
@@ -2420,7 +2722,8 @@ function buildShareUrl(): string {
     if (targetCaptureMode.value === 'elliptical') {
       params.set('tecc', targetOrbitEcc.value.toFixed(2));
     }
-  } else if (propulsionMode.value === 'constant_accel' || propulsionMode.value === 'accel_coast_decel') {
+  }
+  if (propulsionMode.value === 'constant_accel' || propulsionMode.value === 'accel_coast_decel') {
     params.set('acc', customAccelG.value.toFixed(2));
     if (propulsionMode.value === 'accel_coast_decel') params.set('coast', String(coastSpeedKmS.value));
   } else if (propulsionMode.value === 'warp') {
@@ -2459,30 +2762,29 @@ async function copyShareLink() {
 /**
  * Parse shared URL query parameters (works for both ?... and #/?...) and restore the exact route & parameters.
  */
-function applyRouteFromUrl(): boolean {
+function applyRouteFromUrl(query?: string): boolean {
   const hashQIdx = window.location.hash.indexOf('?');
-  const rawQuery =
-    hashQIdx >= 0 ? window.location.hash.slice(hashQIdx + 1) : window.location.search.replace(/^\?/, '');
+  const rawQuery = query ??
+    (hashQIdx >= 0 ? window.location.hash.slice(hashQIdx + 1) : window.location.search.replace(/^\?/, ''));
   if (!rawQuery) return false;
 
   const params = new URLSearchParams(rawQuery);
+  if (params.has('wells')) includeGravityWells.value = params.get('wells') === '1';
+  if (params.has('assist')) enableGravityAssist.value = params.get('assist') === '1';
   if (!params.has('from') && !params.has('to') && !params.has('ship') && !params.has('frame')) {
     return false;
   }
 
-  const fromId = params.get('from');
-  if (fromId && bodiesById.value.has(fromId)) {
-    originId.value = fromId;
-  }
-  const toId = params.get('to');
-  if (toId && bodiesById.value.has(toId)) {
-    destId.value = toId;
-  }
   const availableIds = bodiesById.value;
+  const from = availableIds.get(params.get('from') ?? '');
+  if (from) originId.value = from.id;
+  const to = availableIds.get(params.get('to') ?? '');
+  if (to) destId.value = to.id;
   waypoints.value = params.getAll('via').flatMap((bodyId, index) => {
-    if (!availableIds.has(bodyId)) return [];
+    const body = availableIds.get(bodyId);
+    if (!body) return [];
     const tons = Number(params.get(`fuel${index}`));
-    return [{ bodyId, refuelTons: Number.isFinite(tons) && tons > 0 ? tons : 0 }];
+    return [{ bodyId: body.id, refuelTons: Number.isFinite(tons) && tons > 0 ? tons : 0 }];
   });
   const shipParam = params.get('ship');
   if (shipParam && SHIP_ROSTER.some((s) => s.id === shipParam)) {
@@ -2496,10 +2798,8 @@ function applyRouteFromUrl(): boolean {
   if (frameParam && REFERENCE_FRAMES.some((f) => f.id === frameParam)) {
     referenceFrame.value = frameParam;
   }
-  const forigParam = params.get('forig');
-  if (forigParam && bodiesById.value.has(forigParam)) {
-    customFrameOriginId.value = forigParam;
-  }
+  const frameOrigin = availableIds.get(params.get('forig') ?? '');
+  if (frameOrigin) customFrameOriginId.value = frameOrigin.id;
   if (params.get('view') === '2d') viewMode.value = '2d';
   else if (params.get('view') === '3d') viewMode.value = '3d';
 
@@ -2512,7 +2812,16 @@ function applyRouteFromUrl(): boolean {
   const oecc = Number(params.get('oecc'));
   if (Number.isFinite(oecc) && oecc >= 0 && oecc <= 0.85) originOrbitEcc.value = oecc;
   const onu = Number(params.get('onu'));
-  if (Number.isFinite(onu) && onu >= 0 && onu <= 180) originBurnAnomalyDeg.value = onu;
+  if (Number.isFinite(onu) && onu >= 0 && onu <= 360) originBurnAnomalyDeg.value = onu;
+  if (modeParam && modeParam !== 'nbody_maneuver') {
+    for (const side of ['departure', 'arrival'] as const) {
+      const angles = params.get(side === 'departure' ? 'oplane' : 'tplane')?.split(',').map(Number);
+      const enabled = angles?.length === 4 && angles.every((angle, index) =>
+        Number.isFinite(angle) && angle >= 0 && angle <= (index === 0 ? 180 : 360));
+      parkingOrientations[side].manual = Boolean(enabled);
+      if (enabled) parkingOrientations[side].angles = angles as ParkingOrientation;
+    }
+  }
 
   const cap = params.get('cap');
   if (cap === 'auto' || cap === 'circular' || cap === 'elliptical' || cap === 'aerobrake' || cap === 'flyby') {
@@ -2598,7 +2907,11 @@ function openSearchPlace(body: CelestialBody, showReviews = false) {
   mapRef.value?.flyToBody(body);
 }
 
-function pickSearchEndpoint(target: RoutePointKind, body: CelestialBody) {
+function pickInspectorEndpoint(target: RoutePointKind, body: CelestialBody) {
+  pickSearchEndpoint(target, body, false);
+}
+
+function pickSearchEndpoint(target: RoutePointKind, body: CelestialBody, openPlanner = true) {
   if (target === 'waypoint' && (!canAddWaypoint.value || isLastRouteStop(body))) return;
   if (target === 'origin') setAsOrigin(body);
   else if (target === 'destination') setAsDest(body);
@@ -2610,7 +2923,7 @@ function pickSearchEndpoint(target: RoutePointKind, body: CelestialBody) {
   pickingTarget.value = null;
   searchQuery.value = '';
   searchOpen.value = false;
-  if (compactLayout.value) {
+  if (compactLayout.value && openPlanner) {
     searchInput.value?.blur();
     mobilePlannerOpen.value = true;
   }
@@ -2972,6 +3285,14 @@ const routePresets: RoutePreset[] = [
     coastSpeedKmS: 0.89 * C_KM_S,
   },
   {
+    label: '相对论演示 · 开普勒 186f',
+    originMatch: 'earth',
+    destMatch: 'kepler-186f',
+    shipId: RELATIVITY_DEMO_SHIP.id,
+    mode: 'constant_accel',
+    frame: 'heliocentric_ecliptic',
+  },
+  {
     label: '三体 · 第一舰队',
     originMatch: 'trisolaris',
     destMatch: 'earth',
@@ -3172,8 +3493,8 @@ onMounted(async () => {
         realHyg.push({
           id: `hyg-${t[0]}`,
           name: t[1],
-          zh: t[2] || t[1],
-          aliases: json.aliases?.[t[0]],
+          zh: MULTIPLE_STAR_NAMES[`hyg-${t[0]}`] ?? (t[2] || t[1]),
+          aliases: MULTIPLE_STAR_NAMES[`hyg-${t[0]}`] ? [t[2], ...(json.aliases?.[t[0]] ?? [])] : json.aliases?.[t[0]],
           category: t[9] <= 55 ? 'nearby_star' : 'bright_star',
           note: t[3] || undefined,
           con: t[4] || undefined,
@@ -3214,7 +3535,7 @@ onMounted(async () => {
 
     // Build real confirmed exoplanets & sci-fi movie planets orbiting their host stars!
     updateBootSplash(92, '正在初始化 3D 场景与太阳系历表...');
-    const hostPool = [...hygStars.value, ...deepSpaceBodies.value];
+    const hostPool = [...solarBodies.value, ...hygStars.value, ...deepSpaceBodies.value];
     exoHostLookup = new Map(hostPool.map((b) => [b.id, b]));
     exoplanetBodies.value = buildExoplanetBodies(hostPool, new Date(simEpochMs.value));
 
@@ -3256,6 +3577,7 @@ onMounted(() => {
   updateCompactLayout();
   compactQuery.addEventListener('change', updateCompactLayout);
   document.addEventListener('click', onDocClick);
+  document.addEventListener('keydown', onTimeWarpKey);
 
   // Continuous live Time Warp loop for planetary motion
   let prev = performance.now();
@@ -3280,6 +3602,7 @@ onBeforeUnmount(() => {
   missionRequest?.abort();
   compactQuery?.removeEventListener('change', updateCompactLayout);
   document.removeEventListener('click', onDocClick);
+  document.removeEventListener('keydown', onTimeWarpKey);
   cancelAnimationFrame(simClockRaf);
   stopNavigation();
 });
@@ -4254,16 +4577,53 @@ watch(
   margin-bottom: 6px;
 }
 
-.progress-bar {
-  height: 6px;
-  background: #e5e7eb;
-  border-radius: 999px;
-  overflow: hidden;
-}
+.nav-timeline {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
 
-.progress-fill {
-  height: 100%;
-  background: #1677ff;
+  &::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(to right, #1677ff var(--progress), #e5e7eb var(--progress));
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: #1677ff;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px #1677ff;
+  }
+
+  &::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #e5e7eb;
+  }
+
+  &::-moz-range-progress {
+    height: 6px;
+    border-radius: 999px;
+    background: #1677ff;
+  }
+
+  &::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #1677ff;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px #1677ff;
+  }
 }
 
 .metric-grid {
@@ -4654,32 +5014,6 @@ watch(
   .tw-date { min-height: 44px; }
 }
 
-.tw-speeds {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.tw-chip {
-  border: none;
-  background: transparent;
-  color: #6b7280;
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  cursor: pointer;
-
-  &:hover {
-    background: #f3f4f6;
-    color: #111827;
-  }
-
-  &.active {
-    background: #1677ff;
-    color: #ffffff;
-    font-weight: 600;
-  }
-}
-
 .scale-readout {
   display: inline-flex;
   align-items: center;
@@ -5018,6 +5352,30 @@ watch(
   margin-top: 10px;
 }
 
+.insp-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 34px;
+  }
+
+  button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  @media (pointer: coarse), (max-width: 820px) {
+    button { min-height: 44px; }
+  }
+}
+
 /* ==================== KSP-STYLE RIGHT-CLICK CONTEXT MENU ==================== */
 .ksp-context-menu {
   position: fixed;
@@ -5314,25 +5672,14 @@ watch(
     }
   }
 
-  .tw-speeds,
   .status-meta,
   .status-sep {
     display: none;
   }
 
-  .tw-btn,
-  .tw-select {
+  .tw-btn {
     min-height: 44px;
     min-width: 44px;
-  }
-
-  .tw-select {
-    max-width: 88px;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    background: #f8fafc;
-    padding: 0 2px;
-    font: inherit;
   }
 
   .inspector-card {

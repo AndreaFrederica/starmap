@@ -93,6 +93,7 @@ export function formatSpeed(kmS: number, beta?: number): string {
   const b = beta ?? kmS / 299_792.458;
   if (b >= 1000) return `${(b / 1000).toFixed(2)}k c`;
   if (b >= 1.05) return `${b.toFixed(1)} c`;
+  if (b >= 0.999 && b < 1) return `${Number((b * 100).toFixed(5)) < 100 ? (b * 100).toFixed(5) : '<100'}% c`;
   if (b >= 0.01) return `${(b * 100).toFixed(2)}% c`;
   return `${kmS.toFixed(1)} km/s`;
 }

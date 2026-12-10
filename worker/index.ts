@@ -7,6 +7,7 @@ import {
   type RateLimit,
 } from './accounts';
 import { CORS_HEADERS, jsonResponse } from './http';
+import { handleCloudCatalog } from './cloudCatalog';
 
 interface D1Result<T = Record<string, unknown>> {
   results: T[];
@@ -91,6 +92,14 @@ export default {
           const origin = request.headers.get('Origin');
           if (origin && origin !== url.origin)
             return jsonResponse({ error: '账号操作需要同源请求' }, 403);
+        }
+
+        if (url.pathname === '/api/cloud-catalog') {
+          if (session && request.method === 'POST' &&
+            !(await env.GUEST_WRITE_LIMIT.limit({ key: `cloud-catalog:${session.account_id}` })).success) {
+            return tooManyRequests('云端星表写入过于频繁，请稍后再试');
+          }
+          return await handleCloudCatalog(request, url, env.DB, session?.account_id);
         }
 
         // GET /api/rankings?tab=hot|likes|views&limit=15

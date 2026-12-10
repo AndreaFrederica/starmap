@@ -24,6 +24,7 @@ export interface CelestialBody {
   name: string;
   zh: string;
   aliases?: readonly string[] | undefined;
+  fiction?: { work: string; source: string; kind: 'system' | 'world' } | undefined;
   messier?: {
     number: number;
     type: string;
@@ -189,6 +190,7 @@ export interface ShipSpec {
 }
 
 export interface WormholeLink {
+  kind?: 'wormhole' | 'hyperlane';
   id: string;
   name: string;
   zh: string;
@@ -241,9 +243,19 @@ export interface LocalOrbitConic {
   isFlyby: boolean;
   isDeparture: boolean;
   periAngleRad: number;
+  /** ICRS radial and tangential unit vectors at periapsis. */
+  basis?: [radial: Vec3, tangential: Vec3];
+  /** Endpoint context for a propulsion model without a local insertion solution. */
+  reference?: boolean;
+  osculating?: boolean;
+  transferArcKm?: Vec3[];
+  epochOffsetSec?: number;
+  centerLy?: Vec3;
   /** True anomaly (deg) on departure orbit where transfer burn occurs (0 = Pe, 180 = Ap) */
   burnAnomalyDeg?: number;
 }
+
+export type ParkingOrientation = [inclinationDeg: number, ascendingNodeDeg: number, periapsisDeg: number, anomalyDeg: number];
 
 export interface RoutePlan {
   id: string;
@@ -254,6 +266,9 @@ export interface RoutePlan {
   launchEpochMs?: number;
   /** Recorded spacecraft ephemeris displayed for historical playback. */
   historical?: boolean;
+  encounterOrbits?: LocalOrbitConic[];
+  /** Body relative to which speeds on a Lambert transfer are measured. */
+  speedReferenceBodyId?: string;
   legs?: Array<{
     origin: CelestialBody;
     destination: CelestialBody;
@@ -261,6 +276,7 @@ export interface RoutePlan {
     endSec: number;
     firstStep: number;
     stepCount: number;
+    speedReferenceBodyId?: string;
   }>;
   itineraryFuel?: {
     suppliedTons: number;

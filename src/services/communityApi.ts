@@ -1,3 +1,5 @@
+import type { CatalogDraft, CloudEntry, CloudQuota } from '@/data/cloudCatalog';
+
 export interface BodyComment {
   id: number;
   body_id: string;
@@ -29,6 +31,26 @@ export interface CommunityAccount {
 async function apiError(res: Response): Promise<Error> {
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   return new Error(data.error || `HTTP ${res.status}`);
+}
+
+export async function fetchCloudCatalog(page: number, mine: boolean) {
+  const res = await fetch(`/api/cloud-catalog?page=${page}&mine=${mine ? 1 : 0}`);
+  if (!res.ok) throw await apiError(res);
+  return (await res.json()) as { entries: CloudEntry[]; more: boolean; quota: CloudQuota | null };
+}
+
+export async function fetchCloudEntry(id: string) {
+  const res = await fetch(`/api/cloud-catalog?id=${encodeURIComponent(id)}`);
+  if (!res.ok) throw await apiError(res);
+  return ((await res.json()) as { entry: CloudEntry }).entry;
+}
+
+export async function writeCloudEntry(payload: { action: 'save'; id?: string; draft: CatalogDraft } | { action: 'delete'; id: string }) {
+  const res = await fetch('/api/cloud-catalog', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await apiError(res);
+  return (await res.json()) as { entry?: CloudEntry };
 }
 
 export async function requestAccount(

@@ -13,6 +13,7 @@ export interface AccountEnv {
 
 interface Session {
   id: string;
+  account_id: string;
   username: string;
 }
 
@@ -110,7 +111,7 @@ export async function getSession(request: Request, env: AccountEnv): Promise<Ses
   );
   if (!valid) return null;
   return env.DB.prepare(
-    `SELECT s.id, a.username FROM account_sessions s JOIN accounts a ON a.id = s.account_id
+    `SELECT s.id, s.account_id, a.username FROM account_sessions s JOIN accounts a ON a.id = s.account_id
      WHERE s.id = ? AND s.expires_at > ?`,
   )
     .bind(id, Date.now())

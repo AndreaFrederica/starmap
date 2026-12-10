@@ -52,6 +52,11 @@ const REAL_TEXTURE_MAP: Record<string, string> = {
   milkyway: '/textures/milkyway.jpg',
 };
 
+const MOON_SURFACE_MAPS = new Set([
+  'ariel', 'deimos', 'europa', 'ganymede', 'io', 'miranda', 'oberon',
+  'phobos', 'titan', 'titania', 'triton', 'umbriel',
+]);
+
 /**
  * Load a real 2K NASA / Solar System Scope equirectangular texture from /textures/,
  * falling back cleanly to procedural generation for minor bodies (Ceres/Pluto).
@@ -63,7 +68,7 @@ export function loadRealTexture(
   const cacheKey = `real-${key}`;
   if (textureCache.has(cacheKey)) return textureCache.get(cacheKey)!;
 
-  const url = REAL_TEXTURE_MAP[key];
+  const url = MOON_SURFACE_MAPS.has(key) ? `/textures/moons/${key}.webp` : REAL_TEXTURE_MAP[key];
   if (!url && fallbackFn) {
     const fb = fallbackFn();
     textureCache.set(cacheKey, fb);

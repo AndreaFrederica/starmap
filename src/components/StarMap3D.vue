@@ -132,7 +132,7 @@
             <strong>T + {{ curveHover.tPlusStr }}</strong>
           </div>
           <div class="ct-row">
-            <span>瞬时速度</span>
+            <span>{{ curveHover.speedLabel }}</span>
             <strong class="ct-blue">{{ curveHover.speedStr }}</strong>
           </div>
           <div class="ct-row">
@@ -238,6 +238,7 @@ import type { BodyCatalog } from '@/data/bodyCatalog';
 import { LOCAL_GALAXY_MAX_LY } from '@/data/galaxies';
 import { ANDROMEDA_DISK, TRIANGULUM_DISK } from '@/data/galaxyDisks';
 import { buildAndromedaStellarModel } from '@/rendering/galaxyModel';
+import { aberrationGlsl, CockpitAberration, dopplerColorGlsl } from '@/rendering/relativisticView';
 import { bodyOrientationIcrs } from '@/data/bodyOrientation';
 import { formatDistanceLy, formatDurationSec, formatSpeed } from '@/physics/format';
 import { sampleRouteAtProgress } from '@/physics/trajectory';
@@ -403,6 +404,7 @@ interface CurveHoverInfo {
   tPlusStr: string;
   dateStr: string;
   speedStr: string;
+  speedLabel: string;
   destName: string;
   distDestStr: string;
   distSunStr: string;
@@ -496,7 +498,7 @@ let starPoints: THREE.Points | null = null;
 let starPositionsAttr: THREE.BufferAttribute | null = null;
 let starfieldMat: THREE.ShaderMaterial | null = null;
 let starFrameCache: Vec3[] = []; // Cached stars in active reference frame (ly)
-let smoothedBeta = 0;
+const cockpitAberration = new CockpitAberration();
 
 // Solar System true 1:1 meshes
 interface PlanetRenderNode {
@@ -559,12 +561,14 @@ let depOrbitLine: THREE.Line | null = null;
 let depHyperbolaLine: THREE.Line | null = null;
 let arrOrbitLine: THREE.Line | null = null;
 let arrHyperbolaLine: THREE.Line | null = null;
+const waypointOrbitLines: THREE.Line[] = [];
 let activeConicPeApPoints: Array<{
   id: string;
   kind: 'pe' | 'ap' | 'flyby' | 'dep';
   badge: string;
   label: string;
   posLy: Vec3;
+  epochMs: number;
 }> = [];
 const exoOrbitsGroup = new THREE.Group();
 const exoOrbitLines = new Map<string, THREE.Line>();
@@ -954,6 +958,7 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
     const positions = geometry.getAttribute('position');
     for (let i = 0; i < geometry.drawRange.count; i++) {
       tmp.fromBufferAttribute(positions, i).applyMatrix4(catalogGalaxyPoints.matrixWorld);
+      cockpitAberration.observe(tmp, camera);
       if (!frustum.containsPoint(tmp)) continue;
       tmp.project(camera);
       const dx = (tmp.x * 0.5 + 0.5) * w - mx;
@@ -971,6 +976,7 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
   if (props.showSolarModels && camDistLy < 2) {
     for (const body of props.catalog.solarBodies) {
       icrsToScene(body.posLy, unitLy, tmp);
+      cockpitAberration.observe(tmp, camera);
       if (!frustum.containsPoint(tmp)) continue;
       tmp.project(camera);
       if (tmp.z < -1 || tmp.z > 1) continue;
@@ -994,6 +1000,7 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
       );
       if (distToTarget > camDistLy * 4) continue;
       icrsToScene(body.posLy, unitLy, tmp);
+      cockpitAberration.observe(tmp, camera);
       if (!frustum.containsPoint(tmp)) continue;
       tmp.project(camera);
       if (tmp.z < -1 || tmp.z > 1) continue;
@@ -1012,7 +1019,8 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
     if (!bodyLayerVisible(body)) continue;
     icrsToScene(body.posLy, unitLy, tmp);
     const len = tmp.length();
-    if (len > 36000) tmp.multiplyScalar(32000 / len);
+    if (len > 35000) tmp.multiplyScalar(32000 / len);
+    cockpitAberration.observe(tmp, camera);
     if (!frustum.containsPoint(tmp)) continue;
     tmp.project(camera);
     if (tmp.z < -1 || tmp.z > 1) continue;
@@ -1033,7 +1041,8 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
     if (!f) continue;
     frameLyToScene(f, unitLy, tmp);
     const len = tmp.length();
-    if (len > 36000) tmp.multiplyScalar(32000 / len);
+    if (len > 35000) tmp.multiplyScalar(32000 / len);
+    cockpitAberration.observe(tmp, camera);
     if (!frustum.containsPoint(tmp)) continue;
     tmp.project(camera);
     if (tmp.z < -1 || tmp.z > 1) continue;
@@ -1108,7 +1117,7 @@ function flyToBody(body: CelestialBody) {
   } else {
     const stellarDistance = (estimateBodyRadiusKm(body) / LY_IN_KM) * 6.2;
     let systemDistance = 0;
-    if (body.category === 'exoplanet_host') {
+    if (body.category === 'exoplanet_host' || props.catalog.fictionByBody.has(body.id)) {
       for (const planet of props.catalog.exoplanets) {
         const orbit = planet.orbit;
         if (orbit?.parentId === body.id) {
@@ -1119,6 +1128,17 @@ function flyToBody(body: CelestialBody) {
     }
     desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, stellarDistance, systemDistance);
   }
+}
+
+function flyToMultipleStars(members: CelestialBody[]) {
+  const center = new THREE.Vector3();
+  const bounds = new THREE.Box3();
+  for (const body of members) bounds.expandByPoint(new THREE.Vector3(...body.posLy));
+  bounds.getCenter(center);
+  lockedBody = null;
+  lockSettled = false;
+  desiredTargetIcrsLy = [center.x, center.y, center.z];
+  desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, 2.25 * bounds.getSize(new THREE.Vector3()).length());
 }
 
 function focusCameraOnRoute(zoomMultiplier = 1.0) {
@@ -1223,6 +1243,25 @@ function focusHistoricalPosition(position: Vec3, distanceAU = 0.012, centerId?: 
   desiredCamDistLy = distanceAU * AU_IN_LY;
 }
 
+function focusEncounterOrbit(spec: NonNullable<RoutePlan['encounterOrbits']>[number]) {
+  const route = props.activeRoute;
+  const body = props.catalog.byId.get(spec.bodyId);
+  if (!route || !body) return;
+  const epochMs = (route.launchEpochMs ?? props.simEpochMs) +
+    (spec.epochOffsetSec ?? (spec.isDeparture ? 0 : route.coordTimeSec)) * 1000;
+  const center = spec.centerLy ?? (isSolarSystemEphemerisBody(body.id) ? getSolarBodyPosAtMs(body.id, epochMs) : body.posLy);
+  const peri = spec.bodyRadiusKm + spec.periAltKm;
+  const apo = spec.isFlyby ? peri * 6 : peri * (1 + spec.ecc) / (1 - spec.ecc);
+  const wanted = new THREE.Vector3(...icrsToFrameLy(center, epochMs));
+  const current = new THREE.Vector3(...icrsToFrameLy(center, props.simEpochMs));
+  const delta = wanted.sub(current);
+  const zero = new THREE.Vector3(...icrsToFrameLy([0, 0, 0], props.simEpochMs));
+  const projectAxis = (axis: Vec3) => new THREE.Vector3(...icrsToFrameLy(axis, props.simEpochMs)).sub(zero).dot(delta);
+  const equivalentCenter: Vec3 = [center[0] + projectAxis([1, 0, 0]),
+    center[1] + projectAxis([0, 1, 0]), center[2] + projectAxis([0, 0, 1])];
+  focusHistoricalPosition(equivalentCenter, Math.max(apo * 4, peri * 6) / (AU_IN_LY * LY_IN_KM));
+}
+
 function focusSpacecraft() {
   const route = props.activeRoute;
   if (!props.isNavigating || !route || route.pointsLy.length < 2) return;
@@ -1238,8 +1277,10 @@ function focusSpacecraft() {
 defineExpose({
   focusSpacecraft,
   focusHistoricalPosition,
+  focusEncounterOrbit,
   focusCameraOnRoute,
   flyToBody,
+  flyToMultipleStars,
   jumpToDistanceLy,
   zoomByFactor,
   recenterCamera: focusCameraOnRoute,
@@ -1258,6 +1299,7 @@ function buildSkybox() {
     color: new THREE.Color('#b8c7e0'),
   });
   skyboxMesh = new THREE.Mesh(geom, mat);
+  cockpitAberration.attachSky(mat);
   scene.add(skyboxMesh);
 }
 
@@ -1440,9 +1482,11 @@ function buildSolarSystemNodes() {
         }),
       );
       orbitsGroup.add(orbitLine);
+      cockpitAberration.attach(orbitLine);
     }
 
     solarRootGroup.add(group);
+    cockpitAberration.attach(group);
     planetNodes.push({
       body,
       radiusKm,
@@ -1510,9 +1554,7 @@ function rebuildStarCatalogBuffers() {
     uniforms: {
       pointTexture: { value: getCrispStarTexture() },
       pixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
-      uBeta: { value: 0.0 },
-      uShipPos: { value: new THREE.Vector3(0, 0, 0) },
-      uShipDir: { value: new THREE.Vector3(1, 0, 0) },
+      uAberrationBeta: cockpitAberration.beta,
       uFrameOrigin: { value: new THREE.Vector3() },
       uFrameScale: { value: 0 },
       uSizeScale: { value: props.starSizeScale },
@@ -1523,15 +1565,14 @@ function rebuildStarCatalogBuffers() {
       uExposure: { value: 0.85 + props.starBrightnessGain * 0.25 },
     },
     vertexShader: `
+      ${aberrationGlsl}
+      ${dopplerColorGlsl}
       attribute float size;
       attribute float aHdrLum;
       varying vec3 vColor;
       varying float vBoost;
       varying float vHdrLum;
       uniform float pixelRatio;
-      uniform float uBeta;
-      uniform vec3 uShipPos;
-      uniform vec3 uShipDir;
       uniform vec3 uFrameOrigin;
       uniform float uFrameScale;
       uniform float uSizeScale;
@@ -1543,39 +1584,13 @@ function rebuildStarCatalogBuffers() {
           float radiusSquared = dot(pos, pos);
           if (radiusSquared > 1225000000.0) pos *= 32000.0 * inversesqrt(radiusSquared);
         }
-        vec3 col = color;
-        float boost = 1.0;
-
-        if (uBeta > 0.005) {
-          vec3 rel = pos - uShipPos;
-          float d = length(rel);
-          if (d > 0.0001) {
-            float para = dot(rel, uShipDir);
-            vec3 perp = rel - para * uShipDir;
-            float cosTheta = clamp(para / d, -0.9999, 0.9999);
-            float gamma = inversesqrt(max(0.002, 1.0 - uBeta * uBeta));
-
-            float cosPrime = clamp((cosTheta + uBeta) / (1.0 + uBeta * cosTheta), -1.0, 1.0);
-            float sinPrime = sqrt(max(0.0, 1.0 - cosPrime * cosPrime));
-            float perpLen = length(perp);
-            vec3 perpDir = perpLen > 0.0001 ? (perp / perpLen) : vec3(0.0, 1.0, 0.0);
-            pos = uShipPos + (uShipDir * cosPrime + perpDir * sinPrime) * d;
-
-            float doppler = gamma * (1.0 + uBeta * cosTheta);
-            float logD = log(max(0.05, doppler));
-            if (logD > 0.0) {
-              col = mix(col, vec3(0.58, 0.86, 1.0), clamp(logD * 0.45, 0.0, 0.82));
-            } else {
-              col = mix(col, vec3(1.0, 0.25, 0.08), clamp(-logD * 0.52, 0.0, 0.85));
-            }
-            boost = clamp(pow(doppler, 0.3), 0.42, 2.0);
-          }
-        }
-
-        vColor = col;
+        float doppler;
+        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+        mvPosition.xyz = aberrateRay(mvPosition.xyz, uAberrationBeta, doppler);
+        float boost = clamp(pow(doppler, 0.3), 0.42, 2.0);
+        vColor = dopplerColor(color, doppler);
         vBoost = boost;
         vHdrLum = aHdrLum;
-        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
         float dist = max(12.0, -mvPosition.z);
         // Subtle distance attenuation while keeping skybox stars crisp pinpoint dots
         float scaleFactor = mix(1.0, clamp(160.0 / dist, 0.65, 2.1), step(dist, 28000.0));
@@ -1763,6 +1778,7 @@ function buildGalaxyCloudsOnce() {
   });
   milkyWayPoints = new THREE.Points(geom, milkyWayMat);
   milkyWayPoints.matrixAutoUpdate = false;
+  cockpitAberration.attach(milkyWayPoints);
   scene.add(milkyWayPoints);
 
   const m31 = props.catalog.deepSpaceBodies.find((b) => b.id === 'andromeda');
@@ -1803,6 +1819,7 @@ function buildGalaxyCloudsOnce() {
       }),
     );
     points.matrixAutoUpdate = false;
+    cockpitAberration.attach(points);
     galaxyClouds.push({ id: body.id, center: body.posLy, radiusLy, points, ...(basis && { basis }) });
     galaxyCloudGroup.add(points);
   };
@@ -1938,6 +1955,7 @@ function rebuildCatalogGalaxyPoints() {
     depthWrite: false,
   }));
   catalogGalaxyPoints.matrixAutoUpdate = false;
+  cockpitAberration.attach(catalogGalaxyPoints);
   scene.add(catalogGalaxyPoints);
 }
 
@@ -1984,7 +2002,7 @@ function updateSolarSystemFrame(unitLy: number): { visible: number; culled: numb
     const pxDiameter = (2 * rScene / distToCam) * pxPerRad;
 
     sphereBound.set(tmpPos, Math.max(rScene * 2.5, 0.2));
-    const inFrustum = frustum.intersectsSphere(sphereBound);
+    const inFrustum = cockpitAberration.beta.value > 0 || frustum.intersectsSphere(sphereBound);
 
     // True 1:1 LOD culling: only draw 3D textured sphere if in frustum AND >= 1.8px wide!
     if (props.showSolarModels && inFrustum && pxDiameter >= 1.8) {
@@ -2019,7 +2037,7 @@ function updateSolarSystemFrame(unitLy: number): { visible: number; culled: numb
         sphereBound.set(tmpPos, sceneRadius);
         node.orbitLine.visible =
           (sceneRadius / Math.max(0.001, centerDistance)) * pxPerRad >= 3 &&
-          frustum.intersectsSphere(sphereBound);
+          (cockpitAberration.beta.value > 0 || frustum.intersectsSphere(sphereBound));
         if (!node.orbitLine.visible) continue;
       } else if (!showOrbitRange) {
         node.orbitLine.visible = false;
@@ -2249,6 +2267,7 @@ function getOrCreateDynamicBodyModel(body: CelestialBody): DynamicBodyRenderEntr
   }
 
   dynamicBodiesGroup.add(group);
+  cockpitAberration.attach(group);
   const entry: DynamicBodyRenderEntry = {
     group,
     sphere,
@@ -2317,7 +2336,7 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
 
   for (const body of candidates) {
     if (!bodyLayerVisible(body)) continue;
-    if (body.id === 'sol' || body.orbit?.parentId === 'sol' || body.orbit?.parentId === 'earth') continue;
+    if (isSolarSystemEphemerisBody(body.id)) continue;
     if (
       body.category === 'local_group' ||
       body.category === 'scifi_galaxy' ||
@@ -2343,7 +2362,7 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
     const pxDiameter = ((2 * rScene) / distToCam) * pxPerRad;
 
     sphereBound.set(tmpPos, Math.max(rScene * 4.0, 0.25));
-    if (pxDiameter >= 1.8 && frustum.intersectsSphere(sphereBound)) {
+    if (pxDiameter >= 1.8 && (cockpitAberration.beta.value > 0 || frustum.intersectsSphere(sphereBound))) {
       const model = getOrCreateDynamicBodyModel(body);
       model.group.visible = true;
       model.group.position.copy(tmpPos);
@@ -2360,7 +2379,7 @@ function updateAndromedaImage(unitLy: number) {
   if (!andromedaImage || !camera) return;
   andromedaImage.visible = false;
   const body = lockedBody ?? props.selectedBody;
-  if (!props.showObservationImages || !props.showGalaxyLayer || cockpitActive.value || body?.id !== 'andromeda') return;
+  if (!props.showObservationImages || !props.showGalaxyLayer || body?.id !== 'andromeda') return;
   const imageUrl = ANDROMEDA_DISK.textureUrl;
   if (camDistLy > ANDROMEDA_DISK.imageWidthLy * 12) return;
 
@@ -2607,6 +2626,7 @@ function updateGalacticAndHaloOrbits(unitLy: number) {
  * Rebuild crisp hairline trajectory, selected-body Principia orbit, & wormholes relative to current floating origin
  */
 function updateDynamicVectors(unitLy: number) {
+  let showLocalTransfer = false;
   // 1. Crisp Hairline Route Line (Principia timestamped frame transform!)
   if (activeRouteLine && activeRouteCurvePtsLy.length >= 2) {
     const attr = activeRouteLine.geometry.attributes.position as THREE.BufferAttribute;
@@ -2846,6 +2866,8 @@ function updateDynamicVectors(unitLy: number) {
     const showPark =
       props.activeRoute?.mode === 'nbody_maneuver' &&
       !props.activeRoute.historical &&
+      !props.activeRoute.patchedConics?.departure &&
+      props.showOrbits &&
       Boolean(props.origin) &&
       camDistLy < 0.005;
     parkingOrbitLine.visible = showPark;
@@ -2883,8 +2905,10 @@ function updateDynamicVectors(unitLy: number) {
   if (arrOrbitLine) arrOrbitLine.visible = false;
   if (arrHyperbolaLine) arrHyperbolaLine.visible = false;
 
-  const conics = props.activeRoute?.patchedConics;
-  if (conics && props.showOrbits) {
+  const route = props.activeRoute;
+  const conics = route?.patchedConics;
+  for (const line of waypointOrbitLines) line.visible = false;
+  if (route && props.showOrbits && (conics || route.encounterOrbits?.length)) {
     const fmtAlt = (altKm: number) =>
       altKm >= 1_000_000
         ? `${(altKm / 1_000_000).toFixed(2)}M km`
@@ -2896,24 +2920,49 @@ function updateDynamicVectors(unitLy: number) {
       spec: NonNullable<NonNullable<RoutePlan['patchedConics']>['departure']>,
       ellipseLine: THREE.Line | null,
       hyperLine: THREE.Line | null,
+      markerPrefix = spec.isDeparture ? 'dep' : 'arr',
     ) => {
-      const centerIcrs = getSolarBodyPosAtMs(spec.bodyId, props.simEpochMs);
-      const rPeriKm = spec.bodyRadiusKm + Math.max(5, spec.periAltKm);
+      const body = props.catalog.byId.get(spec.bodyId);
+      if (!body) return;
+      const epochMs = (route.launchEpochMs ?? props.simEpochMs) + (spec.epochOffsetSec ?? (spec.isDeparture ? 0 : route.coordTimeSec)) * 1000;
+      const centerIcrs = spec.centerLy ?? (isSolarSystemEphemerisBody(spec.bodyId)
+        ? getSolarBodyPosAtMs(spec.bodyId, epochMs)
+        : body.posLy);
+      const rPeriKm = spec.bodyRadiusKm + spec.periAltKm;
       const rApoKm = spec.isFlyby
         ? rPeriKm * 6
-        : (rPeriKm * (1 + spec.ecc)) / Math.max(0.04, 1 - spec.ecc);
+        : (rPeriKm * (1 + spec.ecc)) / (1 - spec.ecc);
       const maxSpanLy = Math.max(rApoKm, rPeriKm * 4) / LY_IN_KM;
-      const distToCamTarget = Math.hypot(
-        centerIcrs[0] - targetIcrsLy[0],
-        centerIcrs[1] - targetIcrsLy[1],
-        centerIcrs[2] - targetIcrsLy[2],
-      );
+      const frameCenter = icrsToFrameLy(centerIcrs, epochMs);
+      const distToCamTarget = Math.hypot(frameCenter[0] - targetFrameLy[0], frameCenter[1] - targetFrameLy[1], frameCenter[2] - targetFrameLy[2]);
       if (camDistLy > Math.max(maxSpanLy * 28, 0.004) || distToCamTarget > camDistLy * 4.5) {
         return;
+      }
+      // At body scale, the center-to-center Lambert arc is superseded by the local conic.
+      if (route.mode === 'hohmann' && !spec.reference && spec.vInfKmS > 1e-8 &&
+        distToCamTarget < camDistLy * 1.25 && camDistLy <= maxSpanLy * 8) {
+        showLocalTransfer = true;
       }
 
       const tmp = new THREE.Vector3();
       const omega = spec.periAngleRad;
+      if (!spec.isDeparture) activeConicPeApPoints.push({
+        id: `${markerPrefix}-center`,
+        kind: 'ap',
+        badge: '◉',
+        label: `${spec.bodyZh} · ${spec.isFlyby ? '预计飞掠位置' : '预计抵达位置'}`,
+        posLy: centerIcrs,
+        epochMs,
+      });
+      const relativePoint = (radiusLy: number, anomaly: number): Vec3 => {
+        if (!spec.basis) {
+          return eclipticToEquatorial([radiusLy * Math.cos(omega + anomaly), radiusLy * Math.sin(omega + anomaly), 0]);
+        }
+        const [radial, tangent] = spec.basis;
+        const r = radiusLy * Math.cos(anomaly);
+        const t = radiusLy * Math.sin(anomaly);
+        return [r * radial[0] + t * tangent[0], r * radial[1] + t * tangent[1], r * radial[2] + t * tangent[2]];
+      };
       const pEllKm = rPeriKm * (1 + spec.ecc);
 
       // Draw Parking / Target Capture Ellipse
@@ -2925,12 +2974,12 @@ function updateDynamicVectors(unitLy: number) {
           const nu = (i / CONIC_ELLIPSE_SAMPLES) * Math.PI * 2;
           const rKm = pEllKm / (1 + spec.ecc * Math.cos(nu));
           const rLy = rKm / LY_IN_KM;
-          const ang = omega + nu;
-          const relEq = eclipticToEquatorial([rLy * Math.cos(ang), rLy * Math.sin(ang), 0]);
+          const relEq = relativePoint(rLy, nu);
           icrsToScene(
             [centerIcrs[0] + relEq[0], centerIcrs[1] + relEq[1], centerIcrs[2] + relEq[2]],
             unitLy,
             tmp,
+            epochMs,
           );
           dst[i * 3] = tmp.x;
           dst[i * 3 + 1] = tmp.y;
@@ -2945,27 +2994,37 @@ function updateDynamicVectors(unitLy: number) {
       const isLocalMoonRoute =
         props.activeRoute?.destination.orbit?.parentId === props.activeRoute?.origin.id ||
         props.activeRoute?.origin.orbit?.parentId === props.activeRoute?.destination.id;
-      const burnNuRad = spec.isDeparture ? ((spec.burnAnomalyDeg ?? 0) * Math.PI) / 180 : 0;
-      const rBurnKm = pEllKm / Math.max(0.08, 1 + spec.ecc * Math.cos(burnNuRad));
-      const burnAng = omega + burnNuRad;
+      const burnNuRad = ((spec.burnAnomalyDeg ?? 0) * Math.PI) / 180;
+      const rBurnKm = pEllKm / (1 + spec.ecc * Math.cos(burnNuRad));
 
-      if (hyperLine && spec.vInfKmS > 0.05 && !(spec.isDeparture && isLocalMoonRoute)) {
+      if (hyperLine && spec.transferArcKm) {
+        hyperLine.visible = true;
+        (hyperLine.material as THREE.LineBasicMaterial).color.set(spec.isDeparture ? '#fb923c' : spec.isFlyby ? '#c084fc' : '#f59e0b');
+        const attr = hyperLine.geometry.attributes.position as THREE.BufferAttribute;
+        for (const [index, point] of spec.transferArcKm.entries()) {
+          icrsToScene([centerIcrs[0] + point[0] / LY_IN_KM, centerIcrs[1] + point[1] / LY_IN_KM,
+            centerIcrs[2] + point[2] / LY_IN_KM], unitLy, tmp, epochMs);
+          attr.setXYZ(index, tmp.x, tmp.y, tmp.z);
+        }
+        hyperLine.geometry.setDrawRange(0, spec.transferArcKm.length);
+        attr.needsUpdate = true;
+      } else if (hyperLine && !spec.reference && spec.vInfKmS > 1e-8 && !(spec.isDeparture && isLocalMoonRoute && !spec.basis)) {
         hyperLine.visible = true;
         const mat = hyperLine.material as THREE.LineBasicMaterial;
         mat.color.set(spec.isDeparture ? '#fb923c' : spec.isFlyby ? '#c084fc' : '#f59e0b');
         const rAnchorKm = spec.isDeparture ? rBurnKm : rPeriKm;
-        const angAnchor = spec.isDeparture ? burnAng : omega;
-        const eHyp = Math.max(1.08, 1 + (rAnchorKm * spec.vInfKmS * spec.vInfKmS) / Math.max(1, spec.muKm3S2));
+        const angAnchor = spec.isDeparture ? burnNuRad : 0;
+        const eHyp = 1 + (rAnchorKm * spec.vInfKmS * spec.vInfKmS) / spec.muKm3S2;
         const pHypKm = rAnchorKm * (1 + eHyp);
         const nuAsym = Math.acos(-1 / eHyp);
         const rMaxKm = Math.min(
           rAnchorKm * 45,
           Math.max(rApoKm * 1.45, spec.bodyRadiusKm * 32, rAnchorKm * 7),
         );
-        const cosNuMax = Math.max(-1 / eHyp + 0.03, (pHypKm / rMaxKm - 1) / eHyp);
-        const nuMax = Math.min(nuAsym - 0.12, Math.acos(Math.max(-0.98, Math.min(0.98, cosNuMax))));
+        const cosNuMax = (pHypKm / rMaxKm - 1) / eHyp;
+        const nuMax = Math.min(nuAsym - 1e-5, Math.acos(Math.max(-1, Math.min(1, cosNuMax))));
         const nuStart = spec.isDeparture ? 0 : -nuMax;
-        const nuEnd = spec.isDeparture ? nuMax : spec.isFlyby ? nuMax : nuMax * 0.45;
+        const nuEnd = spec.isDeparture || spec.isFlyby ? nuMax : 0;
 
         const attr = hyperLine.geometry.attributes.position as THREE.BufferAttribute;
         const dst = attr.array as Float32Array;
@@ -2974,83 +3033,101 @@ function updateDynamicVectors(unitLy: number) {
           const nu = nuStart + f * (nuEnd - nuStart);
           const rKm = pHypKm / Math.max(0.05, 1 + eHyp * Math.cos(nu));
           const rLy = rKm / LY_IN_KM;
-          const ang = angAnchor + nu;
-          const relEq = eclipticToEquatorial([rLy * Math.cos(ang), rLy * Math.sin(ang), 0]);
+          const relEq = relativePoint(rLy, angAnchor + nu);
           icrsToScene(
             [centerIcrs[0] + relEq[0], centerIcrs[1] + relEq[1], centerIcrs[2] + relEq[2]],
             unitLy,
             tmp,
+            epochMs,
           );
           dst[i * 3] = tmp.x;
           dst[i * 3 + 1] = tmp.y;
           dst[i * 3 + 2] = tmp.z;
         }
         attr.needsUpdate = true;
+        hyperLine.geometry.setDrawRange(0, CONIC_HYPER_SAMPLES + 1);
         hyperLine.geometry.computeBoundingSphere();
       }
 
       // Compute exact Pe, Burn Point (when ν > 0), & Ap 3D marker positions for KSP floating badges
 
-      const peRel = eclipticToEquatorial([
-        (rPeriKm / LY_IN_KM) * Math.cos(omega),
-        (rPeriKm / LY_IN_KM) * Math.sin(omega),
-        0,
-      ]);
-      if (spec.isDeparture && burnNuRad > 0.02) {
+      const peRel = relativePoint(rPeriKm / LY_IN_KM, 0);
+      if (spec.reference) {
+        if (!spec.isFlyby) activeConicPeApPoints.push({
+          id: `${markerPrefix}-reference`,
+          kind: spec.isDeparture ? 'dep' : 'pe',
+          badge: '○',
+          epochMs,
+          label: `${spec.isDeparture ? '出发' : '抵达'}参考轨道 · ${fmtAlt(spec.periAltKm)}`,
+          posLy: [centerIcrs[0] + peRel[0], centerIcrs[1] + peRel[1], centerIcrs[2] + peRel[2]],
+        });
+        return;
+      }
+      if (!spec.isFlyby && Math.abs(Math.sin(burnNuRad / 2)) > 0.01) {
         // Show separate Pe badge AND Ignition node badge at true anomaly ν!
         activeConicPeApPoints.push({
-          id: 'dep-pe',
+          id: `${markerPrefix}-pe`,
           kind: 'ap',
           badge: 'Pe',
+          epochMs,
           label: `${fmtAlt(spec.periAltKm)}`,
           posLy: [centerIcrs[0] + peRel[0], centerIcrs[1] + peRel[1], centerIcrs[2] + peRel[2]],
         });
-        const burnRel = eclipticToEquatorial([
-          (rBurnKm / LY_IN_KM) * Math.cos(burnAng),
-          (rBurnKm / LY_IN_KM) * Math.sin(burnAng),
-          0,
-        ]);
+        const burnRel = relativePoint(rBurnKm / LY_IN_KM, burnNuRad);
         activeConicPeApPoints.push({
-          id: 'dep-burn',
-          kind: 'dep',
+          id: `${markerPrefix}-burn`,
+          kind: spec.isDeparture ? 'dep' : 'pe',
           badge: `ν${Math.round(spec.burnAnomalyDeg ?? 0)}°`,
-          label: `离轨点火 ${spec.burnDvKmS.toFixed(2)} km/s (${fmtAlt(Math.max(0, rBurnKm - spec.bodyRadiusKm))})`,
+          epochMs,
+          label: `${spec.isDeparture ? '离轨点火' : '捕获制动'} ${spec.burnDvKmS.toFixed(2)} km/s (${fmtAlt(Math.max(0, rBurnKm - spec.bodyRadiusKm))})`,
           posLy: [centerIcrs[0] + burnRel[0], centerIcrs[1] + burnRel[1], centerIcrs[2] + burnRel[2]],
         });
       } else {
         activeConicPeApPoints.push({
-          id: `${spec.isDeparture ? 'dep' : 'arr'}-pe`,
+          id: `${markerPrefix}-pe`,
           kind: spec.isDeparture ? 'dep' : spec.isFlyby ? 'flyby' : 'pe',
           badge: 'Pe',
+          epochMs,
           label: spec.isDeparture
             ? `${fmtAlt(spec.periAltKm)} · 离轨 ${spec.burnDvKmS.toFixed(2)} km/s`
             : spec.isFlyby
               ? `${fmtAlt(spec.periAltKm)} · 飞掠 v∞ ${spec.vInfKmS.toFixed(1)} km/s`
-              : `${fmtAlt(spec.periAltKm)} · 捕获 ${spec.burnDvKmS.toFixed(2)} km/s`,
+              : spec.osculating ? `${fmtAlt(spec.periAltKm)} · 终态密切轨道`
+                : `${fmtAlt(spec.periAltKm)} · 捕获 ${spec.burnDvKmS.toFixed(2)} km/s`,
           posLy: [centerIcrs[0] + peRel[0], centerIcrs[1] + peRel[1], centerIcrs[2] + peRel[2]],
         });
       }
 
-      if (!spec.isFlyby && (spec.ecc > 0.02 || !spec.isDeparture)) {
+      if (!spec.isFlyby && spec.ecc > 0.02) {
         const apoAltKm = Math.max(spec.periAltKm, rApoKm - spec.bodyRadiusKm);
-        const apRel = eclipticToEquatorial([
-          (rApoKm / LY_IN_KM) * Math.cos(omega + Math.PI),
-          (rApoKm / LY_IN_KM) * Math.sin(omega + Math.PI),
-          0,
-        ]);
+        const apRel = relativePoint(rApoKm / LY_IN_KM, Math.PI);
         activeConicPeApPoints.push({
-          id: `${spec.isDeparture ? 'dep' : 'arr'}-ap`,
+          id: `${markerPrefix}-ap`,
           kind: 'ap',
           badge: 'Ap',
+          epochMs,
           label: `${fmtAlt(apoAltKm)}${spec.ecc > 0.02 ? ` (e=${spec.ecc.toFixed(2)})` : ''}`,
           posLy: [centerIcrs[0] + apRel[0], centerIcrs[1] + apRel[1], centerIcrs[2] + apRel[2]],
         });
       }
     };
 
-    if (conics.departure) drawLocalConic(conics.departure, depOrbitLine, depHyperbolaLine);
-    if (conics.arrival) drawLocalConic(conics.arrival, arrOrbitLine, arrHyperbolaLine);
+    if (conics?.departure) drawLocalConic(conics.departure, depOrbitLine, depHyperbolaLine);
+    if (conics?.arrival) drawLocalConic(conics.arrival, arrOrbitLine, arrHyperbolaLine);
+    for (const [index, orbit] of (route.encounterOrbits ?? []).entries()) {
+      let line = waypointOrbitLines[index];
+      if (!line && scene) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((CONIC_ELLIPSE_SAMPLES + 1) * 3), 3));
+        line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: '#10b981' }));
+        line.frustumCulled = false;
+        scene.add(line);
+        waypointOrbitLines.push(line);
+      }
+      drawLocalConic(orbit, line ?? null, null, `waypoint-${index}`);
+    }
   }
+  if (activeRouteLine) activeRouteLine.visible = !showLocalTransfer;
 
   // 2. Dynamic Scale Concentric Distance Rings (10x power-of-10 nice ring!)
   gridGroup.visible = props.showGrid;
@@ -3068,12 +3145,11 @@ function updateDynamicVectors(unitLy: number) {
     const tmpA = new THREE.Vector3();
     const tmpB = new THREE.Vector3();
     for (const child of wormholeGroup.children) {
-      const ud = child.userData as { aLy?: Vec3; bLy?: Vec3 };
-      if (!ud.aLy || !ud.bLy) continue;
-      icrsToScene(ud.aLy, unitLy, tmpA);
-      icrsToScene(ud.bLy, unitLy, tmpB);
+      const ud = child.userData as { a: CelestialBody; b: CelestialBody; hyperlane: boolean };
+      icrsToScene(ud.a.posLy, unitLy, tmpA);
+      icrsToScene(ud.b.posLy, unitLy, tmpB);
       const mid = tmpA.clone().lerp(tmpB, 0.5);
-      mid.y += tmpA.distanceTo(tmpB) * 0.1;
+      if (!ud.hyperlane) mid.y += tmpA.distanceTo(tmpB) * 0.1;
       const curve = new THREE.QuadraticBezierCurve3(tmpA, mid, tmpB);
       const pts = curve.getPoints(24);
       const line = child as THREE.Line;
@@ -3125,6 +3201,7 @@ function rebuildWormholeLines() {
   const findBody = (idOrName: string) => {
     const low = idOrName.toLowerCase();
     return (
+      props.catalog.byId.get(idOrName) ||
       all.find((b) => b.id.toLowerCase() === low) ||
       all.find((b) => b.name.toLowerCase().includes(low)) ||
       (low === 'hyg-8096' ? all.find((b) => b.name.toLowerCase().includes('tau ceti')) : undefined)
@@ -3139,14 +3216,14 @@ function rebuildWormholeLines() {
     const line = new THREE.Line(
       geom,
       new THREE.LineDashedMaterial({
-        color: '#8b5cf6',
+        color: wh.kind === 'hyperlane' ? '#22d3ee' : '#8b5cf6',
         dashSize: 2.2,
         gapSize: 1.6,
         transparent: true,
         opacity: 0.36,
       }),
     );
-    line.userData = { aLy: a.posLy, bLy: b.posLy };
+    line.userData = { a, b, hyperlane: wh.kind === 'hyperlane' };
     line.frustumCulled = false;
     wormholeGroup.add(line);
   }
@@ -3326,6 +3403,9 @@ function updateProjectedOverlay(unitLy: number) {
   ensure(origin);
   ensure(destination);
   ensure(props.selectedBody);
+  const systemMembers = props.showLabels && props.selectedBody
+    ? props.catalog.multipleStarSystems.get(props.selectedBody.id)?.members ?? [] : [];
+  for (const star of systemMembers) ensure(star);
   const searchIds = new Set(props.searchMatches.map((body) => body.id));
   if (props.searchTargetId && props.searchTargetId === props.selectedBody?.id) searchIds.add(props.searchTargetId);
   for (const body of props.searchMatches) ensure(body);
@@ -3353,6 +3433,8 @@ function updateProjectedOverlay(unitLy: number) {
           ? 90
           : searchIds.has(x.id)
             ? 80
+          : systemMembers.includes(x)
+            ? 70
           : x.featured
             ? 50
             : 10;
@@ -3366,24 +3448,30 @@ function updateProjectedOverlay(unitLy: number) {
     const isOrigin = body.id === origin?.id;
     const isDest = body.id === destination?.id;
     const isSelected = body.id === props.selectedBody?.id;
+    const isSystemMember = systemMembers.includes(body);
     const isSearchMatch = searchIds.has(body.id) && !cockpitActive.value;
     if (cockpitActive.value && (isOrigin || isDest)) continue;
     if ((!props.showLabels || !bodyLayerVisible(body)) && !isOrigin && !isDest && !isSelected && !isSearchMatch) continue;
 
     icrsToScene(body.posLy, unitLy, tmp);
     const len = tmp.length();
-    if (len > 36000) tmp.multiplyScalar(32000 / len);
+    if (len > 35000) tmp.multiplyScalar(32000 / len);
+    cockpitAberration.observe(tmp, camera);
     if (!frustum.containsPoint(tmp)) continue;
     tmp.project(camera);
     if (tmp.z < -1 || tmp.z > 1) continue;
 
     const sx = (tmp.x * 0.5 + 0.5) * w;
-    const sy = (-tmp.y * 0.5 + 0.5) * h;
+    let sy = (-tmp.y * 0.5 + 0.5) * h;
     if (cockpitActive.value && Math.abs(sx - w / 2) < 128 && Math.abs(sy - h / 2) < 60) continue;
     if (sx < -30 || sx > w + 30 || sy < -30 || sy > h + 30) continue;
 
     if (!isOrigin && !isDest && !isSelected) {
-      if (occupied.some((o) => Math.abs(o.x - sx) < 76 && Math.abs(o.y - sy) < 22)) continue;
+      const overlaps = () => occupied.some((o) => Math.abs(o.x - sx) < 76 && Math.abs(o.y - sy) < 22);
+      if (isSystemMember) {
+        while (overlaps()) sy += 24;
+        if (sy > h - 16) continue;
+      } else if (overlaps()) continue;
     }
     occupied.push({ x: sx, y: sy });
 
@@ -3548,7 +3636,7 @@ function updateProjectedOverlay(unitLy: number) {
   }
 
   // Interactive Hover Probe along the active trajectory curve
-  if (!isDragging && !maneuverDrag && hoverMouse && !isNearSpacecraft(hoverMouse) && activeRouteLine && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
+  if (!isDragging && !maneuverDrag && hoverMouse && !isNearSpacecraft(hoverMouse) && activeRouteLine?.visible && props.activeRoute && activeRouteCurvePtsLy.length >= 2) {
     const attr = activeRouteLine.geometry.attributes.position as THREE.BufferAttribute;
     const nPts = activeRouteCurvePtsLy.length;
     const screenPts: Array<{ x: number; y: number; ok: boolean }> = new Array(nPts);
@@ -3637,6 +3725,9 @@ function updateProjectedOverlay(unitLy: number) {
 
       const progress = tSec / Math.max(1e-6, props.activeRoute.coordTimeSec);
       const { speedKmS, speedBeta } = sampleRouteAtProgress(props.activeRoute, progress, baseEpochMs);
+      const speedBodyId = props.activeRoute.speedReferenceBodyId ??
+        props.activeRoute.legs?.findLast((leg) => leg.startSec <= tSec)?.speedReferenceBodyId;
+      const speedBody = speedBodyId ? props.catalog.byId.get(speedBodyId) : undefined;
 
       const tipX = bestSx + 18 + 230 > w ? bestSx - 242 : bestSx + 18;
       const tipY = bestSy + 140 > h ? bestSy - 135 : bestSy - 16;
@@ -3652,6 +3743,7 @@ function updateProjectedOverlay(unitLy: number) {
         tPlusStr: formatDurationSec(tSec),
         dateStr,
         speedStr: formatSpeed(speedKmS, speedBeta),
+        speedLabel: speedBody ? `相对${speedBody.zh}速度` : '瞬时速度',
         destName: props.activeRoute.destination.zh,
         distDestStr: formatDistanceLy(distDestLy),
         distSunStr: formatDistanceLy(distSunLy),
@@ -3668,7 +3760,7 @@ function updateProjectedOverlay(unitLy: number) {
   if (activeConicPeApPoints.length > 0) {
     const projected: typeof conicMarkers.value = [];
     for (const pt of activeConicPeApPoints) {
-      icrsToScene(pt.posLy, unitLy, tmp);
+      icrsToScene(pt.posLy, unitLy, tmp, pt.epochMs);
       tmp.project(camera);
       if (tmp.z < -1 || tmp.z > 1) continue;
       const sx = (tmp.x * 0.5 + 0.5) * w;
@@ -3829,15 +3921,14 @@ function animate() {
     renderer.toneMappingExposure = exposure;
   }
 
-  // Relativistic shader uniforms & Cockpit camera
-  smoothedBeta += (effectiveBeta.value - smoothedBeta) * Math.min(1, dt * 6);
-
+  // The rendering and hit testing share the instantaneous cockpit velocity.
+  cockpitAberration.beta.value = 0;
   if (camera) {
     const topDown = props.viewMode === '2d';
     camera.up.set(0, topDown ? 0 : 1, topDown ? -1 : 0);
     const targetFov =
       props.isNavigating && props.relativisticView && props.cockpitView
-        ? 50 + smoothedBeta * 38
+        ? 50 + effectiveBeta.value * 38
         : 50;
     if (Math.abs(camera.fov - targetFov) > 0.05) {
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5);
@@ -3874,11 +3965,7 @@ function animate() {
       camera.position.copy(dir).multiplyScalar(-1.2);
       camera.lookAt(dir.clone().multiplyScalar(100));
 
-      if (starfieldMat) {
-        starfieldMat.uniforms.uBeta!.value = smoothedBeta;
-        (starfieldMat.uniforms.uShipPos!.value as THREE.Vector3).set(0, 0, 0);
-        (starfieldMat.uniforms.uShipDir!.value as THREE.Vector3).copy(dir);
-      }
+      cockpitAberration.beta.value = effectiveBeta.value;
     } else {
       // Standard Float64 orbital camera at radius 100 around (0,0,0)
       if (topDown) {
@@ -3893,7 +3980,6 @@ function animate() {
       }
       camera.lookAt(0, 0, 0);
 
-      if (starfieldMat) starfieldMat.uniforms.uBeta!.value = 0;
     }
 
     camera.updateMatrixWorld();
@@ -4006,7 +4092,7 @@ onMounted(() => {
   buildSolarSystemNodes();
   buildGalaxyCloudsOnce();
   rebuildCatalogGalaxyPoints();
-  andromedaImage = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({
+  andromedaImage = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 24, 24), new THREE.MeshBasicMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
@@ -4015,6 +4101,7 @@ onMounted(() => {
   }));
   andromedaImage.matrixAutoUpdate = false;
   andromedaImage.visible = false;
+  cockpitAberration.attach(andromedaImage);
   scene.add(andromedaImage);
 
   scene.add(
@@ -4086,6 +4173,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  for (const line of waypointOrbitLines) {
+    line.geometry.dispose();
+    (line.material as THREE.Material).dispose();
+  }
   cancelLongPress();
   cancelAnimationFrame(animFrameId);
   window.removeEventListener('resize', handleResize);
@@ -4110,6 +4201,7 @@ watch(
 );
 
 watch(() => props.catalog.galaxies, rebuildCatalogGalaxyPoints);
+watch(() => props.wormholes, rebuildWormholeLines);
 
 // When time ticks in a rotating reference frame, update starfield orientation smoothly!
 watch(

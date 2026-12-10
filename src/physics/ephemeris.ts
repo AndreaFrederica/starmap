@@ -1,6 +1,6 @@
-import { getSolarBodyPosAtMs, isSolarSystemEphemerisBody, LY_IN_KM } from '@/data/solarSystem';
+import { computeOrbitPositionLy, getSolarBodyPosAtMs, isSolarSystemEphemerisBody, LY_IN_KM } from '@/data/solarSystem';
 import type { CelestialBody } from '@/types/astronomy';
-import { scale, subtract, type OrbitalState } from './orbits';
+import { add, scale, subtract, type OrbitalState } from './orbits';
 
 export function solarStateAt(id: string, epochMs: number, centerId = 'sol'): OrbitalState {
   const relative = (ms: number) =>
@@ -17,4 +17,24 @@ export function solarStateAt(id: string, epochMs: number, centerId = 'sol'): Orb
 
 export function isSolarEphemerisBody(body: CelestialBody): boolean {
   return isSolarSystemEphemerisBody(body.id);
+}
+
+export function catalogStateAt(body: CelestialBody, epochMs: number, referenceMs: number, lookup: ReadonlyMap<string, CelestialBody>): OrbitalState {
+  if (isSolarEphemerisBody(body)) return solarStateAt(body.id, epochMs);
+  const offsets: OrbitalState = { positionKm: [0, 0, 0], velocityKmS: [0, 0, 0] };
+  const visited = new Set<string>();
+  while (body.orbit && !visited.has(body.id)) {
+    const parent = lookup.get(body.orbit.parentId);
+    if (!parent) break;
+    visited.add(body.id);
+    const relative = computeOrbitPositionLy(body.orbit, new Date(epochMs));
+    offsets.positionKm = add(offsets.positionKm, scale(relative.posLy, LY_IN_KM));
+    offsets.velocityKmS = add(offsets.velocityKmS, relative.velKmS);
+    body = parent;
+  }
+  const root = isSolarEphemerisBody(body) ? solarStateAt(body.id, epochMs) : {
+    positionKm: add(scale(body.posLy, LY_IN_KM), scale(body.orbit ? [0, 0, 0] : body.velKmS ?? [0, 0, 0], (epochMs - referenceMs) / 1000)),
+    velocityKmS: body.orbit ? [0, 0, 0] as const : body.velKmS ?? [0, 0, 0] as const,
+  };
+  return { positionKm: add(root.positionKm, offsets.positionKm), velocityKmS: add([...root.velocityKmS], offsets.velocityKmS) };
 }

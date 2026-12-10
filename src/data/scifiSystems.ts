@@ -1,8 +1,9 @@
 import { raDecDistToIcrs } from '@/data/solarSystem';
 import type { ExoplanetSeed } from '@/data/exoplanets';
 import type { CelestialBody } from '@/types/astronomy';
+import { FICTION_WORKS } from '@/data/fictionCatalog';
 
-type Landmark = Pick<CelestialBody, 'id' | 'name' | 'zh' | 'note' | 'color' | 'spect'> & {
+type Landmark = Pick<CelestialBody, 'id' | 'name' | 'zh' | 'note' | 'color' | 'spect' | 'aliases' | 'fiction'> & {
   sky: [raDeg: number, decDeg: number, distanceLy: number];
 };
 
@@ -165,8 +166,8 @@ const stars: Landmark[] = [
   },
   {
     id: 'sun-outer-wilds',
-    name: 'Solar System (Outer Wilds)',
-    zh: '太阳系（《星际拓荒》）',
+    name: 'Timber Hearth System (Outer Wilds)',
+    zh: '木炉星系（《星际拓荒》）',
     note: '木炉星与探险家出发的微缩行星系统',
     sky: [54, 22, 39],
     color: '#ffc061',
@@ -174,12 +175,71 @@ const stars: Landmark[] = [
   },
 ];
 
+const fictionSystems = FICTION_WORKS.flatMap(({ title, source, aliases, systems }) =>
+  systems.map(([id, name, zh, note, worlds, sky, realHost], index) => {
+    let hash = 0;
+    for (const letter of id) hash = (Math.imul(hash, 31) + letter.charCodeAt(0)) >>> 0;
+    const fictionalSky: Landmark['sky'] = title === '星球大战'
+      ? [290 + 3 * Math.cos(index * 2.4), 28 + 3 * Math.sin(index * 2.4), 4_200_000 + (index - 12) * 2200]
+      : [hash % 36000 / 100, (hash >>> 8) % 140 - 70, 50 + (hash >>> 15) % 1200];
+    const system: Landmark = {
+      id, name, zh, note, color: '#ffd8a6',
+      sky: sky ? [...sky] : fictionalSky,
+      aliases: [`${title} ${name}`, `${title} ${zh}`, ...aliases.map((alias) => `${alias} ${name}`)],
+      fiction: { work: title, source: realHost?.source ?? source, kind: 'system' },
+    };
+    return { system, worlds, title, source: realHost?.source ?? source, aliases, realHost };
+  }),
+);
+
+export interface FictionReference {
+  id: string;
+  bodyId: string;
+  name: string;
+  zh: string;
+  note: string;
+  work: string;
+  source: string;
+  kind: 'system' | 'world';
+}
+
+export const FICTION_REFERENCES: FictionReference[] = fictionSystems.flatMap(({ system, worlds, title, source, realHost }) => {
+  const references: FictionReference[] = [];
+  if (realHost) {
+    references.push({ id: system.id, bodyId: realHost.id, name: system.name, zh: system.zh,
+      note: system.note!, work: title, source, kind: 'system' });
+  }
+  for (const [id, name, zh, note, , , realBodyId] of worlds) {
+    if (realBodyId) references.push({ id, bodyId: realBodyId, name, zh, note, work: title, source, kind: 'world' });
+  }
+  return references;
+});
+
+const legacyWorks: Readonly<Record<string, string>> = {
+  'tatoo-sw': '星球大战', 'coruscant-system-sw': '星球大战', 'naboo-system-sw': '星球大战',
+  'trantor-system-foundation': '基地', 'terminus-system-foundation': '基地',
+  'trebia-me': '质量效应', 'lusarn-me': '质量效应',
+  'klingon-system-st': '星际迷航', 'romulus-system-st': '星际迷航', 'bajor-system-st': '星际迷航',
+  'ilus-system-expanse': '苍穹浩瀚', 'urs-system-halo': '光环',
+  'lantea-system-sg': '星际之门：亚特兰蒂斯', 'sateda-system-sg': '星际之门：亚特兰蒂斯',
+  'sun-outer-wilds': '星际拓荒',
+};
+
 export const SCIFI_LANDMARKS = [
   ...galaxies.map((seed) => landmark(seed, 'scifi_galaxy')),
-  ...stars.map((seed) => landmark(seed, 'exoplanet_host')),
+  ...stars.map((seed) => {
+    const work = legacyWorks[seed.id];
+    if (work) {
+      const source = FICTION_WORKS.find(({ title }) => title === work)?.source ??
+        (work === '星际拓荒' ? 'https://www.mobiusdigitalgames.com/outer-wilds.html' : 'https://www.mgm.com/television/stargate-atlantis');
+      return landmark({ ...seed, fiction: { work, source, kind: 'system' } }, 'exoplanet_host');
+    }
+    return landmark(seed, 'exoplanet_host');
+  }),
+  ...fictionSystems.flatMap(({ system, realHost }) => realHost ? [] : [landmark(system, 'exoplanet_host')]),
 ];
 
-type World = Pick<ExoplanetSeed, 'id' | 'name' | 'zh' | 'hostMatch' | 'color' | 'note'> & {
+type World = Pick<ExoplanetSeed, 'id' | 'name' | 'zh' | 'hostMatch' | 'color' | 'note' | 'aliases' | 'fiction'> & {
   aAU: number;
   radiusKm?: number;
   centralMassSolar?: number;
@@ -358,7 +418,24 @@ const worlds: World[] = [
   },
 ];
 
-export const SCIFI_PLANET_SEEDS: ExoplanetSeed[] = worlds.map((world, index) => {
+const addedWorlds: World[] = fictionSystems.flatMap(({ system, worlds, title, source, aliases, realHost }) => {
+  let planetIndex = 0;
+  const moonIndices = new Map<string, number>();
+  return worlds.flatMap(([id, name, zh, note, color = '#92a8ba', parentId, realBodyId]) => {
+    if (realBodyId) return [];
+    const moonIndex = parentId ? (moonIndices.get(parentId) ?? 0) : 0;
+    if (parentId) moonIndices.set(parentId, moonIndex + 1);
+    return [{
+      id, name, zh, note, color, hostMatch: parentId ?? realHost?.id ?? system.id,
+      aAU: parentId ? 0.002 + 0.002 * moonIndex : 0.75 + 0.55 * planetIndex++,
+      ...(parentId && { radiusKm: 2200, centralMassSolar: 0.000003 }),
+      aliases: [`${title} ${zh}`, ...aliases.map((alias) => `${alias} ${name}`)],
+      fiction: { work: title, source, kind: 'world' },
+    }];
+  });
+});
+
+export const SCIFI_PLANET_SEEDS: ExoplanetSeed[] = [...worlds, ...addedWorlds].map((world, index) => {
   const { aAU, radiusKm = 6300, centralMassSolar = 1, ...body } = world;
   return {
     ...body,

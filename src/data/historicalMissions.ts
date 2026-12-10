@@ -175,7 +175,7 @@ export const HISTORICAL_MISSIONS: HistoricalMission[] = [
   },
 ];
 
-type EphemerisRow = [number, number, number, number, number, number, number];
+export type EphemerisRow = [number, number, number, number, number, number, number];
 export type MissionCenters = Record<string, EphemerisRow[]>;
 
 export async function loadMissionCenters(
@@ -232,6 +232,19 @@ export async function loadMissionRoute(
     samples: EphemerisRow[];
     encounters?: Record<string, { epochMs: number; altitudeKm: number }>;
   };
+  return {
+    events: mission.events.map((event) => ({ ...event, ...data.encounters?.[event.date] })),
+    route: buildEphemerisRoute(mission, origin, destination, ship, data),
+  };
+}
+
+export function buildEphemerisRoute(
+  mission: HistoricalMission,
+  origin: CelestialBody,
+  destination: CelestialBody,
+  ship: ShipSpec,
+  data: { startEpochMs: number; samples: EphemerisRow[] },
+): RoutePlan {
   const pointsLy: Vec3[] = [];
   const pointTimesSec: number[] = [];
   const pointVelocitiesKmS: Vec3[] = [];
@@ -259,8 +272,6 @@ export async function loadMissionRoute(
   }
   const peakVelKmS = pointSpeedsKmS.reduce((peak, speed) => Math.max(peak, speed), 0);
   return {
-    events: mission.events.map((event) => ({ ...event, ...data.encounters?.[event.date] })),
-    route: {
       id: mission.id,
       title: mission.name,
       subtitle: mission.summary,
@@ -290,6 +301,5 @@ export async function loadMissionRoute(
       steps: [],
       notes: [],
       color: '#fbbf24',
-    },
   };
 }
