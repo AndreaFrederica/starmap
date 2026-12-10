@@ -1173,18 +1173,18 @@
         </div>
       </div>
       <div class="insp-quick-actions" role="group" aria-label="天体快捷操作">
-        <button type="button" class="btn-outline sm" @click="mapRef?.flyToBody(selectedBody)">
+        <button type="button" class="btn-outline map-btn-compact" @click="mapRef?.flyToBody(selectedBody)">
           <q-icon name="my_location" size="16px" /> 快速聚焦
         </button>
-        <button type="button" class="btn-outline sm" :disabled="selectedBody.id === originId"
+        <button type="button" class="btn-outline map-btn-compact" :disabled="selectedBody.id === originId"
           @click="pickInspectorEndpoint('origin', selectedBody)">
           <q-icon name="trip_origin" size="16px" /> {{ selectedBody.id === originId ? '当前起点' : '设为起点' }}
         </button>
-        <button v-if="canAddWaypoint" type="button" class="btn-outline sm" :disabled="isLastRouteStop(selectedBody)"
+        <button v-if="canAddWaypoint" type="button" class="btn-outline map-btn-compact" :disabled="isLastRouteStop(selectedBody)"
           @click="pickInspectorEndpoint('waypoint', selectedBody)">
           <q-icon name="add_location_alt" size="16px" /> {{ waypoints.at(-1)?.bodyId === selectedBody.id ? '已添加途经点' : '添加途经点' }}
         </button>
-        <button type="button" class="btn-primary sm" :disabled="selectedBody.id === destId"
+        <button type="button" class="btn-primary map-btn-compact" :disabled="selectedBody.id === destId"
           @click="pickInspectorEndpoint('destination', selectedBody)">
           <q-icon name="flag" size="16px" /> {{ selectedBody.id === destId ? '当前终点' : '设为终点' }}
         </button>
@@ -1200,8 +1200,8 @@
       <div v-if="selectedMultipleSystem" class="q-mt-sm">
         <div class="text-caption">{{ selectedMultipleSystem.name }} · HYG 星表位置</div>
         <div class="insp-btns">
-          <button type="button" class="btn-outline sm" @click="mapRef?.flyToMultipleStars(selectedMultipleSystem.members)">聚焦整个系统</button>
-          <button v-for="member in selectedMultipleSystem.members" :key="member.id" type="button" class="btn-outline sm"
+          <button type="button" class="btn-outline map-btn-compact" @click="mapRef?.flyToMultipleStars(selectedMultipleSystem.members)">聚焦整个系统</button>
+          <button v-for="member in selectedMultipleSystem.members" :key="member.id" type="button" class="btn-outline map-btn-compact"
             :disabled="member.id === selectedBody.id" @click="openSearchPlace(member)">{{ member.zh }}</button>
         </div>
       </div>
@@ -1216,7 +1216,7 @@
           <div>{{ entry.note }}</div>
         </div>
         <div v-if="relatedFictionBodies.length" class="insp-btns">
-          <button v-for="body in relatedFictionBodies" :key="body.id" type="button" class="btn-outline sm"
+          <button v-for="body in relatedFictionBodies" :key="body.id" type="button" class="btn-outline map-btn-compact"
             @click="openSearchPlace(body)">{{ body.zh }}</button>
         </div>
       </div>
@@ -1230,8 +1230,8 @@
         {{ currentFrameShortLabel }}: ({{ selectedFrameCoord[0] }}, {{ selectedFrameCoord[1] }}, {{ selectedFrameCoord[2] }})
       </div>
       <div class="insp-btns">
-        <button class="btn-outline sm" type="button" @click="cloudEditorOpen = true">在编辑器中复制</button>
-        <button class="btn-outline sm" @click="setAsCustomFrameOrigin(selectedBody)">设为原点</button>
+        <button class="btn-outline map-btn-compact" type="button" @click="cloudEditorOpen = true">在编辑器中复制</button>
+        <button class="btn-outline map-btn-compact" @click="setAsCustomFrameOrigin(selectedBody)">设为原点</button>
       </div>
 
       <!-- Cloudflare D1 Community Comments & Check-In Section -->
@@ -1278,7 +1278,7 @@
               @keyup.enter="submitBodyComment"
             />
             <button
-              class="btn-primary sm"
+              class="btn-primary map-btn-compact"
               :disabled="commentSubmitting || !commentDraftText.trim()"
               @click="submitBodyComment"
             >
@@ -4495,7 +4495,7 @@ watch(
   &.full-w {
     width: 100%;
   }
-  &.sm {
+  &.map-btn-compact {
     height: 30px;
     padding: 0 10px;
     font-size: 12px;
@@ -4521,7 +4521,7 @@ watch(
     color: #1677ff;
   }
 
-  &.sm {
+  &.map-btn-compact {
     height: 30px;
     padding: 0 10px;
     font-size: 12px;
