@@ -6,7 +6,7 @@
 [![Quasar](https://img.shields.io/badge/Quasar-2.36-1976d2.svg)](https://quasar.dev/)
 [![Three.js](https://img.shields.io/badge/Three.js-0.187-000000.svg)](https://threejs.org/)
 
-> 在线体验：**https://starmap.qwe1798418253.workers.dev**
+> 在线体验：**https://starmap.sirrus.cc**
 
 基于 **真实天文星表（HYG v4.1）** 与 **多体轨道力学 / 相对论推进引擎** 的交互式 3D 宇宙星图与星际导航 Web 应用。支持从 `140 km` 低地球轨道连续线性缩放至 `8,000 万光年` 本星系群与室女座超星系团尺度，兼具硬核航天动力学（霍曼转移、自动引力弹弓、10 体 RK4 机动节点规划、多参考系切换）与经典科幻星系/舰船推演。
 
