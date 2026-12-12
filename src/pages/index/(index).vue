@@ -122,191 +122,41 @@
 
         <!-- ROUTE PLANNER MODE -->
         <template v-else>
-          <!-- Propulsion Mode Tabs (like Amap Driving/Transit/Walk tabs) -->
-          <div class="mode-tab-bar">
-            <button
-              v-for="m in propulsionModes"
-              :key="m.id"
-              class="mode-tab"
-              :class="{ active: propulsionMode === m.id }"
-              @click="propulsionMode = m.id"
-            >
-              {{ m.label }}
-            </button>
-          </div>
-
-          <!-- Origin / Destination Card -->
-          <div class="od-section">
-            <div class="od-inputs">
-              <div class="od-line" @click.stop="focusSearchFor('origin')">
-                <span class="dot-pin origin">起</span>
-                <span class="od-text">{{ originBody?.zh || '选择起点' }}</span>
-                <span class="od-sub">{{ originBody ? formatDistanceLy(originBody.distLy) : '' }}</span>
-              </div>
-              <div class="od-sep" />
-              <template v-if="propulsionMode !== 'nbody_maneuver'">
-                <div v-for="(stop, index) in resolvedWaypoints" :key="stop.index">
-                  <div class="waypoint-row">
-                    <span class="waypoint-number">{{ index + 1 }}</span>
-                    <span class="od-text" :title="stop.body.zh">{{ stop.body.zh }}</span>
-                    <button type="button" :disabled="index === 0" :aria-label="`上移途经点 ${index + 1}`" @click="moveWaypoint(index, -1)"><q-icon name="keyboard_arrow_up" /></button>
-                    <button type="button" :disabled="index === resolvedWaypoints.length - 1" :aria-label="`下移途经点 ${index + 1}`" @click="moveWaypoint(index, 1)"><q-icon name="keyboard_arrow_down" /></button>
-                    <button type="button" :aria-label="`移除途经点 ${index + 1}`" @click="removeWaypoint(stop.index)"><q-icon name="close" /></button>
-                  </div>
-                  <label v-if="waypointRefuelAvailable" class="waypoint-refuel">
-                    <q-icon name="local_gas_station" size="16px" />
-                    <span>可供补给</span>
-                    <NonnegativeNumberInput
-                      v-model="waypoints[stop.index]!.refuelTons"
-                      :aria-label="`${stop.body.zh}第 ${index + 1} 站补给量（吨）`"
-                    />
-                    <span>吨</span>
-                  </label>
-                </div>
-                <div v-if="resolvedWaypoints.length && !waypointRefuelAvailable" class="param-muted">
-                  途经点补给适用于单级载具，星舰可选无补给或 LEO 油库起航。
-                </div>
-                <button type="button" class="waypoint-add" @click.stop="focusSearchFor('waypoint')"><q-icon name="add" /> 添加途经点</button>
-              </template>
-              <div class="od-line" @click.stop="focusSearchFor('destination')">
-                <span class="dot-pin dest">终</span>
-                <span class="od-text">{{ destBody?.zh || '选择终点' }}</span>
-                <span class="od-sub">{{ destBody ? formatDistanceLy(destBody.distLy) : '' }}</span>
-              </div>
-            </div>
-            <button class="swap-btn" title="交换起终点" @click="swapOD">
-              <q-icon name="swap_vert" size="20px" />
-            </button>
-          </div>
-
-          <!-- Quick Presets -->
-          <div class="preset-row">
-            <button
-              v-for="p in routePresets"
-              :key="p.label"
-              class="preset-tag"
-              @click="applyPreset(p)"
-            >
-              {{ p.label }}
-            </button>
-          </div>
-
-          <!-- Selected Ship Row -->
-          <div class="ship-selector-row" @click="shipDialogOpen = true">
-            <div class="ship-info">
-              <div class="ship-title">{{ selectedShip.zh }}</div>
-              <div class="ship-meta">
-                可用 Δv <strong>{{ formatDeltaV(shipAvailableDv) }}</strong> · 巡航 {{ selectedShip.cruiseAccelG }}g
-              </div>
-            </div>
-            <span class="ship-action">更换 <q-icon name="chevron_right" size="16px" /></span>
-          </div>
-
-          <!-- Starship V3/V4 Orbital Depot Refuel Controls -->
-          <div v-if="selectedShip.orbitalDepot" class="param-panel">
-            <div class="param-title-row">
-              <span>油库星舰在轨补给</span>
-              <span class="param-muted">
-                {{
-                  depotRefuelMode === 'none'
-                    ? '单发残余推进剂'
-                    : depotRefuelMode === 'leo_depot'
-                      ? `需约 ${selectedShip.orbitalDepot.tankerFlightsLeo} 次油轮加注`
-                      : `HEEO 二次补给 (+${selectedShip.orbitalDepot.heeoBonusDvKmS} km/s)`
-                }}
-              </span>
-            </div>
-            <div class="seg-group q-mt-xs">
-              <button
-                class="seg-btn"
-                :class="{ active: depotRefuelMode === 'none' }"
-                @click="depotRefuelMode = 'none'"
-              >
-                无补给
-              </button>
-              <button
-                class="seg-btn"
-                :class="{ active: depotRefuelMode === 'leo_depot' }"
-                @click="depotRefuelMode = 'leo_depot'"
-              >
-                LEO 油库满油
-              </button>
-              <button
-                class="seg-btn"
-                :class="{ active: depotRefuelMode === 'heeo_depot' }"
-                @click="depotRefuelMode = 'heeo_depot'"
-              >
-                HEEO 二次补给
-              </button>
-            </div>
-            <div class="param-title-row q-mt-sm">
-              <span>{{ selectedShip.kickStage ? '上面级终端有效载荷' : '有效载荷' }}</span>
-              <strong>{{ starshipPayloadTons }} t</strong>
-            </div>
-            <q-slider
-              v-model="starshipPayloadTons"
-              :min="0"
-              :max="selectedShip.orbitalDepot.maxPayloadTons"
-              :step="selectedShip.kickStage ? 5 : 10"
-              color="primary"
-              dense
-            />
-            <div v-if="selectedShip.kickStage" class="param-muted q-mt-xs">
-              内置一次性三级：{{ selectedShip.kickStage.name }}（Isp {{ selectedShip.kickStage.ispSec }}s）
-            </div>
-          </div>
-
-          <!-- Propulsion Parameter Slider -->
-          <div v-if="propulsionMode === 'constant_accel' || propulsionMode === 'accel_coast_decel'" class="param-panel">
-            <div class="param-title-row">
-              <span>恒定推力加速度</span>
-              <strong>{{ customAccelG.toFixed(2) }} g</strong>
-            </div>
-            <q-slider v-model="customAccelG" :min="0.05" :max="10" :step="0.05" color="primary" dense />
-            <template v-if="propulsionMode === 'accel_coast_decel'">
-              <div class="param-title-row coast-speed-row">
-                <label for="coast-speed">目标巡航速度</label>
-                <div class="coast-speed-controls">
-                  <NonnegativeNumberInput
-                    id="coast-speed"
-                    :key="coastSpeedUnit"
-                    v-model="displayCoastSpeed"
-                    class="coast-speed"
-                    :max="coastSpeedUnit === 'c' ? 1 : C_KM_S"
-                    aria-describedby="coast-speed-hint"
-                  />
-                  <select v-model="coastSpeedUnit" class="coast-speed-unit" aria-label="巡航速度单位">
-                    <option value="c">c</option>
-                    <option value="km/s">km/s</option>
-                  </select>
-                </div>
-              </div>
-              <div id="coast-speed-hint" class="param-muted">加速 → 关机滑行 → 减速。留空或填 0 按飞船可用 Δv 自动规划。</div>
-            </template>
-          </div>
-
-          <div v-else-if="propulsionMode === 'warp'" class="param-panel">
-            <div v-if="selectedShip.curvatureSpeedC !== undefined" class="param-title-row">
-              <span>曲率推进表观巡航速度</span>
-              <strong>{{ selectedShip.curvatureSpeedC }} c</strong>
-            </div>
-            <template v-else>
-              <div class="param-title-row">
-                <span>曲速级别 (TNG)</span>
-                <strong>Warp {{ customWarp.toFixed(1) }} ({{ warpFactorToSpeedC(customWarp).toFixed(0) }} c)</strong>
-              </div>
-              <q-slider v-model="customWarp" :min="1" :max="9.9" :step="0.1" color="primary" dense />
-            </template>
-          </div>
-
-          <div v-else-if="propulsionMode === 'hyperspace'" class="param-panel">
-            <div class="param-title-row">
-              <span>超空间等级 (越小越快)</span>
-              <strong>Class {{ customHyperClass.toFixed(1) }}</strong>
-            </div>
-            <q-slider v-model="customHyperClass" :min="0.3" :max="4.0" :step="0.1" color="primary" dense />
-          </div>
-
+          <RouteSetupPanel
+            v-model:propulsion-mode="propulsionMode"
+            v-model:depot-refuel-mode="depotRefuelMode"
+            v-model:starship-payload-tons="starshipPayloadTons"
+            :propulsion-modes="propulsionModes"
+            :origin-body="originBody"
+            :dest-body="destBody"
+            :resolved-waypoints="resolvedWaypoints"
+            :waypoints="waypoints"
+            :waypoint-refuel-available="waypointRefuelAvailable"
+            :route-presets="routePresets"
+            :selected-ship="selectedShip"
+            :ship-available-dv="shipAvailableDv"
+            :format-distance-ly="formatDistanceLy"
+            :format-delta-v="formatDeltaV"
+            @focus-search="focusSearchFor"
+            @move-waypoint="moveWaypoint"
+            @remove-waypoint="removeWaypoint"
+            @refuel="(index, tons) => { if (waypoints[index]) waypoints[index]!.refuelTons = tons; }"
+            @swap="swapOD"
+            @apply-preset="applyPreset"
+            @open-ship="shipDialogOpen = true"
+          />
+          <PropulsionSettingsPanel
+            v-if="propulsionMode === 'constant_accel' || propulsionMode === 'accel_coast_decel' || propulsionMode === 'warp' || propulsionMode === 'hyperspace'"
+            v-model:accel-g="customAccelG"
+            v-model:coast-speed="displayCoastSpeed"
+            v-model:unit="coastSpeedUnit"
+            v-model:warp-level="customWarp"
+            v-model:hyper-class="customHyperClass"
+            :propulsion-mode="propulsionMode"
+            :selected-ship="selectedShip"
+            :c-km-s="C_KM_S"
+            :warp-factor-to-speed-c="warpFactorToSpeedC"
+          />
           <div v-else-if="propulsionMode === 'nbody_maneuver'" class="param-panel">
             <div class="param-title-row">
               <span>停泊轨道 ({{ originBody?.zh || '地球' }})</span>
@@ -336,58 +186,14 @@
               @experiment="applyNBodyExperiment"
             />
           </div>
-          <div v-else-if="propulsionMode === 'hohmann'" class="param-panel">
-            <div class="param-title-row">
-              <span>飞行时间倍率</span>
-              <strong>{{ hohmannSpeedFactor.toFixed(1) }}×</strong>
-            </div>
-            <q-btn outline dense no-caps color="primary" icon="event" label="发射窗口"
-              :disable="!hohmannWindowRoute" @click="timePaused = true; hohmannWindowOpen = true" />
-            <q-slider
-              v-model="hohmannSpeedFactor"
-              :min="1"
-              :max="MAX_HOHMANN_SPEED_FACTOR"
-              :step="0.1"
-              :color="hohmannSpeedFactor > 1.02 ? 'amber-8' : 'primary'"
-              dense
-            />
-            <div class="nbody-quick-row q-mb-xs">
-              <button
-                class="nbody-preset"
-                :class="{ active: hohmannSpeedFactor <= 1.02 }"
-                @click="hohmannSpeedFactor = 1.0"
-              >
-                霍曼基准 1×
-              </button>
-              <button
-                class="nbody-preset"
-                :class="{ active: Math.abs(hohmannSpeedFactor - 1.8) < 0.15 }"
-                @click="hohmannSpeedFactor = 1.8"
-              >
-                快速转移 1.8×
-              </button>
-              <button
-                class="nbody-preset"
-                :class="{ active: hohmannSpeedFactor === 3 }"
-                @click="hohmannSpeedFactor = 3.0"
-              >
-                极速直飞 3×
-              </button>
-              <button
-                class="nbody-preset"
-                :class="{ active: hohmannSpeedFactor === 10 }"
-                @click="hohmannSpeedFactor = 10"
-              >
-                高能直飞 10×
-              </button>
-            </div>
-            <div v-if="hohmannSpeedFactor <= 1.02" class="param-title-row q-mt-xs">
-              <span>搜索单次无动力引力辅助</span>
-              <q-toggle v-model="enableGravityAssist" color="positive" dense />
-            </div>
-
-          </div>
-
+          <HohmannPanel
+            v-else-if="propulsionMode === 'hohmann'"
+            v-model:speed-factor="hohmannSpeedFactor"
+            v-model:gravity-assist="enableGravityAssist"
+            :max-speed-factor="MAX_HOHMANN_SPEED_FACTOR"
+            :window-available="!!hohmannWindowRoute"
+            @open-window="timePaused = true; hohmannWindowOpen = true"
+          />
           <OrbitInsertionPanel
             v-if="propulsionMode !== 'nbody_maneuver'"
             v-model:departure-parking-altitude="departureParkingAltitude"
@@ -636,6 +442,9 @@ import RouteSummaryPanel from '@/components/RouteSummaryPanel.vue';
 import NavigationHud from '@/components/NavigationHud.vue';
 import OrbitInsertionPanel from '@/components/OrbitInsertionPanel.vue';
 import ManeuverNodesPanel from '@/components/ManeuverNodesPanel.vue';
+import RouteSetupPanel from '@/components/RouteSetupPanel.vue';
+import HohmannPanel from '@/components/HohmannPanel.vue';
+import PropulsionSettingsPanel from '@/components/PropulsionSettingsPanel.vue';
 import MapToolbar from '@/components/MapToolbar.vue';
 import BodyInspectorCard from '@/components/BodyInspectorCard.vue';
 import MapContextMenu from '@/components/MapContextMenu.vue';
@@ -649,7 +458,6 @@ import ShipSelectorDialog from '@/components/ShipSelectorDialog.vue';
 import StarLeaderboardDialog from '@/components/StarLeaderboardDialog.vue';
 import CommunityAccountDialog from '@/components/CommunityAccountDialog.vue';
 import SimulationCalendar from '@/components/SimulationCalendar.vue';
-import NonnegativeNumberInput from '@/components/NonnegativeNumberInput.vue';
 import { buildEphemerisRoute, loadMissionCenters, loadMissionRoute, missionCenterPosition, type HistoricalMission, type MissionCenters, type MissionEvent } from '@/data/historicalMissions';
 import type { computeNBodyManeuverRoute } from '@/planning/nbody';
 import {
@@ -2772,6 +2580,9 @@ watch(
 </script>
 
 <style scoped lang="scss" src="./page.scss"></style>
+
+
+
 
 
 
