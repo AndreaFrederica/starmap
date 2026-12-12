@@ -1,0 +1,156 @@
+<template>
+  <div class="right-map-tools">
+    <button
+      v-if="compactLayout"
+      class="tool-item"
+      :class="{ active: mobileToolsOpen }"
+      :aria-expanded="mobileToolsOpen"
+      aria-label="地图工具"
+      @click="$emit('toggle-mobile-tools')"
+    >
+      <q-icon name="tune" size="20px" />
+      <span>工具</span>
+    </button>
+    <div class="tool-group" :class="{ 'is-open': mobileToolsOpen }">
+      <button class="tool-item" aria-label="云端星表编辑器" @click="$emit('open', 'cloud')">
+        <q-icon name="edit" size="18px" /><span>编辑</span>
+      </button>
+      <button class="tool-item" aria-label="图层设置" @click="$emit('open', 'layers')">
+        <q-icon name="layers" size="18px" /><span>图层</span>
+      </button>
+      <button class="tool-item" aria-label="星表导览" @click="$emit('open', 'catalog')">
+        <q-icon name="manage_search" size="18px" /><span>星表</span>
+      </button>
+      <button v-if="compactLayout" class="tool-item" aria-label="梅西耶目录" @click="$emit('open', 'messier')">
+        <q-icon name="collections" size="18px" /><span>梅西耶</span>
+      </button>
+      <button class="tool-item" title="扫星榜 · 热门目的地 · 收藏 · 最新打卡" @click="$emit('open', 'leaderboard')">
+        <q-icon name="emoji_events" size="18px" color="amber-8" /><span>榜单</span>
+      </button>
+      <button
+        class="tool-item"
+        :class="{ active: communityAccount }"
+        :title="communityAccount ? `已登录为 ${communityAccount.username}` : '登录或注册账号'"
+        @click="$emit('open', 'account')"
+      >
+        <q-icon name="account_circle" size="18px" /><span>账号</span>
+      </button>
+      <div class="tool-divider" />
+      <button
+        class="tool-item"
+        :class="{ active: viewMode === '2d' }"
+        :title="viewMode === '2d' ? '2D 俯视 · 拖拽平移，点击切回 3D' : '3D 视角 · 拖拽旋转，点击切换 2D'"
+        :aria-pressed="viewMode === '2d'"
+        @click="$emit('toggle-view')"
+      >
+        <q-icon :name="viewMode === '2d' ? 'map' : 'view_in_ar'" size="18px" />
+        <span>{{ viewMode === '2d' ? '2D' : '3D' }}</span>
+      </button>
+      <div class="tool-divider" />
+      <button class="tool-item" :class="{ active: showOrbits }" title="显示/隐藏行星轨道" @click="showOrbits = !showOrbits">
+        <q-icon name="track_changes" size="18px" /><span>轨道</span>
+      </button>
+      <button class="tool-item" :class="{ active: showGrid }" title="显示/隐藏参考系网格" @click="showGrid = !showGrid">
+        <q-icon name="grid_on" size="18px" /><span>网格</span>
+      </button>
+      <button class="tool-item" :class="{ active: showWormholes }" title="显示/隐藏科幻航道" @click="showWormholes = !showWormholes">
+        <q-icon name="hub" size="18px" /><span>航道</span>
+      </button>
+      <button class="tool-item" :class="{ active: showLabels }" title="显示/隐藏天体标注" @click="showLabels = !showLabels">
+        <q-icon name="label" size="18px" /><span>标注</span>
+      </button>
+      <button class="tool-item" :class="{ active: showRouteEndpoints }" type="button"
+        aria-label="显示起点和终点" :aria-pressed="showRouteEndpoints" title="显示/隐藏起点和终点"
+        @click="showRouteEndpoints = !showRouteEndpoints">
+        <q-icon name="flag" size="18px" /><span>起终点</span>
+      </button>
+      <button class="tool-item" :class="{ active: displayPopoverOpen }" title="调节星体大小与亮度增益" @click.stop="displayPopoverOpen = !displayPopoverOpen">
+        <q-icon name="tune" size="18px" /><span>显示</span>
+      </button>
+      <div class="tool-divider" />
+      <button class="tool-item" title="放大" @click="$emit('zoom', 0.6)"><q-icon name="add" size="20px" /></button>
+      <button class="tool-item" title="缩小" @click="$emit('zoom', 1.65)"><q-icon name="remove" size="20px" /></button>
+      <button class="tool-item" title="居中航线" @click="$emit('center-route')"><q-icon name="my_location" size="18px" /></button>
+      <div class="tool-divider" />
+      <button class="tool-item" title="重置所有已保存设置" @click="$emit('reset-settings')">
+        <q-icon name="settings_backup_restore" size="17px" /><span>重置</span>
+      </button>
+    </div>
+
+    <div v-if="displayPopoverOpen" class="display-popover" @click.stop>
+      <div class="dp-head">
+        <span>显示与亮度增益</span>
+        <button class="dp-reset" @click="$emit('reset-display')">默认</button>
+      </div>
+      <div class="dp-row"><span>恒星显示大小</span><strong>{{ starSizeScale.toFixed(2) }}×</strong></div>
+      <q-slider v-model="starSizeScale" :min="0.5" :max="2.5" :step="0.05" color="primary" dense />
+      <div class="dp-row q-mt-xs"><span>星体亮度增益</span><strong>{{ starBrightnessGain.toFixed(2) }}×</strong></div>
+      <q-slider v-model="starBrightnessGain" :min="0.4" :max="2.5" :step="0.05" color="amber-8" dense />
+      <div class="dp-row q-mt-xs">
+        <span>行星模型放大</span>
+        <strong>{{ planetScaleBoost === 1 ? '1× (真实比例)' : `${planetScaleBoost}×` }}</strong>
+      </div>
+      <q-slider v-model="planetScaleBoost" :min="1" :max="50" :step="1" color="indigo-6" dense />
+      <div class="dp-row q-mt-sm items-center"><span>HDR 高动态亮度</span><q-toggle v-model="hdrEnabled" color="primary" dense /></div>
+      <div class="dp-row items-center"><span>星体辉光 (Bloom · 较耗性能)</span><q-toggle v-model="hdrBloomEnabled" color="amber-8" dense /></div>
+      <template v-if="hdrBloomEnabled">
+        <div class="dp-row"><span>辉光强度</span><strong>{{ hdrBloomStrength.toFixed(2) }}</strong></div>
+        <q-slider v-model="hdrBloomStrength" :min="0" :max="1.5" :step="0.05" color="amber-8" dense />
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useStarMapStore } from '@/stores/starmap-store';
+import type { CommunityAccount } from '@/services/communityApi';
+
+defineProps<{
+  compactLayout: boolean;
+  mobileToolsOpen: boolean;
+  communityAccount: CommunityAccount | null;
+}>();
+defineEmits<{
+  'toggle-mobile-tools': [];
+  open: [name: 'cloud' | 'layers' | 'catalog' | 'messier' | 'leaderboard' | 'account'];
+  'toggle-view': [];
+  zoom: [factor: number];
+  'center-route': [];
+  'reset-settings': [];
+  'reset-display': [];
+}>();
+
+const store = useStarMapStore();
+const {
+  viewMode, showOrbits, showGrid, showWormholes, showLabels, showRouteEndpoints,
+  starSizeScale, starBrightnessGain, planetScaleBoost, hdrEnabled, hdrBloomEnabled, hdrBloomStrength,
+} = storeToRefs(store);
+const displayPopoverOpen = ref(false);
+</script>
+
+<style scoped lang="scss">
+.right-map-tools {
+  position: absolute; right: 16px; top: 50%; transform: translateY(-50%); z-index: 30;
+  display: flex; flex-direction: column; padding: 4px; background: rgba(255,255,255,0.95);
+  border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+}
+.tool-group { display: contents; }
+.tool-item {
+  width: 42px; padding: 7px 2px; border: none; background: transparent; color: #4b5563;
+  border-radius: 7px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-size: 10.5px; cursor: pointer;
+  &:hover { background: #f3f4f6; color: #111827; }
+  &.active { color: #1677ff; background: #eff6ff; font-weight: 600; }
+}
+.tool-divider { height: 1px; background: #e5e7eb; margin: 3px 6px; }
+.display-popover {
+  position: absolute; right: 54px; top: 50%; transform: translateY(-50%); width: 224px;
+  padding: 12px 14px; background: #ffffff; border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.28); border: 1px solid #e5e7eb; z-index: 65;
+}
+.dp-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; color: #111827; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #f0f2f5; }
+.dp-reset { border: none; background: #f3f4f6; color: #4b5563; font-size: 11px; padding: 2px 8px; border-radius: 5px; cursor: pointer; &:hover { color: #1677ff; background: #eff6ff; } }
+.dp-row { display: flex; justify-content: space-between; font-size: 12px; color: #4b5563; strong { color: #111827; } }
+</style>

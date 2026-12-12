@@ -56,89 +56,35 @@
     <!-- Top-Left: Clean Navigation Map Panel (Collapsible, White Card like Amap / StarRouteX) -->
     <div class="left-dock" :class="{ collapsed: panelCollapsed }">
       <!-- Search Bar Header -->
-      <div class="search-card">
-        <q-icon name="search" size="20px" color="grey-6" />
-        <input
-          ref="searchInput"
-          v-model="searchQuery"
-          type="search"
-          enterkeyhint="search"
-          class="search-input"
-          aria-label="搜索星图"
-          :placeholder="pickingTarget === 'origin' ? '搜索或点选起点' : pickingTarget === 'destination' ? '搜索或点选终点' : pickingTarget === 'waypoint' ? '搜索或点选途经点' : '搜索天体、星系或科幻作品…'"
-          @focus="searchOpen = true"
-          @input="searchOpen = true"
-          @keydown.enter.prevent="openFirstSearchResult"
-        />
-        <button
-          v-if="searchQuery"
-          type="button"
-          class="clear-btn"
-          aria-label="清空搜索"
-          @click="clearSearch"
-        ><q-icon name="close" size="18px" /></button>
-        <button type="button" class="collapse-btn search-filter-btn" aria-label="筛选搜索结果"
-          :class="{ active: searchFiltersOpen || hasSearchFilters }" :aria-expanded="searchOpen && searchFiltersOpen"
-          @click="toggleSearchFilters">
-          <q-icon name="filter_list" size="20px" />
-        </button>
-        <button
-          class="collapse-btn"
-          :aria-expanded="!plannerCollapsed"
-          :aria-label="plannerCollapsed ? '展开路线面板' : '收起路线面板'"
-          @click="togglePlanner"
-        >
-          <q-icon :name="compactLayout ? 'route' : plannerCollapsed ? 'expand_more' : 'expand_less'" size="20px" />
-        </button>
-
-        <div v-if="searchOpen && (searchFiltersOpen || searchQuery.trim() || searchResults.length)" class="search-dropdown">
-          <div v-if="searchFiltersOpen" class="search-filters">
-            <label>类型
-              <select v-model="searchCategory" aria-label="搜索天体类型">
-                <option value="all">全部类型</option>
-                <option v-for="category in searchCategories" :key="category" :value="category">{{ categoryLabel(category) }}</option>
-              </select>
-            </label>
-            <label>最远距离（光年）
-              <input v-model="searchMaxDistance" aria-label="搜索最远距离" type="number" min="0" placeholder="不限" />
-            </label>
-            <button v-if="hasSearchFilters" type="button" class="result-action" @click="resetSearchFilters">清除筛选</button>
-          </div>
-          <div v-if="!searchResults.length" class="search-empty" role="status">没有找到匹配的天体</div>
-          <div
-            v-for="item in searchResults"
-            :key="item.id"
-            class="search-row"
-            @contextmenu.prevent.stop="onContextBody({ body: item, x: $event.clientX, y: $event.clientY, touch: false })"
-          >
-            <button type="button" class="row-main" @click="pickSearchResult(item)">
-              <span class="row-dot" :style="{ backgroundColor: item.color }" />
-              <span class="row-info">
-                <span class="row-name">{{ item.zh }}</span>
-                <span v-if="item.zh !== item.name" class="row-en">{{ item.name }}</span>
-                <span class="row-meta">{{ bodyLocation(item) }} · {{ categoryLabel(item.category) }}</span>
-                <span v-if="item.note" class="row-note">{{ item.note }}</span>
-              </span>
-            </button>
-            <div class="row-actions">
-              <button v-if="!pickingTarget" type="button" class="result-action" :class="{ active: isFavorite(item.id) }" :aria-pressed="isFavorite(item.id)" :aria-label="isFavorite(item.id) ? `取消收藏 ${item.zh}` : `收藏 ${item.zh}`" @click="toggleFavorite(item.id)">
-                <q-icon :name="isFavorite(item.id) ? 'star' : 'star_border'" size="17px" /> 收藏
-              </button>
-              <button v-if="!pickingTarget" type="button" class="result-action" @click="openSearchPlace(item, true)">
-                <q-icon name="forum" size="16px" /> 评价
-              </button>
-              <button v-if="canAddWaypoint" type="button" class="result-action" :disabled="isLastRouteStop(item)" @click="pickSearchEndpoint('waypoint', item)">
-                {{ isLastRouteStop(item) ? '已在路线中' : '添加途经点' }}
-              </button>
-              <template v-if="pickingTarget !== 'waypoint'">
-                <button type="button" class="result-action" @click="pickSearchEndpoint('origin', item)">设为起点</button>
-                <button type="button" class="result-action" @click="pickSearchEndpoint('destination', item)">设为终点</button>
-              </template>
-            </div>
-          </div>
-        </div>
-      </div>
-
+      <MapSearchBox
+        ref="searchInput"
+        v-model:query="searchQuery"
+        v-model:open="searchOpen"
+        v-model:category="searchCategory"
+        v-model:max-distance="searchMaxDistance"
+        :filters-open="searchFiltersOpen"
+        :categories="searchCategories"
+        :results="searchResults"
+        :picking-target="pickingTarget"
+        :can-add-waypoint="canAddWaypoint"
+        :has-filters="hasSearchFilters"
+        :is-favorite="isFavorite"
+        :is-last-route-stop="isLastRouteStop"
+        :category-label="categoryLabel"
+        :body-location="bodyLocation"
+        :planner-collapsed="plannerCollapsed"
+        :compact-layout="compactLayout"
+        @toggle-filters="toggleSearchFilters"
+        @clear="clearSearch"
+        @reset-filters="resetSearchFilters"
+        @toggle-planner="togglePlanner"
+        @open-first="openFirstSearchResult"
+        @pick="pickSearchResult"
+        @context="onContextBody"
+        @favorite="toggleFavorite"
+        @open-place="openSearchPlace"
+        @pick-endpoint="pickSearchEndpoint"
+      />
       <!-- Main Route Planner / Active Navigation Card -->
       <div v-if="!plannerCollapsed" class="planner-card">
         <div v-if="compactLayout" class="sheet-header">
@@ -883,248 +829,51 @@
       </div>
     </div>
 
-    <!-- Top Horizontal Category Quick-Jump Pills (Clean White Floating Pills) -->
-    <div class="top-bar-right">
-      <div class="cat-pill-group">
-        <button
-          v-for="cat in quickScaleJumps"
-          :key="cat.id"
-          class="white-pill"
-          :title="cat.id === 'extragalactic' || cat.id === 'local_group' ? '点击淡紫色星系点可选中' : undefined"
-          @click="jumpToPresetScale(cat)"
-        >
-          {{ cat.label }}
-        </button>
-        <button v-if="!compactLayout" class="white-pill" @click="messierCatalogOpen = true">梅西耶目录</button>
-      </div>
+    <MapViewBar
+      :quick-scale-jumps="quickScaleJumps"
+      :primary-frames="primaryFrames"
+      :frames="REFERENCE_FRAMES"
+      :reference-frame="referenceFrame"
+      :compact-layout="compactLayout"
+      :current-frame-short-label="currentFrameShortLabel"
+      :secondary-frame-active="isSecondaryFrameActive"
+      @jump="jumpToPresetScale"
+      @messier="messierCatalogOpen = true"
+      @select-frame="selectFrame"
+    />
+    <MapToolbar
+      :compact-layout="compactLayout"
+      :mobile-tools-open="mobileToolsOpen"
+      :community-account="communityAccount"
+      @toggle-mobile-tools="toggleMobileTools"
+      @open="openTool"
+      @toggle-view="toggleMapView"
+      @zoom="(factor) => mapRef?.zoomByFactor(factor)"
+      @center-route="mapRef?.focusCameraOnRoute()"
+      @reset-settings="resetSavedSettings"
+      @reset-display="resetDisplaySliders"
+    />
 
-      <!-- Reference Frame Selector (Inertial + KSP Principia Rotating Frames) -->
-      <div class="frame-card">
-        <span class="frame-label">参考系</span>
-        <div class="frame-seg">
-          <button
-            v-for="f in primaryFrames"
-            :key="f.id"
-            class="frame-item"
-            :class="{ active: referenceFrame === f.id }"
-            :title="`${f.zh}：${f.description}`"
-            @click="referenceFrame = f.id"
-          >
-            {{ f.shortZh }}
-          </button>
-          <button
-            class="frame-item more-btn"
-            :class="{ active: isSecondaryFrameActive }"
-            @click="frameMenuOpen = !frameMenuOpen"
-          >
-              {{ compactLayout || isSecondaryFrameActive ? currentFrameShortLabel : '更多' }}
-            <q-icon name="expand_more" size="14px" />
-          </button>
-        </div>
-
-        <div v-if="frameMenuOpen" class="frame-dropdown">
-          <div class="frame-drop-title">惯性参考系 / 银河系</div>
-          <div
-            v-for="f in REFERENCE_FRAMES"
-            :key="f.id"
-            class="frame-drop-row"
-            :class="{ active: referenceFrame === f.id }"
-            @click="selectFrame(f.id)"
-          >
-            <div class="fd-name">{{ f.zh }}</div>
-            <div class="fd-desc">{{ f.description }}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Right-Edge Vertical Map Toolbar (Amap / Google Maps Style) -->
-    <div class="right-map-tools">
-      <button
-        v-if="compactLayout"
-        class="tool-item"
-        :class="{ active: mobileToolsOpen }"
-        :aria-expanded="mobileToolsOpen"
-        aria-label="地图工具"
-        @click="toggleMobileTools"
-      >
-        <q-icon name="tune" size="20px" />
-        <span>工具</span>
-      </button>
-      <div class="tool-group" :class="{ 'is-open': mobileToolsOpen }">
-      <button class="tool-item" aria-label="云端星表编辑器" @click="closeMapOverlays(); cloudEditorOpen = true">
-        <q-icon name="edit" size="18px" />
-        <span>编辑</span>
-      </button>
-      <button class="tool-item" aria-label="图层设置" @click="closeMapOverlays(); layersOpen = true">
-        <q-icon name="layers" size="18px" />
-        <span>图层</span>
-      </button>
-      <button class="tool-item" aria-label="星表导览" @click="closeMapOverlays(); catalogOpen = true">
-        <q-icon name="manage_search" size="18px" />
-        <span>星表</span>
-      </button>
-      <button
-        v-if="compactLayout"
-        class="tool-item"
-        aria-label="梅西耶目录"
-        @click="mobileToolsOpen = false; messierCatalogOpen = true"
-      >
-        <q-icon name="collections" size="18px" />
-        <span>梅西耶</span>
-      </button>
-      <button
-        class="tool-item"
-        :class="{ active: leaderboardOpen }"
-        title="扫星榜 · 热门目的地 · 收藏 · 最新打卡"
-        @click="leaderboardOpen = true"
-      >
-        <q-icon name="emoji_events" size="18px" color="amber-8" />
-        <span>榜单</span>
-      </button>
-      <button
-        class="tool-item"
-        :class="{ active: communityAccount }"
-        :title="communityAccount ? `已登录为 ${communityAccount.username}` : '登录或注册账号'"
-        @click="accountOpen = true"
-      >
-        <q-icon name="account_circle" size="18px" />
-        <span>账号</span>
-      </button>
-      <div class="tool-divider" />
-      <button
-        class="tool-item"
-        :class="{ active: viewMode === '2d' }"
-        :title="viewMode === '2d' ? '2D 俯视 · 拖拽平移，点击切回 3D' : '3D 视角 · 拖拽旋转，点击切换 2D'"
-        :aria-pressed="viewMode === '2d'"
-        @click="toggleMapView"
-      >
-        <q-icon :name="viewMode === '2d' ? 'map' : 'view_in_ar'" size="18px" />
-        <span>{{ viewMode === '2d' ? '2D' : '3D' }}</span>
-      </button>
-      <div class="tool-divider" />
-      <button class="tool-item" :class="{ active: showOrbits }" title="显示/隐藏行星轨道" @click="showOrbits = !showOrbits">
-        <q-icon name="track_changes" size="18px" />
-        <span>轨道</span>
-      </button>
-      <button class="tool-item" :class="{ active: showGrid }" title="显示/隐藏参考系网格" @click="showGrid = !showGrid">
-        <q-icon name="grid_on" size="18px" />
-        <span>网格</span>
-      </button>
-      <button class="tool-item" :class="{ active: showWormholes }" title="显示/隐藏科幻航道" @click="showWormholes = !showWormholes">
-        <q-icon name="hub" size="18px" />
-        <span>航道</span>
-      </button>
-      <button class="tool-item" :class="{ active: showLabels }" title="显示/隐藏天体标注" @click="showLabels = !showLabels">
-        <q-icon name="label" size="18px" />
-        <span>标注</span>
-      </button>
-      <button class="tool-item" :class="{ active: showRouteEndpoints }" type="button"
-        aria-label="显示起点和终点" :aria-pressed="showRouteEndpoints" title="显示/隐藏起点和终点"
-        @click="showRouteEndpoints = !showRouteEndpoints">
-        <q-icon name="flag" size="18px" />
-        <span>起终点</span>
-      </button>
-      <button
-        class="tool-item"
-        :class="{ active: displayPopoverOpen }"
-        title="调节星体大小与亮度增益"
-        @click.stop="displayPopoverOpen = !displayPopoverOpen"
-      >
-        <q-icon name="tune" size="18px" />
-        <span>显示</span>
-      </button>
-      <div class="tool-divider" />
-      <button class="tool-item" title="放大" @click="mapRef?.zoomByFactor(0.6)">
-        <q-icon name="add" size="20px" />
-      </button>
-      <button class="tool-item" title="缩小" @click="mapRef?.zoomByFactor(1.65)">
-        <q-icon name="remove" size="20px" />
-      </button>
-      <button class="tool-item" title="居中航线" @click="mapRef?.focusCameraOnRoute()">
-        <q-icon name="my_location" size="18px" />
-      </button>
-      <div class="tool-divider" />
-      <button class="tool-item" title="重置所有已保存设置" @click="resetSavedSettings">
-        <q-icon name="settings_backup_restore" size="17px" />
-        <span>重置</span>
-      </button>
-      </div>
-
-      <!-- Display Settings Popover (Star Size, Brightness Gain, Planet Scale) -->
-      <div v-if="displayPopoverOpen" class="display-popover" @click.stop>
-        <div class="dp-head">
-          <span>显示与亮度增益</span>
-          <button class="dp-reset" @click="resetDisplaySliders">默认</button>
-        </div>
-        <div class="dp-row">
-          <span>恒星显示大小</span>
-          <strong>{{ starSizeScale.toFixed(2) }}×</strong>
-        </div>
-        <q-slider v-model="starSizeScale" :min="0.5" :max="2.5" :step="0.05" color="primary" dense />
-
-        <div class="dp-row q-mt-xs">
-          <span>星体亮度增益</span>
-          <strong>{{ starBrightnessGain.toFixed(2) }}×</strong>
-        </div>
-        <q-slider v-model="starBrightnessGain" :min="0.4" :max="2.5" :step="0.05" color="amber-8" dense />
-
-        <div class="dp-row q-mt-xs">
-          <span>行星模型放大</span>
-          <strong>{{ planetScaleBoost === 1 ? '1× (真实比例)' : `${planetScaleBoost}×` }}</strong>
-        </div>
-        <q-slider v-model="planetScaleBoost" :min="1" :max="50" :step="1" color="indigo-6" dense />
-
-        <div class="dp-row q-mt-sm items-center">
-          <span>HDR 高动态亮度</span>
-          <q-toggle v-model="hdrEnabled" color="primary" dense />
-        </div>
-        <div class="dp-row items-center">
-          <span>星体辉光 (Bloom · 较耗性能)</span>
-          <q-toggle v-model="hdrBloomEnabled" color="amber-8" dense />
-        </div>
-        <template v-if="hdrBloomEnabled">
-          <div class="dp-row">
-            <span>辉光强度</span>
-            <strong>{{ hdrBloomStrength.toFixed(2) }}</strong>
-          </div>
-          <q-slider v-model="hdrBloomStrength" :min="0" :max="1.5" :step="0.05" color="amber-8" dense />
-        </template>
-      </div>
-    </div>
-
-    <!-- Bottom Dynamic Continuous Scale Bar & Time Warp Clock -->
-    <div class="bottom-status-bar">
-      <div class="time-warp-controls">
-        <button
-          class="tw-btn"
-          :aria-label="playbackPaused ? '继续播放' : '暂停播放'"
-          :title="playbackPaused ? '继续播放' : '暂停播放'"
-          @click="togglePlaybackPause"
-        >
-          <q-icon :name="playbackPaused ? 'play_arrow' : 'pause'" size="16px" />
-        </button>
-        <button class="tw-date" type="button" aria-label="选择模拟日期和时间" @click="openCalendar">
-          {{ formattedSimDate }}
-          <q-icon name="event" size="14px" />
-        </button>
-        <TimeWarpControl v-if="isNavigating" v-model="simSpeed" :rates="NAVIGATION_RATES" label="导航倍速"
-          :title="activeRoute ? `全程播放约 ${formatDurationSec(navigationPlaybackSeconds(activeRoute.coordTimeSec) / simSpeed)}` : '导航倍速'" />
-        <TimeWarpControl v-else :model-value="timeWarpSecPerSec" :rates="CLOCK_RATES" label="星图时钟倍率" @update:model-value="setTimeWarp" />
-        <button class="tw-btn" title="重置为当前现实时间" @click="resetSimTime">
-          <q-icon name="restart_alt" size="15px" />
-        </button>
-      </div>
-      <span class="status-sep" />
-      <div class="scale-readout">
-        <span class="scale-bar-line" />
-        <span class="scale-val">{{ formatDistanceLy(cameraTelemetry.camDistLy) }}</span>
-      </div>
-      <span class="status-sep" />
-      <span class="status-meta">
-        实体 {{ cameraTelemetry.visibleMeshes }} / 裁剪 {{ cameraTelemetry.culledMeshes }}
-      </span>
-    </div>
+    <MapStatusBar
+      v-model:sim-speed="simSpeed"
+      :playback-paused="playbackPaused"
+      :formatted-sim-date="formattedSimDate"
+      :is-navigating="isNavigating"
+      :time-warp-sec-per-sec="timeWarpSecPerSec"
+      :navigation-rates="NAVIGATION_RATES"
+      :clock-rates="CLOCK_RATES"
+      :camera-distance-ly="cameraTelemetry.camDistLy"
+      :visible-meshes="cameraTelemetry.visibleMeshes"
+      :culled-meshes="cameraTelemetry.culledMeshes"
+      :active-route="activeRoute"
+      :format-distance-ly="formatDistanceLy"
+      :format-duration-sec="formatDurationSec"
+      :navigation-playback-seconds="navigationPlaybackSeconds"
+      @toggle-playback="togglePlaybackPause"
+      @open-calendar="openCalendar"
+      @set-time-warp="setTimeWarp"
+      @reset-time="resetSimTime"
+    />
     <div v-if="historicalMission && historicalRoute" class="mission-playback">
       <button type="button" title="打开任务时间线" @click="openCalendar">{{ historicalMission.name }}</button>
       <input type="range" min="0" max="100000" :value="Math.round(historicalProgress * 100000)"
@@ -1213,23 +962,14 @@
       @switch-frame="ctxSwitchFrame"
     />
 
-    <q-dialog v-model="layersOpen">
-      <q-card class="layers-dialog" style="width: 380px">
-        <q-card-section class="row items-center justify-between">
-          <div class="text-h6">图层设置</div>
-          <q-btn flat round dense icon="close" aria-label="关闭图层设置" v-close-popup />
-        </q-card-section>
-        <q-list separator>
-          <q-item v-for="layer in layerOptions" :key="layer.key">
-            <q-item-section>{{ layer.label }}</q-item-section>
-            <q-item-section side>
-              <q-toggle v-model="starMapStore[layer.key]" :aria-label="layer.label" color="primary" />
-            </q-item-section>
-          </q-item>
-        </q-list>
-      </q-card>
-    </q-dialog>
-
+    <MapCatalogDialogs
+      v-model:layers-open="layersOpen"
+      v-model:messier-open="messierCatalogOpen"
+      :layer-options="layerOptions"
+      :messier-bodies="messierBodies"
+      :format-distance-ly="formatDistanceLy"
+      @select="openMessierBody"
+    />
     <HohmannWindowDialog v-model="hohmannWindowOpen" :route="hohmannWindowRoute" :epoch-ms="simEpochMs" @choose="applyCalendarEpoch" />
 
     <CatalogQueryDialog
@@ -1291,11 +1031,15 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowR
 import { storeToRefs } from 'pinia';
 import StarMap3D, { type CameraTelemetry } from '@/components/StarMap3D.vue';
 import BodyCommentsSection from '@/components/BodyCommentsSection.vue';
+import MapViewBar from '@/components/MapViewBar.vue';
+import MapStatusBar from '@/components/MapStatusBar.vue';
+import MapCatalogDialogs from '@/components/MapCatalogDialogs.vue';
+import MapSearchBox from '@/components/MapSearchBox.vue';
+import MapToolbar from '@/components/MapToolbar.vue';
 import BodyInspectorCard from '@/components/BodyInspectorCard.vue';
 import MapContextMenu from '@/components/MapContextMenu.vue';
 import CatalogQueryDialog from '@/components/CatalogQueryDialog.vue';
 import CloudCatalogDialog from '@/components/CloudCatalogDialog.vue';
-import TimeWarpControl from '@/components/TimeWarpControl.vue';
 import { CLOCK_RATES, NAVIGATION_RATES, stepRate } from '@/physics/timeRates';
 import { CLOUD_BODY_TYPES, cloudBody, cloudWormhole, type CatalogDraft, type CloudEntry, type CloudSample } from '@/data/cloudCatalog';
 import HohmannWindowDialog from '@/components/HohmannWindowDialog.vue';
@@ -1719,7 +1463,7 @@ const searchFiltersOpen = ref(false);
 const searchCategory = ref<BodyCategory | 'all'>('all');
 const searchMaxDistance = ref('');
 const searchTargetId = ref<string | null>(null);
-const searchInput = ref<HTMLInputElement | null>(null);
+const searchInput = ref<InstanceType<typeof MapSearchBox> | null>(null);
 type RoutePointKind = 'origin' | 'destination' | 'waypoint';
 const pickingTarget = ref<RoutePointKind | null>(null);
 const compactLayout = ref(false);
@@ -1751,7 +1495,7 @@ function focusSearchFor(target: RoutePointKind) {
   pickingTarget.value = target;
   if (compactLayout.value) mobilePlannerOpen.value = false;
   searchOpen.value = true;
-  searchInput.value?.focus();
+  searchInput.value?.input?.focus();
 }
 
 interface QuickScaleJump {
@@ -2719,7 +2463,7 @@ function clearSearch() {
   searchQuery.value = '';
   searchTargetId.value = null;
   searchOpen.value = true;
-  searchInput.value?.focus();
+  searchInput.value?.input?.focus();
 }
 
 function openFirstSearchResult() {
@@ -2737,7 +2481,7 @@ function pickSearchResult(body: CelestialBody) {
 
 function openSearchPlace(body: CelestialBody, showReviews = false) {
   searchOpen.value = false;
-  searchInput.value?.blur();
+  searchInput.value?.input?.blur();
   onSelectBody(body);
   searchTargetId.value = body.id;
   void showReviews;
@@ -2761,7 +2505,7 @@ function pickSearchEndpoint(target: RoutePointKind, body: CelestialBody, openPla
   searchQuery.value = '';
   searchOpen.value = false;
   if (compactLayout.value && openPlanner) {
-    searchInput.value?.blur();
+    searchInput.value?.input?.blur();
     mobilePlannerOpen.value = true;
   }
 }
@@ -2791,7 +2535,7 @@ async function openContextMenu(payload: ContextPosition & { body: CelestialBody 
   closeMapOverlays();
   if (payload.touch) {
     mobilePlannerOpen.value = false;
-    searchInput.value?.blur();
+    searchInput.value?.input?.blur();
   }
   contextMenu.value = payload;
   if (payload.touch) return;
@@ -2811,6 +2555,16 @@ function closeMapOverlays() {
   frameMenuOpen.value = false;
   mobileToolsOpen.value = false;
   displayPopoverOpen.value = false;
+}
+
+function openTool(name: 'cloud' | 'layers' | 'catalog' | 'messier' | 'leaderboard' | 'account') {
+  closeMapOverlays();
+  if (name === 'cloud') cloudEditorOpen.value = true;
+  else if (name === 'layers') layersOpen.value = true;
+  else if (name === 'catalog') catalogOpen.value = true;
+  else if (name === 'messier') messierCatalogOpen.value = true;
+  else if (name === 'leaderboard') leaderboardOpen.value = true;
+  else accountOpen.value = true;
 }
 
 const contextFrameShortcut = computed<{ id: ReferenceFrameId; label: string } | null>(() => {
@@ -3412,6 +3166,12 @@ watch(
 </script>
 
 <style scoped lang="scss" src="./page.scss"></style>
+
+
+
+
+
+
 
 
 
