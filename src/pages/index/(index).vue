@@ -441,6 +441,8 @@ import PropulsionSettingsPanel from '@/components/PropulsionSettingsPanel.vue';
 import MapDialogHost from '@/components/MapDialogHost.vue';
 import { bodyLocation, bodyMassLabel, bodyMassSourceLabel, categoryLabel, fictionParameterLabels, formatMassTons } from '@/utils/mapLabels';
 import MapToolbar from '@/components/MapToolbar.vue';
+import { ROUTE_PRESETS, type RoutePreset } from '@/data/routePresets';
+const routePresets = ROUTE_PRESETS;
 import BodyInspectorCard from '@/components/BodyInspectorCard.vue';
 import MapContextMenu from '@/components/MapContextMenu.vue';
 import CatalogQueryDialog from '@/components/CatalogQueryDialog.vue';
@@ -451,6 +453,7 @@ import type { WindowRoute } from '@/planning/hohmannWindows';
 import SimulationCalendar from '@/components/SimulationCalendar.vue';
 import { buildEphemerisRoute, loadMissionCenters, loadMissionRoute, missionCenterPosition, type HistoricalMission, type MissionCenters, type MissionEvent } from '@/data/historicalMissions';
 import type { computeNBodyManeuverRoute } from '@/planning/nbody';
+import { parseHygCatalog, type HygCatalogFile } from '@/data/hygCatalog';
 import {
   fetchCloudEntry,
   hitBodyStat,
@@ -461,7 +464,6 @@ import { useStarMapStore } from '@/stores/starmap-store';
 import type {
   BodyCategory,
   CelestialBody,
-  HygStarRaw,
   ManeuverNodeSpec,
   ParkingOrientation,
   PropulsionMode,
@@ -481,12 +483,10 @@ import {
 import { buildExoplanetBodies, updateExoplanetBodiesAtMs } from '@/data/exoplanets';
 import { SCIFI_LANDMARKS } from '@/data/scifiSystems';
 import { createBodyCatalog } from '@/data/bodyCatalog';
-import { MULTIPLE_STAR_NAMES } from '@/data/multipleStars';
 import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
 import { NEW_MESSIER_BODIES, withMessierMetadata } from '@/data/messier';
 import { loadGalaxyCatalog } from '@/data/galaxies';
-import { estimateStellarMassSolar } from '@/data/stellarParameters';
-import { C_KM_S, computeShipDeltaVKmS, HAIL_MARY_CONSTANT_ACCEL, RELATIVITY_DEMO_SHIP, SHIP_ROSTER } from '@/data/ships';
+import { C_KM_S, computeShipDeltaVKmS, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
 import {
   computeItinerary,
@@ -495,7 +495,6 @@ import {
 } from '@/planning/propulsion';
 import { isRelativisticSublight, lorentzFactor, navigationPlaybackSeconds, sampleNavigationMetrics, sampleRouteAtProgress } from '@/physics/trajectory';
 import {
-  bvToHexColor,
   formatDeltaV,
   formatDistanceLy,
   formatDurationSec,
@@ -2144,118 +2143,6 @@ function onSelectShip(ship: ShipSpec) {
 }
 
 // Presets
-interface RoutePreset {
-  label: string;
-  originMatch: string;
-  destMatch: string;
-  shipId: string;
-  mode: PropulsionMode;
-  frame?: ReferenceFrameId;
-  waypoints?: { bodyId: string; refuelTons: number }[];
-  coastSpeedKmS?: number;
-}
-
-const routePresets: RoutePreset[] = [
-  {
-    label: '地月 · 阿波罗',
-    originMatch: 'earth',
-    destMatch: 'moon',
-    shipId: 'apollo-csm',
-    mode: 'hohmann',
-    frame: 'geocentric_equatorial',
-  },
-  {
-    label: '火星 · 星舰V3',
-    originMatch: 'earth',
-    destMatch: 'mars',
-    shipId: 'starship-v3',
-    mode: 'hohmann',
-    frame: 'heliocentric_ecliptic',
-  },
-  {
-    label: '土星 · 木星引力弹弓',
-    originMatch: 'earth',
-    destMatch: 'saturn',
-    shipId: 'starship-v4',
-    mode: 'hohmann',
-    frame: 'heliocentric_ecliptic',
-  },
-  {
-    label: '挽救计划 · 阿德里安',
-    originMatch: 'earth',
-    destMatch: 'adrian-hailmary',
-    shipId: HAIL_MARY_CONSTANT_ACCEL.id,
-    mode: 'constant_accel',
-    frame: 'heliocentric_ecliptic',
-  },
-  {
-    label: '挽救计划 · 洛基母星',
-    originMatch: 'earth',
-    destMatch: 'erid-hailmary',
-    shipId: 'hail-mary',
-    mode: 'accel_coast_decel',
-    frame: 'heliocentric_ecliptic',
-    waypoints: [{ bodyId: 'adrian-hailmary', refuelTons: 2000 }],
-    coastSpeedKmS: 0.89 * C_KM_S,
-  },
-  {
-    label: '相对论演示 · 开普勒 186f',
-    originMatch: 'earth',
-    destMatch: 'kepler-186f',
-    shipId: RELATIVITY_DEMO_SHIP.id,
-    mode: 'constant_accel',
-    frame: 'heliocentric_ecliptic',
-  },
-  {
-    label: '三体 · 第一舰队',
-    originMatch: 'trisolaris',
-    destMatch: 'earth',
-    shipId: 'trisolaris-first-fleet',
-    mode: 'accel_coast_decel',
-    coastSpeedKmS: 0.011 * C_KM_S,
-    frame: 'heliocentric_ecliptic',
-  },
-  {
-    label: '三体 · 第二舰队',
-    originMatch: 'trisolaris',
-    destMatch: 'earth',
-    shipId: 'trisolaris-second-fleet',
-    mode: 'warp',
-    frame: 'heliocentric_ecliptic',
-  },
-  {
-    label: '星际穿越 · 米勒星球',
-    originMatch: 'earth',
-    destMatch: 'miller-planet',
-    shipId: 'endurance',
-    mode: 'wormhole',
-    frame: 'galactocentric',
-  },
-  {
-    label: '瓦肯星 · 企业号',
-    originMatch: 'earth',
-    destMatch: 'vulcan-startrek',
-    shipId: 'enterprise-d',
-    mode: 'warp',
-    frame: 'galactocentric',
-  },
-  {
-    label: '群星 · L-星门终末出口',
-    originMatch: 'earth',
-    destMatch: 'terminal-egress',
-    shipId: 'stellaris-titan',
-    mode: 'wormhole',
-    frame: 'galactocentric',
-  },
-  {
-    label: '仙女座M31 · 虫洞',
-    originMatch: 'earth',
-    destMatch: 'andromeda',
-    shipId: 'endurance',
-    mode: 'wormhole',
-    frame: 'galactocentric',
-  },
-];
 
 function findBodyByKey(key: string): CelestialBody | undefined {
   return bodiesById.value.get(key.toLowerCase()) ?? bodyCatalog.value.search(key)[0];
@@ -2312,24 +2199,6 @@ function resetSavedSettings() {
   setTimeout(() => mapRef.value?.focusCameraOnRoute(), 80);
 }
 
-type HygTuple = [
-  number, // 0: id
-  string, // 1: name
-  string, // 2: zh
-  string, // 3: note
-  string, // 4: con
-  string, // 5: spect
-  number, // 6: x
-  number, // 7: y
-  number, // 8: z
-  number, // 9: dist
-  number, // 10: mag
-  number, // 11: ci
-  number, // 12: vx
-  number, // 13: vy
-  number, // 14: vz
-  number, // 15: featured (0|1)
-];
 
 function updateBootSplash(pct: number, text: string) {
   const bar = document.getElementById('boot-splash-bar');
@@ -2374,61 +2243,7 @@ onMounted(async () => {
       rawText = await res.text();
     }
     updateBootSplash(78, '正在解析星表与构建银河系 / 科幻星系模型...');
-    const json = JSON.parse(rawText) as { format?: string; aliases?: Record<number, string[]>; stars: Array<HygTuple | HygStarRaw> };
-    const realHyg: CelestialBody[] = [];
-
-    if (json.format === 'tuple') {
-      const tuples = json.stars as HygTuple[];
-      for (let i = 0; i < tuples.length; i++) {
-        const t = tuples[i]!;
-        if (t[0] === 0) continue; // Sun is in solarBodies
-        const massSolar = estimateStellarMassSolar(t[5], t[11]);
-        realHyg.push({
-          id: `hyg-${t[0]}`,
-          name: t[1],
-          zh: MULTIPLE_STAR_NAMES[`hyg-${t[0]}`] ?? (t[2] || t[1]),
-          aliases: MULTIPLE_STAR_NAMES[`hyg-${t[0]}`] ? [t[2], ...(json.aliases?.[t[0]] ?? [])] : json.aliases?.[t[0]],
-          category: t[9] <= 55 ? 'nearby_star' : 'bright_star',
-          note: t[3] || undefined,
-          con: t[4] || undefined,
-          spect: t[5] || undefined,
-          massSolar,
-          massKg: massSolar * 1.98847e30,
-          massSource: 'spectral-estimate',
-          posLy: [t[6], t[7], t[8]],
-          velKmS: [t[12], t[13], t[14]],
-          distLy: t[9],
-          mag: t[10],
-          ci: t[11],
-          color: bvToHexColor(t[11]),
-          featured: t[15] === 1,
-        });
-      }
-    } else {
-      for (const s of json.stars as HygStarRaw[]) {
-        if (s.id === 'hyg-0') continue;
-        const massSolar = estimateStellarMassSolar(s.spect, s.ci);
-        realHyg.push({
-          id: s.id,
-          name: s.name,
-          zh: s.zh || s.name,
-          category: s.dist <= 55 ? 'nearby_star' : 'bright_star',
-          note: s.note,
-          posLy: [s.x, s.y, s.z],
-          velKmS: [s.vx, s.vy, s.vz],
-          distLy: s.dist,
-          mag: s.mag,
-          spect: s.spect,
-          massSolar,
-          massKg: massSolar * 1.98847e30,
-          massSource: 'spectral-estimate',
-          ci: s.ci,
-          color: bvToHexColor(s.ci),
-          con: s.con,
-          featured: s.featured,
-        });
-      }
-    }
+    const realHyg = parseHygCatalog(JSON.parse(rawText) as HygCatalogFile);
 
     // Merge 51,800+ real HYG stars + famous Milky Way supergiants/pulsars + 2,500 selectable spiral-arm stars!
     hygStars.value = [...realHyg, ...FAMOUS_GALACTIC_STARS.map(withMessierMetadata), ...generateMilkyWaySectorStars(2500)];
@@ -2516,6 +2331,9 @@ watch(
 </script>
 
 <style scoped lang="scss" src="./page.scss"></style>
+
+
+
 
 
 
