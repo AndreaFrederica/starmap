@@ -1,4 +1,13 @@
 <template>
+  <div class="param-title-row">
+    <span>停泊轨道 ({{ originBodyZh || '地球' }})</span>
+    <strong>{{ parkingAltKm }} km · 相位 {{ burnPhaseDeg }}°</strong>
+  </div>
+  <div class="nbody-dual-sliders">
+    <q-slider v-model="parkingAltKm" :min="200" :max="25000" :step="200" color="grey-7" dense />
+    <q-slider v-model="burnPhaseDeg" :min="0" :max="360" :step="2" color="grey-7" dense />
+  </div>
+
   <div class="node-list-bar">
     <button v-for="(node, idx) in orderedManeuverNodes" :key="node.id" class="node-pill"
       :class="{ active: node.id === activeManeuverNodeId }" @click="activeManeuverNodeId = node.id">
@@ -73,9 +82,12 @@ const activeManeuverNodeId = defineModel<string>('activeManeuverNodeId', { requi
 const horizonDays = defineModel<number>('horizonDays', { required: true });
 const toleranceLog = defineModel<number>('toleranceLog', { required: true });
 const stepLog = defineModel<number>('stepLog', { required: true });
+const parkingAltKm = defineModel<number>('parkingAltKm', { required: true });
+const burnPhaseDeg = defineModel<number>('burnPhaseDeg', { required: true });
 
 interface EditableNode extends ManeuverNodeSpec { id: string; label: string; tDays: number; progradeKmS: number; normalKmS: number; radialKmS: number }
 defineProps<{
+  originBodyZh: string;
   orderedManeuverNodes: readonly EditableNode[];
   activeManeuverNode: EditableNode | null;
   nodeCount: number;
@@ -94,7 +106,7 @@ defineEmits<{
 </script>
 
 <style scoped lang="scss">
-.node-list-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0; }
+.nbody-dual-sliders { display: grid; gap: 2px; }\n.node-list-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0; }
 .node-pill { border: 1px solid #e5e7eb; background: #fff; color: #4b5563; border-radius: 999px; padding: 4px 8px; font-size: 10.5px; cursor: pointer; &.active { border-color: #1677ff; color: #1677ff; background: #eff6ff; } }
 .node-add-btn { border: 1px dashed #93c5fd; background: #f8fbff; color: #1677ff; border-radius: 999px; padding: 4px 8px; font-size: 10.5px; cursor: pointer; }
 .active-node-editor { margin-top: 4px; }
@@ -107,5 +119,6 @@ defineEmits<{
 .horizon-pills { display: flex; gap: 3px; }
 .h-chip { border: 1px solid #e5e7eb; background: #fff; color: #4b5563; border-radius: 5px; padding: 3px 6px; font-size: 10px; cursor: pointer; &.active { border-color: #1677ff; color: #1677ff; background: #eff6ff; } }
 </style>
+
 
 

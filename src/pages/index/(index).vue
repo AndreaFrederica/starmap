@@ -71,7 +71,7 @@
         :is-favorite="isFavorite"
         :is-last-route-stop="isLastRouteStop"
         :category-label="categoryLabel"
-        :body-location="bodyLocation"
+        :body-location="bodyLocationLabel"
         :planner-collapsed="plannerCollapsed"
         :compact-layout="compactLayout"
         @toggle-filters="toggleSearchFilters"
@@ -157,36 +157,28 @@
             :c-km-s="C_KM_S"
             :warp-factor-to-speed-c="warpFactorToSpeedC"
           />
-          <div v-else-if="propulsionMode === 'nbody_maneuver'" class="param-panel">
-            <div class="param-title-row">
-              <span>停泊轨道 ({{ originBody?.zh || '地球' }})</span>
-              <strong>{{ nbodyParkingAltKm }} km · 相位 {{ nbodyBurnPhaseDeg }}°</strong>
-            </div>
-            <div class="nbody-dual-sliders">
-              <q-slider v-model="nbodyParkingAltKm" :min="200" :max="25000" :step="200" color="grey-7" dense />
-              <q-slider v-model="nbodyBurnPhaseDeg" :min="0" :max="360" :step="2" color="grey-7" dense />
-            </div>
-
-            <ManeuverNodesPanel
-              v-model:active-maneuver-node-id="activeManeuverNodeId"
-              v-model:horizon-days="nbodyHorizonDays"
-              v-model:tolerance-log="nbodyToleranceLog"
-              v-model:step-log="nbodyStepLog"
-              :ordered-maneuver-nodes="orderedManeuverNodes"
-              :active-maneuver-node="activeManeuverNode"
-              :node-count="maneuverNodes.length"
-              :max-step-sec="nbodyMaxStepSec"
-              :pending="nbodyPending"
-              :error="nbodyError"
-              :format-duration-sec="formatDurationSec"
-              @add-node="addManeuverNodeAtDays()"
-              @update-node="Object.assign(activeManeuverNode!, $event)"
-              @zero-node="zeroActiveNode"
-              @remove-node="removeActiveNode"
-              @experiment="applyNBodyExperiment"
-            />
-          </div>
-          <HohmannPanel
+          <ManeuverNodesPanel
+            v-else-if="propulsionMode === 'nbody_maneuver'"
+            v-model:active-maneuver-node-id="activeManeuverNodeId"
+            v-model:horizon-days="nbodyHorizonDays"
+            v-model:tolerance-log="nbodyToleranceLog"
+            v-model:step-log="nbodyStepLog"
+            v-model:parking-alt-km="nbodyParkingAltKm"
+            v-model:burn-phase-deg="nbodyBurnPhaseDeg"
+            :origin-body-zh="originBody?.zh ?? ''"
+            :ordered-maneuver-nodes="orderedManeuverNodes"
+            :active-maneuver-node="activeManeuverNode"
+            :node-count="maneuverNodes.length"
+            :max-step-sec="nbodyMaxStepSec"
+            :pending="nbodyPending"
+            :error="nbodyError"
+            :format-duration-sec="formatDurationSec"
+            @add-node="addManeuverNodeAtDays()"
+            @update-node="Object.assign(activeManeuverNode!, $event)"
+            @zero-node="zeroActiveNode"
+            @remove-node="removeActiveNode"
+            @experiment="applyNBodyExperiment"
+          />          <HohmannPanel
             v-else-if="propulsionMode === 'hohmann'"
             v-model:speed-factor="hohmannSpeedFactor"
             v-model:gravity-assist="enableGravityAssist"
@@ -310,7 +302,7 @@
       :related-bodies="relatedFictionBodies"
       :fiction-parameter-labels="fictionParameterLabels"
       :category-label="categoryLabel"
-      :body-location="bodyLocation"
+      :body-location="bodyLocationLabel"
       :body-mass-label="bodyMassLabel"
       :body-mass-source-label="bodyMassSourceLabel"
       :format-distance-ly="formatDistanceLy"
@@ -404,29 +396,30 @@
       </q-card>
     </q-dialog>
 
-    <!-- Ship Selector Modal -->
-    <ShipSelectorDialog
-      v-model="shipDialogOpen"
+    <MapDialogHost
+      v-model:ship-open="shipDialogOpen"
+      v-model:leaderboard-open="leaderboardOpen"
+      v-model:cloud-open="cloudEditorOpen"
+      v-model:account-open="accountOpen"
+      v-model:account="communityAccount"
       :ships="SHIP_ROSTER"
       :selected-ship-id="selectedShip.id"
-      @select="onSelectShip"
-    />
-
-    <!-- Star Leaderboard, Favorites & Recent Check-ins Drawer (Cloudflare D1) -->
-    <StarLeaderboardDialog
-      v-model="leaderboardOpen"
       :all-bodies="allBodies"
       :favorite-ids="favoriteBodyIds"
+      :username="communityAccount?.username"
+      :cloud-draft-source="cloudDraftSource"
+      :route-source="currentCloudRoute"
+      :wormholes="availableWormholes"
+      :cloud-load-error="cloudLoadError"
+      @select-ship="onSelectShip"
       @fly-to="onLeaderboardFlyTo"
       @route-to="onLeaderboardRouteTo"
       @toggle-favorite="toggleFavorite"
-    />
-    <CloudCatalogDialog v-model="cloudEditorOpen" :username="communityAccount?.username" :source="cloudDraftSource"
-      :route-source="currentCloudRoute" :wormholes="availableWormholes"
-      :load-error="cloudLoadError" @login="cloudEditorOpen = false; accountOpen = true"
-      @load="loadCloudEntry" @preview="previewCloudEntry" @remove="removeCloudEntry" />
-    <CommunityAccountDialog v-model="accountOpen" v-model:account="communityAccount" />
-  </q-page>
+      @cloud-login="cloudEditorOpen = false; accountOpen = true"
+      @load-cloud="loadCloudEntry"
+      @preview-cloud="previewCloudEntry"
+      @remove-cloud="removeCloudEntry"
+    />  </q-page>
 </template>
 
 <script setup lang="ts">
@@ -445,18 +438,16 @@ import ManeuverNodesPanel from '@/components/ManeuverNodesPanel.vue';
 import RouteSetupPanel from '@/components/RouteSetupPanel.vue';
 import HohmannPanel from '@/components/HohmannPanel.vue';
 import PropulsionSettingsPanel from '@/components/PropulsionSettingsPanel.vue';
+import MapDialogHost from '@/components/MapDialogHost.vue';
+import { bodyLocation, bodyMassLabel, bodyMassSourceLabel, categoryLabel, fictionParameterLabels, formatMassTons } from '@/utils/mapLabels';
 import MapToolbar from '@/components/MapToolbar.vue';
 import BodyInspectorCard from '@/components/BodyInspectorCard.vue';
 import MapContextMenu from '@/components/MapContextMenu.vue';
 import CatalogQueryDialog from '@/components/CatalogQueryDialog.vue';
-import CloudCatalogDialog from '@/components/CloudCatalogDialog.vue';
 import { CLOCK_RATES, NAVIGATION_RATES, stepRate } from '@/physics/timeRates';
 import { CLOUD_BODY_TYPES, cloudBody, cloudWormhole, type CatalogDraft, type CloudEntry, type CloudSample } from '@/data/cloudCatalog';
 import HohmannWindowDialog from '@/components/HohmannWindowDialog.vue';
 import type { WindowRoute } from '@/planning/hohmannWindows';
-import ShipSelectorDialog from '@/components/ShipSelectorDialog.vue';
-import StarLeaderboardDialog from '@/components/StarLeaderboardDialog.vue';
-import CommunityAccountDialog from '@/components/CommunityAccountDialog.vue';
 import SimulationCalendar from '@/components/SimulationCalendar.vue';
 import { buildEphemerisRoute, loadMissionCenters, loadMissionRoute, missionCenterPosition, type HistoricalMission, type MissionCenters, type MissionEvent } from '@/data/historicalMissions';
 import type { computeNBodyManeuverRoute } from '@/planning/nbody';
@@ -967,6 +958,7 @@ const destBody = computed<CelestialBody | null>({
 });
 
 const selectedBody = ref<CelestialBody | null>(null);
+const bodyLocationLabel = (body: CelestialBody) => bodyLocation(body, bodiesById.value, formatDistanceLy);
 const cloudDraftSource = computed<CatalogDraft | null>(() => {
   const body = selectedBody.value;
   if (body) {
@@ -1480,12 +1472,6 @@ const sublightBurnMass = computed(
       ),
     ),
 );
-const massNumberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
-function formatMassTons(tons: number): string {
-  if (tons > 0 && tons < 0.01) return `${massNumberFormat.format(tons * 1000)} kg`;
-  return `${massNumberFormat.format(tons)} t`;
-}
-
 const flightProgress = ref(0);
 let navTimer: number | null = null;
 let lastSpokenStepIdx = -1;
@@ -1866,12 +1852,6 @@ function resetSearchFilters() {
   searchMaxDistance.value = '';
 }
 
-function bodyLocation(body: CelestialBody): string {
-  const parent = body.orbit && bodiesById.value.get(body.orbit.parentId);
-  const distance = `距太阳 ${formatDistanceLy(body.distLy)}`;
-  if (parent) return `环绕 ${parent.zh} · ${distance}`;
-  return body.con ? `${body.con} · ${distance}` : distance;
-}
 
 function clearSearch() {
   searchQuery.value = '';
@@ -2326,50 +2306,6 @@ const selectedFrameCoord = computed<[string, string, string]>(() => {
   return [`${v[0].toFixed(2)} ly`, `${v[1].toFixed(2)} ly`, `${v[2].toFixed(2)} ly`];
 });
 
-function categoryLabel(cat: BodyCategory): string {
-  const map: Record<BodyCategory, string> = {
-    solar_star: '恒星 (太阳)',
-    planet: '太阳系行星',
-    moon: '天然卫星',
-    dwarf_planet: '矮行星',
-    spacecraft_landmark: '探测器',
-    nearby_star: '近邻恒星',
-    bright_star: '亮星',
-    exoplanet_host: '系外行星母星',
-    exoplanet: '真实系外行星',
-    scifi_planet: '科幻行星 / 卫星',
-    scifi_galaxy: '科幻星系',
-    black_hole: '黑洞',
-    nebula: '星云 / 星团',
-    galaxy: '河外星系',
-    star_cluster: '星团与星群',
-    local_group: '本星系群星系',
-    wormhole: '虫洞节点',
-  };
-  return map[cat] ?? cat;
-}
-
-function bodyMassLabel(body: CelestialBody): string {
-  if (body.massKg === undefined || body.massKg <= 0) return '';
-  if (body.category === 'solar_star' || body.category === 'nearby_star' ||
-      body.category === 'bright_star' || body.category === 'exoplanet_host') {
-    return `质量 ${(body.massSolar ?? body.massKg / 1.98847e30).toPrecision(3)} M☉`;
-  }
-  const earthMasses = body.massKg / 5.9722e24;
-  if (earthMasses >= 0.01) return `质量 ${Number(earthMasses.toPrecision(3))} M⊕`;
-  if (body.massKg >= 1e12) return `质量 ${formatMassTons(body.massKg / 1000)}`;
-  return `质量 ${new Intl.NumberFormat('zh-CN', { maximumSignificantDigits: 3 }).format(body.massKg)} kg`;
-}
-
-const fictionParameterLabels = { official: '官方设定', game: '游戏数据', community: '第三方考据', estimate: '推算' };
-
-function bodyMassSourceLabel(source: NonNullable<CelestialBody['massSource']>): string {
-  if (source === 'orbital-derived') return '质量·轨道反推';
-  if (source === 'game-catalog') return '质量·KSP 设定数据';
-  if (source === 'spectral-estimate') return '质量·光谱估算';
-  if (source === 'fictional-parameter') return '质量·设定参数';
-  return '质量·星表数据';
-}
 
 function resetSavedSettings() {
   starMapStore.resetAll();
@@ -2580,6 +2516,11 @@ watch(
 </script>
 
 <style scoped lang="scss" src="./page.scss"></style>
+
+
+
+
+
 
 
 
