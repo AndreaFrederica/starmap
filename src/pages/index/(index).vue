@@ -91,111 +91,34 @@
           <strong>{{ isNavigating ? '导航' : '航线规划' }}</strong>
           <button aria-label="收起路线面板" @click="mobilePlannerOpen = false"><q-icon name="close" size="20px" /></button>
         </div>
-        <!-- ACTIVE NAVIGATION HUD -->
-        <div v-if="historicalMission" class="param-panel">
-          <div class="param-title-row">
-            <strong>{{ historicalMission.name }}</strong>
-            <q-btn flat dense icon="close" aria-label="退出任务回放" @click="clearHistoricalMission" />
-          </div>
-          <div class="param-muted">{{ historicalMission.summary }} · {{ isCloudMission ? '用户星历' : 'NASA/JPL Horizons' }}</div>
-          <q-list dense class="q-mt-sm">
-            <q-item v-for="event in historicalMission.events" :key="event.date" clickable @click="jumpToMissionEvent(event)">
-              <q-item-section>{{ event.title }}</q-item-section>
-              <q-item-section side>{{ event.date }}<small v-if="event.altitudeKm !== undefined">约 {{ event.altitudeKm.toLocaleString() }} km</small></q-item-section>
-            </q-item>
-          </q-list>
-          <q-btn flat dense color="primary" label="查看全程航迹" @click="showMissionOverview" />
-          <q-btn flat dense color="primary" label="聚焦航天器" @click="mapRef?.focusSpacecraft()" />
-          <q-btn v-if="historicalMission.id === 'cassini'" flat dense color="primary" label="查看绕土星轨道" @click="showSaturnTour" />
-        </div>
-        <template v-else-if="isNavigating && activeRoute">
-          <div class="nav-header-banner">
-            <q-icon :name="currentNavStepIcon" size="26px" color="white" />
-            <div class="nav-header-text">
-              <div class="nav-step-title">{{ currentNavStep?.label ?? '巡航中' }}</div>
-              <div class="nav-step-sub">{{ currentNavStep?.detail }}</div>
-            </div>
-          </div>
-
-          <div class="nav-section">
-            <div class="progress-row">
-              <span>时间进度 {{ (flightProgress * 100).toFixed(1) }}%</span>
-              <span>剩余航程 {{ formatDistanceLy(liveNavMetrics?.remainingLy ?? 0) }}</span>
-            </div>
-            <input
-              class="nav-timeline"
-              type="range"
-              min="0"
-              max="100000"
-              step="1"
-              :value="Math.round(flightProgress * 100000)"
-              :style="{ '--progress': `${flightProgress * 100}%` }"
-              aria-label="模拟导航时间进度"
-              :aria-valuetext="`${(flightProgress * 100).toFixed(1)}%`"
-              @input="seekNavigation"
-            />
-
-            <div class="metric-grid q-mt-md">
-              <div class="metric-box">
-                <div class="metric-k">瞬时航速</div>
-                <div class="metric-v primary">{{ formatSpeed(liveSpeedKmS, liveSpeedBeta) }}</div>
-              </div>
-              <div class="metric-box">
-                <div class="metric-k">洛伦兹因子 / 尺缩</div>
-                <div class="metric-v">γ = {{ liveGamma.toFixed(2) }} ({{ (1 / Math.max(1, liveGamma)).toFixed(3) }}×)</div>
-              </div>
-              <div class="metric-box">
-                <div class="metric-k">船上固有时已过</div>
-                <div class="metric-v">{{ formatDurationSec(liveNavMetrics?.properTimeSec ?? 0) }}</div>
-              </div>
-              <div class="metric-box">
-                <div class="metric-k">地球参考系已过</div>
-                <div class="metric-v">{{ formatDurationSec(activeRoute.coordTimeSec * flightProgress) }}</div>
-              </div>
-              <div v-if="relativisticView && liveNavMetrics?.shipFrameRemainder" class="metric-box span-2">
-                <div class="metric-k">船系本段余距</div>
-                <div class="metric-v success">
-                  {{ formatDistanceLy(liveNavMetrics.shipFrameRemainder.distanceLy) }}
-                </div>
-              </div>
-            </div>
-
-            <div class="nav-toggle-row">
-              <button
-                class="seg-btn"
-                :class="{ active: followShipNav && !cockpitView }"
-                @click="toggleFollowShipNav"
-              >
-                {{ followShipNav && !cockpitView ? '跟随飞船中' : '固定视角' }}
-              </button>
-              <button
-                class="seg-btn"
-                :class="{ active: cockpitView }"
-                @click="toggleCockpitView"
-              >
-                {{ cockpitView ? '舱窗第一人称' : '驾驶舱视角' }}
-              </button>
-              <button
-                class="seg-btn"
-                :class="{ active: relativisticView }"
-                @click="relativisticView = !relativisticView"
-              >
-                相对论
-              </button>
-            </div>
-
-            <div class="nav-action-row">
-              <button class="btn-outline" type="button" aria-label="重播导航" title="从出发时刻重新播放" @click="replayNavigation">
-                <q-icon name="replay" size="18px" />
-                重播
-              </button>
-              <button class="btn-danger flex-1" @click="stopNavigation">退出导航</button>
-              <button class="btn-outline" @click="voiceEnabled = !voiceEnabled">
-                <q-icon :name="voiceEnabled ? 'volume_up' : 'volume_off'" size="18px" />
-              </button>
-            </div>
-          </div>
-        </template>
+        <NavigationHud
+          v-if="historicalMission || (isNavigating && activeRoute)"
+          :historical-mission="historicalMission"
+          :is-cloud-mission="isCloudMission"
+          :is-navigating="isNavigating"
+          :active-route="activeRoute"
+          :current-nav-step="currentNavStep"
+          :current-nav-step-icon="currentNavStepIcon"
+          :flight-progress="flightProgress"
+          :live-nav-metrics="liveNavMetrics"
+          :live-speed-km-s="liveSpeedKmS"
+          :live-speed-beta="liveSpeedBeta"
+          :live-gamma="liveGamma"
+          :follow-ship-nav="followShipNav"
+          :format-distance-ly="formatDistanceLy"
+          :format-speed="formatSpeed"
+          :format-duration-sec="formatDurationSec"
+          @clear-mission="clearHistoricalMission"
+          @jump-event="jumpToMissionEvent"
+          @mission-overview="showMissionOverview"
+          @focus-spacecraft="mapRef?.focusSpacecraft()"
+          @saturn-tour="showSaturnTour"
+          @seek="seekNavigation"
+          @toggle-follow="toggleFollowShipNav"
+          @toggle-cockpit="toggleCockpitView"
+          @replay="replayNavigation"
+          @stop="stopNavigation"
+        />
 
         <!-- ROUTE PLANNER MODE -->
         <template v-else>
@@ -700,131 +623,22 @@
             </q-expansion-item>
           </div>
 
-          <!-- Route Summary Card -->
-          <div v-if="activeRoute" class="route-result">
-            <div v-if="activeRoute.legs" class="param-muted">{{ activeRoute.subtitle }}</div>
-            <div v-else-if="activeRoute.speedReferenceBodyId === 'sgr-a' && activeRoute.mode === 'hohmann'" class="param-muted">
-              {{ activeRoute.subtitle }}
-            </div>
-            <div v-if="orbitPreviews.length" class="row q-gutter-xs q-mb-sm" aria-label="预估轨道">
-              <q-btn v-for="(orbit, index) in orbitPreviews" :key="index" flat dense no-caps color="primary"
-                :label="`${orbit.bodyZh} · ${orbit.isFlyby ? '预估飞掠' : '预估轨道'}`"
-                @click="mapRef?.focusEncounterOrbit(orbit)" />
-            </div>
-            <div class="result-head">
-              <div>
-                <div class="result-time">{{ formatDurationSec(activeRoute.properTimeSec) }}</div>
-                <div class="result-sub">
-                  {{ formatDistanceLy(activeRoute.legs ? activeRoute.pathDistanceLy : activeRoute.directDistanceLy) }}
-                  <template v-if="activeRoute.peakGamma > 1.02">
-                    · 地球耗时 {{ formatDurationSec(activeRoute.coordTimeSec) }}
-                  </template>
-                </div>
-              </div>
-              <span class="status-tag" :class="activeRoute.feasible ? 'ok' : 'warn'">
-                {{ activeRoute.feasible ? 'Δv 充裕' : '超包线' }}
-              </span>
-            </div>
-
-            <!-- Delta-V Budget -->
-            <div class="dv-block">
-              <div class="dv-row">
-                <span>
-                  {{ activeRoute.peakGamma > 1.02 && (activeRoute.mode === 'constant_accel' || activeRoute.mode === 'accel_coast_decel') ? '相对论 Δv（快度预算）' : '所需 Δv' }}
-                  <strong>{{ formatDeltaV(activeRoute.requiredDeltaVKmS) }}</strong>
-                </span>
-                <span :class="activeRoute.feasible ? 'txt-ok' : 'txt-warn'">
-                  {{ activeRoute.itineraryFuel ? '最高单段 ' : '' }}
-                  {{ Math.min(999, Math.round(activeRoute.deltaVUtilization * 100)) }}%
-                </span>
-              </div>
-              <div class="dv-bar">
-                <div
-                  class="dv-bar-fill"
-                  :class="activeRoute.feasible ? 'ok' : 'warn'"
-                  :style="{ width: `${Math.min(100, activeRoute.deltaVUtilization * 100)}%` }"
-                />
-              </div>
-              <div class="dv-caption">
-                {{ activeRoute.feasibilityNote }} · {{ activeRoute.speedReferenceBodyId
-                  ? `相对${bodiesById.get(activeRoute.speedReferenceBodyId)?.zh ?? activeRoute.speedReferenceBodyId}峰值`
-                  : activeRoute.mode === 'hohmann' && activeRoute.legs?.length ? '各航段峰值的最大值' : '峰值' }}
-                {{ formatSpeed(activeRoute.peakVelKmS, activeRoute.peakBeta) }}
-              </div>
-              <div v-if="activeRoute.mode === 'hohmann' && activeRoute.hohmannInfo" class="dv-caption">
-                出发点火 {{ formatDeltaV(activeRoute.hohmannInfo.departureBurnKmS) }} ·
-                抵达制动 {{ formatDeltaV(activeRoute.hohmannInfo.arrivalBurnKmS) }}
-                <br />
-                按当前出发日期和飞行时间求解，Δv 随发射窗口变化。
-              </div>
-              <div v-if="activeRoute.sublightMass" class="dv-caption">
-                干重 {{ formatMassTons(activeRoute.sublightMass.dryTons) }} · 出发湿重
-                {{ formatMassTons(activeRoute.sublightMass.departureTons) }}
-                <br />
-                最低出发湿重 {{ formatMassTons(activeRoute.sublightMass.minimumDepartureTons) }}
-                <br />
-                最低推进剂 {{ formatMassTons(activeRoute.propellantNeededTons) }} /
-                装载 {{ formatMassTons(activeRoute.sublightMass.loadedPropellantTons) }}
-                <br />
-                <template v-if="activeRoute.propellantNeededTons > activeRoute.sublightMass.loadedPropellantTons">
-                  缺 {{ formatMassTons(activeRoute.propellantNeededTons - activeRoute.sublightMass.loadedPropellantTons) }}
-                </template>
-                <template v-else>
-                  抵达余量 {{ formatMassTons(activeRoute.sublightMass.arrivalPropellantTons) }}
-                </template>
-              </div>
-              <div v-if="activeRoute.itineraryFuel" class="dv-caption">
-                合计补给 {{ formatMassTons(activeRoute.itineraryFuel.suppliedTons) }}
-                <template v-if="activeRoute.itineraryFuel.arrivalTons !== null">
-                  · 全程消耗 {{ formatMassTons(activeRoute.propellantNeededTons) }}
-                  · 抵达余量 {{ formatMassTons(activeRoute.itineraryFuel.arrivalTons) }}
-                </template>
-              </div>
-            </div>
-
-            <!-- Expandable Turn-by-Turn Details -->
-            <div class="details-toggle" @click="showDetails = !showDetails">
-              <span>航段详情与物理说明 ({{ activeRoute.steps.length }} 步)</span>
-              <q-icon :name="showDetails ? 'expand_less' : 'expand_more'" size="18px" />
-            </div>
-
-            <div v-if="showDetails" class="details-body">
-              <div v-for="supply in activeRoute.itineraryFuel?.stops" :key="supply.waypointIndex" class="note-item">
-                {{ supply.bodyName }}补给 ·
-                实际加注 {{ formatMassTons(supply.receivedTons) }} /
-                可供 {{ formatMassTons(supply.availableTons) }} ·
-                出站燃料 {{ formatMassTons(supply.departureTons) }}
-              </div>
-              <div v-for="(n, i) in activeRoute.notes" :key="`n-${i}`" class="note-item">
-                {{ n }}
-              </div>
-              <div v-for="(s, idx) in activeRoute.steps" :key="`s-${idx}`" class="step-row">
-                <span class="step-idx">{{ idx + 1 }}</span>
-                <div>
-                  <div class="step-name">{{ s.label }}</div>
-                  <div class="step-desc">{{ s.detail }}</div>
-                  <div v-if="sublightBurnMass.has(idx)" class="step-desc">
-                    最低装载条件下消耗 {{ formatMassTons(sublightBurnMass.get(idx)!) }}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="nav-action-row q-mt-sm">
-              <button class="btn-primary flex-1" :disabled="activeRoute.pointsLy.length < 2 || nbodyPending" @click="startNavigation">
-                <q-icon name="navigation" size="18px" />
-                <span>开始模拟导航</span>
-              </button>
-              <button
-                class="btn-outline"
-                :title="shareCopied ? '链接已复制到剪贴板' : '生成并复制当前航线分享链接'"
-                @click="copyShareLink"
-              >
-                <q-icon :name="shareCopied ? 'check' : 'share'" size="17px" />
-                <span>{{ shareCopied ? '已复制' : '分享' }}</span>
-              </button>
-            </div>
-          </div>
+          <RouteSummaryPanel
+            :route="activeRoute"
+            :orbit-previews="orbitPreviews"
+            :speed-reference-name="speedReferenceName"
+            :sublight-burn-mass="sublightBurnMass"
+            :nbody-pending="nbodyPending"
+            :share-copied="shareCopied"
+            :format-duration-sec="formatDurationSec"
+            :format-distance-ly="formatDistanceLy"
+            :format-delta-v="formatDeltaV"
+            :format-speed="formatSpeed"
+            :format-mass-tons="formatMassTons"
+            @focus-orbit="mapRef?.focusEncounterOrbit"
+            @start-navigation="startNavigation"
+            @copy-share="copyShareLink"
+          />
         </template>
       </div>
     </div>
@@ -1035,6 +849,8 @@ import MapViewBar from '@/components/MapViewBar.vue';
 import MapStatusBar from '@/components/MapStatusBar.vue';
 import MapCatalogDialogs from '@/components/MapCatalogDialogs.vue';
 import MapSearchBox from '@/components/MapSearchBox.vue';
+import RouteSummaryPanel from '@/components/RouteSummaryPanel.vue';
+import NavigationHud from '@/components/NavigationHud.vue';
 import MapToolbar from '@/components/MapToolbar.vue';
 import BodyInspectorCard from '@/components/BodyInspectorCard.vue';
 import MapContextMenu from '@/components/MapContextMenu.vue';
@@ -1189,7 +1005,6 @@ const {
   showObservationImages,
   showSkyBackground,
   panelCollapsed,
-  showDetails,
   originId,
   destId,
   waypoints,
@@ -2051,6 +1866,12 @@ const activeRoute = computed<RoutePlan | null>(() => {
       },
     },
   );
+});
+
+const speedReferenceName = computed(() => {
+  const id = activeRoute.value?.speedReferenceBodyId;
+  if (!id) return '';
+  return bodiesById.value.get(id)?.zh ?? id;
 });
 
 // Active Navigation Simulation State
@@ -3166,6 +2987,8 @@ watch(
 </script>
 
 <style scoped lang="scss" src="./page.scss"></style>
+
+
 
 
 
