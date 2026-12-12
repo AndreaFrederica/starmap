@@ -1,3 +1,5 @@
+@use './components';
+
 html,
 body,
 #q-app {
@@ -24,3 +26,4 @@ body,
   background: rgba(148, 163, 184, 0.28);
   border-radius: 999px;
 }
+

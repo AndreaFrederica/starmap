@@ -162,9 +162,9 @@ watch(() => props.body.id, () => {
 .inspector-card {
   position: absolute;
   right: 76px;
-  bottom: 16px;
+  bottom: 72px;
   width: 296px;
-  max-height: calc(100dvh - 120px);
+  max-height: calc(100dvh - 170px);
   overflow-y: auto;
   overscroll-behavior: contain;
   z-index: 31;
@@ -220,5 +220,6 @@ watch(() => props.body.id, () => {
   }
 }
 </style>
+
 
 

@@ -1,0 +1,57 @@
+/* Shared buttons used inside multiple map UI components.
+   These must be global (unscoped): child components' scoped styles cannot
+   see classes declared in pages/index/page.scss. */
+.btn-primary {
+  border: none;
+  background: #1677ff;
+  color: #ffffff;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+
+  &:hover { background: #0958d9; }
+  &.full-w { width: 100%; }
+  &.map-btn-compact { height: 30px; padding: 0 10px; font-size: 12px; }
+}
+
+.btn-outline {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+
+  &:hover { border-color: #1677ff; color: #1677ff; }
+  &.map-btn-compact { height: 30px; padding: 0 10px; font-size: 12px; }
+}
+
+.btn-danger {
+  border: none;
+  background: #ef4444;
+  color: #ffffff;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover { background: #dc2626; }
+}
+
+.flex-1 { flex: 1; }
