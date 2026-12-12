@@ -1,0 +1,13 @@
+{{sidebar planet
+| name            = T'Khut
+| orbital         = Vulcan and sister planet.jpg
+| ocaption        = T'Khut as seen from the surface of Ni'Var
+| type            = [[Planet]]
+| class           = [[Class G|G]]
+| location        = In [[orbit]] of [[40 Eridani A]]<br>[[Vulcan system]]<br>[[Vulcan space]]<br>[[Vulcan sector]]<br>[[Beta Quadrant]]<br>~16 [[light year]]s from [[Sol]]
+| satellites      = [[T'Khut moon]]
+| status          = Intact
+| datestatus      = 3196
+}}
+
+'''T'Khut''' was an uninhabited [[class G]] [[planet]] in the [[Vulcan system]]. It formed a [[binary planet|binary pair]] with [[Ni'Var]], both of which [[orbit]]ed the [[star]] [[40 Eridani A]], and had [[T'Khut moon|one moon]]. This planet was located inside [[Vulcan space]] in the [[Vulcan sector]], [[Beta Quadrant]], and was approximately 16 [[light year]]s from [[Sol]].

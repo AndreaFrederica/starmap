@@ -1,4 +1,4 @@
-import { WINDOW_DAY_MS, type DepartureWindow, type WindowWorkerRequest } from './hohmannWindows';
+import type { DepartureWindow, WindowWorkerRequest } from './hohmannWindows';
 import { computeItinerary } from './propulsion';
 
 let search: Extract<WindowWorkerRequest, { kind: 'init' }> | undefined;
@@ -7,8 +7,8 @@ const cache = new Map<number, DepartureWindow | null>();
 function evaluate(day: number): DepartureWindow | null {
   if (cache.has(day)) return cache.get(day) ?? null;
   if (!search) throw new Error('Launch window search is missing its route');
-  const { route, startMs } = search;
-  const launchMs = startMs + day * WINDOW_DAY_MS;
+  const { route, startMs, stepMs } = search;
+  const launchMs = startMs + day * stepMs;
   const plan = computeItinerary('hohmann', route.stops, route.ship, route.ephemerisBodies, [], {
     ...route.options, launchEpochMs: launchMs, transferSampleCount: 1,
   });

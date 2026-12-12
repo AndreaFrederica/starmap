@@ -1,0 +1,142 @@
+{
+  "works": [
+    {
+      "work": "星际迷航",
+      "findings": [
+        {
+          "system_id": "bajor-system-st",
+          "body_id": "bajor-st",
+          "field": "membership",
+          "current": "Bajor = XI（位置正确），仅有 Derna、Jeraddo 两颗卫星",
+          "proposed": "确认 Bajor 为第 11 行星；补 3 颗未命名卫星，共 5 颗",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://memory-alpha.fandom.com/api.php?action=parse&page=Bajor&format=json&prop=wikitext&section=0",
+          "source_locator": "行星信息框 satellites：Derna、Jeraddo、Three additional moons；正文“eleventh of the Bajoran system”“five moons”",
+          "reasoning": "Memory Alpha 明确 Bajor 有五颗卫星，目录只建两颗；行星序号 XI 与目录的 1.23 AU 位置一致。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "bajor-system-st",
+          "body_id": "bajor-system-st",
+          "field": "star_component",
+          "current": "单恒星（G 型）",
+          "proposed": "单恒星 B'hava'el（保持）；确认 14 颗行星编号 I–XIV",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://memory-alpha.fandom.com/api.php?action=parse&page=Bajoran_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 type=Single star、planets 列表（Bajor XI = Bajor）",
+          "reasoning": "系统的 14 行星与单恒星结构与代码一致；缺的是 Bajor 的 3 颗卫星，而不是行星。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "cardassia-st-system",
+          "body_id": "cardassia-prime-st-world",
+          "field": "parent",
+          "current": "第 2 行星（1.3 AU，位于 Cardassia I 与 III 之间），有 1 颗卫星",
+          "proposed": "保持第 2 行星与 1 颗卫星（confirmed）",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://memory-alpha.fandom.com/api.php?action=parse&page=Cardassia_Prime&format=json&prop=wikitext&section=0",
+          "source_locator": "行星信息框 satellites=One moon；正文“second planet in the Cardassian system”",
+          "reasoning": "代码把 Cardassia Prime 放在 I 与 III 之间，序号与卫星数都正确。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "klingon-system-st",
+          "body_id": "qonos-st",
+          "field": "membership",
+          "current": "仅有 Qo'noS（0.93 AU）+ 卫星 Praxis",
+          "proposed": "确认 Qo'noS 为第 3 行星（Qo'noS III）；补 Qo'noS I、II 两颗内侧行星",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://memory-alpha.fandom.com/api.php?action=parse&page=Qo%27noS&format=json&prop=wikitext&section=0",
+          "source_locator": "行星信息框 aka=Qo'noS III；正文“third planet in the Qo'noS system”",
+          "reasoning": "第 3 行星意味着至少两颗内侧成员；目录只有一颗，且 0.93 AU 是第 1 轨道的位置。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "talos-st-system",
+          "body_id": "talos-iv-st-world",
+          "field": "membership",
+          "current": "仅有 Talos IV（0.75 AU，无卫星）",
+          "proposed": "补 Talos I–III；Talos IV 保持第 4 行星、无卫星",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://memory-alpha.fandom.com/api.php?action=parse&page=Talos_IV&format=json&prop=wikitext&section=0",
+          "source_locator": "行星信息框 satellites=None；正文“fourth planet of the Talos system”",
+          "reasoning": "目录把第 4 行星放在第 1 轨道；Talos 星系位于 Talos star group（星团），恒星数量也需再查。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "ceti-alpha-st-system",
+          "body_id": "ceti-alpha-v-st-world",
+          "field": "membership",
+          "current": "仅有 Ceti Alpha V（0.75 AU）",
+          "proposed": "补 Ceti Alpha I–IV；V 保持第 5 行星（Ceti Alpha VI 已毁灭，不建议建模）",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://memory-alpha.fandom.com/api.php?action=parse&page=Ceti_Alpha_V&format=json&prop=wikitext&section=0",
+          "source_locator": "行星信息框；正文“fifth planet in the Ceti Alpha system”",
+          "reasoning": "第 5 行星被放在 0.75 AU 的第 1 轨道，轨道结构与作品设定不符。",
+          "confidence": "high"
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "bajor-system-st",
+          "suggested_id": "bajor-st-unnamed-moon-1",
+          "name": "Bajor Unnamed Moon 1",
+          "type": "moon",
+          "parent_id": "bajor-st",
+          "params": "半径 500–900 km（estimate），轨道排在 Derna/Jeraddo 之间或之外待定",
+          "source_url": "https://memory-alpha.fandom.com/api.php?action=parse&page=Bajor&format=json&prop=wikitext&section=0",
+          "source_locator": "Three additional moons",
+          "note": "共 3 颗，建议 ID 后缀 1..3。"
+        },
+        {
+          "system_id": "klingon-system-st",
+          "suggested_id": "qonos-i-st",
+          "name": "Qo'noS I",
+          "type": "planet",
+          "parent_id": "klingon-system-st",
+          "params": "示意轨道 0.35 AU、半径 3400 km（estimate）",
+          "source_url": "https://memory-alpha.fandom.com/api.php?action=parse&page=Qo%27noS&format=json&prop=wikitext&section=0",
+          "source_locator": "Qo'noS III",
+          "note": "共 2 颗；Qo'noS 应排第 3。"
+        },
+        {
+          "system_id": "talos-st-system",
+          "suggested_id": "talos-i-st",
+          "name": "Talos I",
+          "type": "planet",
+          "parent_id": "talos-st-system",
+          "params": "示意轨道 0.3–1.5 AU（estimate）",
+          "source_url": "https://memory-alpha.fandom.com/api.php?action=parse&page=Talos_IV&format=json&prop=wikitext&section=0",
+          "source_locator": "fourth planet",
+          "note": "共 3 颗（I–III）。"
+        },
+        {
+          "system_id": "ceti-alpha-st-system",
+          "suggested_id": "ceti-alpha-i-st",
+          "name": "Ceti Alpha I",
+          "type": "planet",
+          "parent_id": "ceti-alpha-st-system",
+          "params": "示意轨道 0.3–2 AU（estimate）",
+          "source_url": "https://memory-alpha.fandom.com/api.php?action=parse&page=Ceti_Alpha_V&format=json&prop=wikitext&section=0",
+          "source_locator": "fifth planet",
+          "note": "共 4 颗（I–IV）；VI 已毁灭不建。"
+        }
+      ],
+      "conflicts": [],
+      "inaccessible": [],
+      "coverage": "本人核验：Bajoran system、Bajor、Cardassia Prime、Qo'noS、Talos IV、Ceti Alpha V。其余星际迷航系统由并行核验补充。"
+    }
+  ]
+}

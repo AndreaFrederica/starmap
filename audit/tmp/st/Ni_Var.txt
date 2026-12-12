@@ -1,0 +1,24 @@
+{{multiple}}
+{{sidebar planet
+|name           = Ni'Var
+|aka            = Vulcan
+|orbital        = Vulcan, 2285.jpg
+|surface        = HMS Bounty leaves Vulcan.jpg
+|class          = [[class M|M]]
+|type           = [[Planet]]
+|species        = [[Vulcan]]<br>[[Romulan]]
+|location       = In [[orbit]] of [[40 Eridani A]]<br>[[Vulcan system]]<br>[[Vulcan space]]<br>[[Vulcan sector]]<br>[[Beta Quadrant]]<br>~16 [[light year]]s from [[Sol]]
+|affiliation    = [[Vulcan High Command]]<br>[[Coalition of Planets]]<br>{{Federation}} {{Small|([[3196]])}}<br>[[Ni'Var Government]]
+|satellites     = None {{footnote|B|R}}
+|status         = Habitable
+|datestatus     = 3196
+}}
+
+{{alt disambiguation|Vulcan (alternate reality)}}
+{{disambiguation|the Vulcan starship|Ni'Var (starship)}}
+{{aquote|I am home and I had almost forgotten its beauty.|Spock|2237|Yesteryear}}
+'''Ni'Var''', formerly '''Vulcan''', was an [[inhabited planets|inhabited]] [[class M|M-class]] [[planet]] [[orbit]]ing the [[star]] [[40 Eridani A]] in the [[Vulcan system]]. The planet was located in [[Vulcan space]] within the [[Vulcan sector]] of the [[Beta Quadrant]]. Though the planet had no [[moon]]s, it did form a [[binary planet|binary pair]] with [[T'Khut]] and was considered its companion planet. ({{TOS|The Man Trap|Amok Time}}; {{TAS|Yesteryear}}; {{Film|1}}; {{VOY|In the Flesh}}; {{ENT|Strange New World}}; {{DIS|Lethe|Magic to Make the Sanest Man Go Mad|Unification III}}; {{SNW|Charades}}; {{PRO|Starstruck}})
+
+Vulcan was a founding member of both the [[Coalition of Planets]] in [[2155]] and the [[United Federation of Planets]] in [[2161]]. During the [[Dominion War]] of the late [[24th century]], Vulcan's strategic importance was on par with worlds like [[Andor]], [[Berengaria VII]], and [[Earth]]. In the post-[[The Burn|Burn]] era, the planet &ndash; now called Ni'Var &ndash; became an independent world with the planetary [[Ni'Var Government|government]] resolving [[century|centuries]]-old issues of reunification between the [[Romulan]]s and the Vulcans. In [[3189]], after the mystery of the Burn was solved and a repeat prevented, Ni'Var commenced negotiations to rejoin the Federation, doing so [[3190|the following year]]. ({{ENT|Zero Hour|Demons|Terra Prime|These Are The Voyages...}}; {{DS9|In the Cards|In the Pale Moonlight}}; {{DIS|Unification III|That Hope Is You, Part 2|All Is Possible}})
+
+Ni'Var was the [[homeworld]] of the [[Vulcan]]s and the [[ancestor]]s of the [[Romulan]]s, who left the planet to [[colonize]] a new world in the wake of [[Surak]]'s reforms thousands of years ago. ({{TOS|The Man Trap|Balance of Terror}})

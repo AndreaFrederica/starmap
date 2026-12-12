@@ -1,0 +1,492 @@
+{
+  "works": [
+    {
+      "work": "星球大战",
+      "findings": [
+        {
+          "system_id": "tatoo-sw",
+          "body_id": "tatoo-sw",
+          "field": "star_component",
+          "current": "单恒星（1 个恒星点）",
+          "proposed": "双星：Tatoo I + Tatoo II（两个恒星分量，行星绕共同质心）",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Tatoo_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 suns 字段（引《Absolutely Everything You Need to Know》）；正文称 binary solar system",
+          "reasoning": "正史明确塔图星系为双星系统，塔图因绕两颗恒星运行；当前目录只有一个恒星点，恒星定位与光照/轨道参考点都不对。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "coruscant-system-sw",
+          "body_id": "coruscant-sw",
+          "field": "semi_major_axis",
+          "current": "0.9995 AU（默认排布值）",
+          "proposed": "1.38–1.68 AU（207–251 百万 km；建议取中值 1.53 AU）",
+          "unit": "AU",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Coruscant_Prime&format=json&prop=wikitext&section=0",
+          "source_locator": "正文：Coruscant orbited relatively far from it, varying from 207 million to 251 million kilometers",
+          "reasoning": "代码把科洛桑放在 1.0 AU；正史轨道距离是 1.38–1.68 AU。配合 B 型主星（约 3–4 M☉），365 天周期才自洽；当前 G 型 + 1.0 AU 只是“看起来像地球”的巧合。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "tatoo-sw",
+          "body_id": "tatooine-sw",
+          "field": "parent",
+          "current": "tatoo-sw（单星）",
+          "proposed": "Tatoo 双星质心（新增 barycenter，如 tatoo-barycenter-sw）；Tatooine 为第一行星",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Tatoo_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits 首项 Tatooine",
+          "reasoning": "塔图因是该系统第一颗行星，且系统为双星；应挂在双星质心而不是单颗恒星上。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "tatoo-sw",
+          "body_id": "maldo-kreis-sw",
+          "field": "eccentricity",
+          "current": "0.02",
+          "proposed": "0.3–0.5（示意；原文只给“long, elliptical orbit”）",
+          "unit": "",
+          "status": "estimated",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Tatoo_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits 第二项 + 正文：被捕获的 rogue planet，长椭圆轨道",
+          "reasoning": "《曼达洛人视觉指南》确认 Maldo Kreis 是被塔图星系捕获的流浪行星，轨道长椭圆；代码 0.02 的近圆轨道与此矛盾，具体 e 无官方数值。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hoth-sw-system",
+          "body_id": "hoth-sw-world",
+          "field": "membership",
+          "current": "仅 Hoth + Jhas（另有 4 颗未命名行星未建模）",
+          "proposed": "补 4 颗未命名行星（hoth-sw-system-unnamed-planet-1..4），Hoth 为第 6 行星",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Hoth_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits：Hoth / Jhas / 23 other moons / Four other planets；引《帝国反击战》维尔斯“第六行星”",
+          "reasoning": "系统至少 6 颗行星；目录只建了 Hoth 与 Jhas，缺 4 颗。Hoth 是第 6 颗（最外侧），会影响 Jhas 的轨道次序。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hoth-sw-system",
+          "body_id": "jhas-sw",
+          "field": "parent",
+          "current": "hoth-sw-system，a=2.3 AU（位于 Hoth 1.607 AU 之外）",
+          "proposed": "仍在 hoth-sw-system，但半长轴应小于 Hoth（Hoth 为第 6 行星，Jhas 属于内侧 5 颗之一）；次序待定",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Hoth_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits 顺序与《帝国反击战》台词“sixth planet of the Hoth system”",
+          "reasoning": "Hoth 是系统第 6 颗也是已知最外侧行星，Jhas 不应排在 Hoth 之外；当前 2.3 AU 让气态巨行星成为第 7 颗，与资料冲突。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "endor-sw-system",
+          "body_id": "endor-sw-system",
+          "field": "star_component",
+          "current": "单恒星",
+          "proposed": "双星：Endor I + Endor II（行星绕共同质心）",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Endor_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 suns：Endor I、Endor II；正文 binary star system",
+          "reasoning": "正史恩多星系为双星；目录以一个恒星点表示，恒星定位与“双星日落”设定不符。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "endor-sw-system",
+          "body_id": "endor-sw-world",
+          "field": "membership",
+          "current": "8 颗卫星（Forest Moon, Kef Bir, Korkar, Hual Maka, Sharls, Vix, Fentakka, Alprezar）",
+          "proposed": "补第 9 颗卫星 Gouuls；共 9 颗",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Endor_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits：Endor 的 9 颗卫星名单含 Gouuls（引 TROS Visual Dictionary）",
+          "reasoning": "《天行者崛起视觉词典》列出恩多气态巨行星 9 颗卫星，目录漏掉 Gouuls。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "naboo-sw-system",
+          "body_id": "naboo-sw",
+          "field": "membership",
+          "current": "仅 Naboo + 4 颗卫星",
+          "proposed": "补行星 Behpour（naboo 系统另一颗行星，轨道次序未定）",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Naboo_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits 首项 Behpour，其后 Naboo + 4 moons",
+          "reasoning": "纳布星系除纳布外还有行星 Behpour；目录只建纳布。纳布的 4 颗卫星（Ohma-D'un、Onoam、Veruna、Rori）与《Thrawn: Alliances》一致。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "mandalore-sw-system",
+          "body_id": "mandalore-sw-world",
+          "field": "membership",
+          "current": "Kalevala + Mandalore（卫星 Concordia、Mesumika）",
+          "proposed": "补行星 Shukut（mandalore 系统行星，位置在 Mandalore 之后）",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Mandalore_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits：Kalevala、Mandalore（Concordia、Mesumika）、Shukut",
+          "reasoning": "《Scum and Villainy》记载 Shukut 属曼达洛星系；目录漏项。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "yavin-sw-system",
+          "body_id": "yavin-sw-world",
+          "field": "membership",
+          "current": "Yavin Prime + 26 颗卫星（无空间站）",
+          "proposed": "补空间站 Victory Station（类型 station，非天然天体）",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Yavin_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 stations：Victory Station（引 Galactic Explorer's Guide）",
+          "reasoning": "目录未收录该空间站；卫星数 26 与《Rogue One: The Ultimate Visual Guide》一致。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "coruscant-system-sw",
+          "body_id": "coruscant-sw",
+          "field": "membership",
+          "current": "4 颗卫星：Centax-1/2/3、Hesperidium",
+          "proposed": "保持 4 颗（confirmed）",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Coruscant_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits：Coruscant + 4 moons",
+          "reasoning": "与 Complete Locations 2016 一致。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "kamino-sw-system",
+          "body_id": "kamino-sw-world",
+          "field": "membership",
+          "current": "13 颗行星（Kamino + 12 未命名）",
+          "proposed": "保持 13 颗（confirmed）；Kamino 的行星序号仍未公开",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Kamino_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 suns=1 / orbits：Kamino + 12 other planets；引 Complete Locations 2016",
+          "reasoning": "数量与代码一致。Kamino 的具体序号无来源，当前 1.171 AU 的插入位置属示意，应标注 estimate。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "corellia-sw-system",
+          "body_id": "corellia-sw-world",
+          "field": "membership",
+          "current": "Corellia（3 卫星）+ Selonia + Talus + Tralus",
+          "proposed": "行星保持 4 颗（confirmed）；Gus Treta 仅见《Outlaws: Low Red Moon》，应标 game 并与正史信息框（仅 Gus、Gus Talon）并列",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Corellian_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits：Corellia（Gus、Gus Talon）、Selonia、Talus、Tralus",
+          "reasoning": "正史系统信息框没有 Drall，也没有 Gus Treta；行星 4 颗与代码一致，但第三颗卫星的来源版本不同，应标版本冲突。",
+          "confidence": "medium"
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "tatoo-sw",
+          "suggested_id": "tatoo-i-sw",
+          "name": "Tatoo I",
+          "type": "star",
+          "parent_id": "tatoo-barycenter-sw",
+          "params": "双星主星，光谱未给出",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Tatoo_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 suns",
+          "note": "需新增双星质心；Tatooine 现有轨道绕质心重挂。"
+        },
+        {
+          "system_id": "tatoo-sw",
+          "suggested_id": "tatoo-ii-sw",
+          "name": "Tatoo II",
+          "type": "star",
+          "parent_id": "tatoo-barycenter-sw",
+          "params": "双星次星，光谱未给出",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Tatoo_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 suns",
+          "note": "与 Tatoo I 绕共同质心。"
+        },
+        {
+          "system_id": "naboo-sw-system",
+          "suggested_id": "behpour-sw",
+          "name": "Behpour",
+          "type": "planet",
+          "parent_id": "naboo-sw-system",
+          "params": "半径/轨道未知，暂用岩质行星参考值",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Naboo_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits",
+          "note": "纳布星系第二颗已知行星。"
+        },
+        {
+          "system_id": "mandalore-sw-system",
+          "suggested_id": "shukut-sw",
+          "name": "Shukut",
+          "type": "planet",
+          "parent_id": "mandalore-sw-system",
+          "params": "半径/轨道未知",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Mandalore_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits",
+          "note": "在 Mandalore 轨道之后。"
+        },
+        {
+          "system_id": "endor-sw-system",
+          "suggested_id": "gouuls-sw",
+          "name": "Gouuls",
+          "type": "moon",
+          "parent_id": "endor-sw-world",
+          "params": "半径未知，参考 1700 km；轨道排在 8 颗已知卫星之后",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Endor_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits",
+          "note": "恩多第 9 颗卫星。"
+        },
+        {
+          "system_id": "yavin-sw-system",
+          "suggested_id": "victory-station-sw",
+          "name": "Victory Station",
+          "type": "station",
+          "parent_id": "yavin-sw-world",
+          "params": "显示半径 1 km，示意低轨",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Yavin_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 stations",
+          "note": "空间站，不要与天然卫星混排。"
+        },
+        {
+          "system_id": "hoth-sw-system",
+          "suggested_id": "hoth-sw-system-unnamed-planet-1",
+          "name": "Hoth Unnamed Planet 1",
+          "type": "planet",
+          "parent_id": "hoth-sw-system",
+          "params": "示意轨道 0.35 AU、半径 3400 km（estimate）",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Hoth_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits: Four other planets",
+          "note": "共 4 颗，建议 ID 后缀 1..4，分别排在 Jhas 与 Hoth 之间。"
+        }
+      ],
+      "conflicts": [
+        {
+          "system_id": "corellia-sw-system",
+          "topic": "Corellia 的第三颗卫星 Gus Treta",
+          "canon": "Corellian system 信息框只列 Gus、Gus Talon",
+          "legends": "旧设定另有 Drall 行星与更多卫星",
+          "recommendation": "保留 Gus Treta 但标 game/2024《Outlaws》DLC；不要补 Drall（正史无）"
+        }
+      ],
+      "inaccessible": [],
+      "coverage": "本人直接核验：Tatoo、Hoth、Kamino、Endor、Corellian、Naboo、Coruscant、Yavin、Mandalore 系统信息框。其余 18 个星战系统由并行核验补充。"
+    },
+    {
+      "work": "沙丘",
+      "findings": [
+        {
+          "system_id": "alkaurops-dune-system",
+          "body_id": "ix-dune-world",
+          "field": "parent",
+          "current": "hyg-75182（Alkalurops），仅有 Ix 一颗行星，a=0.75 AU",
+          "proposed": "保留母星；补 Ix I–VIII 共 8 颗内侧行星，Ix 排第 9（a 应显著大于 0.75 AU）",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://dune.fandom.com/api.php?action=parse&page=Ix&format=json&prop=wikitext&section=0",
+          "source_locator": "Ix 条目首段：Ix 因是“第九行星”得名（引《Dune Messiah》Bronso 访谈）；Alkalurops 条目确认 Mu¹ Boo 为 Ix 母星",
+          "reasoning": "资料确认第九行星，当前只有一颗且在第 1 轨道，行星序号与轨道结构都不成立；缺 8 颗成员。母星系名 Alkalurops 由另一条目确认。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "sigma-draconis-dune-system",
+          "body_id": "salusa-dune-world",
+          "field": "membership",
+          "current": "Gamma Waiping 系统仅有 Salusa Secundus，a=8 AU",
+          "proposed": "补 2 颗内侧未命名行星，Salusa 排第 3",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://dune.fandom.com/api.php?action=parse&page=Salusa_Secundus&format=json&prop=wikitext&section=0",
+          "source_locator": "首段：Gamma Waiping 第三行星（引 Dune, Terminology of the Imperium, p.341）",
+          "reasoning": "第三行星意味着至少两颗内侧成员；当前目录从第一轨道直接放第三行星。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "sigma-draconis-dune-system",
+          "body_id": "sigma-draconis-dune-system",
+          "field": "name",
+          "current": "系统 ID sigma-draconis-dune-system，但 realHost 是 hyg-114609（Gamma Piscium，6 Gam Psc）",
+          "proposed": "改为 gamma-waiping-dune-system 或 gamma-piscium-dune-system；保留旧 ID 作为 alias",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Stars#Gamma_Waiping",
+          "source_locator": "Gamma Waiping 词条",
+          "reasoning": "ID 写的是天龙座 σ，实际挂的恒星是双鱼座 γ；稳定 ID 可以保留但名称/别名必须纠正，否则搜索与恒星定位会误导。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "epsilon-alangue-dune-system",
+          "body_id": "poritrin-dune",
+          "field": "membership",
+          "current": "仅有 Poritrin，a=9 AU",
+          "proposed": "补 2 颗内侧未命名行星，Poritrin 排第 3",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/api.php?action=parse&page=Poritrin&format=json&prop=wikitext&section=0",
+          "source_locator": "首段：Poritrin 是 Epsilon Alangue 的第三行星；页面挂 {{Or-DE,Ex}}，即出自《Dune Encyclopedia》而非弗兰克·赫伯特附录",
+          "reasoning": "“第三行星”出自《沙丘百科全书》（衍生资料），不是原著词汇表；应标 community，补内侧成员也只作示意。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "ophiuchi-dune-system",
+          "body_id": "giedi-prime-dune-world",
+          "field": "parent",
+          "current": "hyg-119135（36 Ophiuchi B / Guniibuu B），a=0.75 AU",
+          "proposed": "保持母星 36 Ophiuchi B（confirmed）；行星序号未在词汇表中给出，不要补 I–II",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://dune.fandom.com/api.php?action=parse&page=Giedi_Prime&format=json&prop=wikitext&section=0",
+          "source_locator": "首段与信息框引 Dune, Terminology of the Imperium：“the planet of Ophiuchi B (36)”",
+          "reasoning": "原著只确认母星为 36 Ophiuchi B，没有给“第几行星”；因此不能像 Ix/Salusa 那样据序号补内侧成员。",
+          "confidence": "high"
+        }
+      ],
+      "missing": [],
+      "conflicts": [
+        {
+          "system_id": "alkaurops-dune-system",
+          "topic": "Alkalurops 是几合星",
+          "canon": "Mu Boötis 为层级三合星（A 与 B 近双星，C 远伴）",
+          "legends": "沙丘只写“Alkalurops 的第九行星”，未指定分量",
+          "recommendation": "星图应注明绕系统质心；若必须选分量，用 A（hyg-75182）并列 estimate"
+        }
+      ],
+      "inaccessible": [],
+      "coverage": "Dune 8 个系统：Arrakis/Caladan/Giedi/Ix/Salusa/Poritrin/Corrin/Tleilax。主要问题为“第 N 行星但只有一颗成员”。"
+    },
+    {
+      "work": "阿凡达",
+      "findings": [
+        {
+          "system_id": "alpha-centauri-a-avatar",
+          "body_id": "polyphemus-avatar",
+          "field": "membership",
+          "current": "Polyphemus 在 fictionCatalog 中缺失（仅存在于 exoplanets.ts 旧种子）；其卫星 Dante/Hades/Cassandra/Chaos 挂在它下面",
+          "proposed": "把 Polyphemus 纳入 AC A 系统成员表（第 4 行星），并补足 14 颗卫星中缺失的 9 颗未命名卫星",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Polyphemus",
+          "source_locator": "Pandorapedia：Polyphemus 有 14 颗卫星，Pandora 为其中之一",
+          "reasoning": "系统成员表不自洽：卫星的母体没有出现在同一系统的 worlds 列表；且 14 颗卫星只建了 5 颗（含 Pandora）。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "alpha-centauri-a-avatar",
+          "body_id": "pandora-avatar",
+          "field": "membership",
+          "current": "Pandora 只在旧版 exoplanets.ts，未列入 AC A 的 worlds",
+          "proposed": "把 Pandora 明确列为 Polyphemus 的卫星（第几颗待定），并保留现有 ID",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://www.avatar.com/pandorapedia/pandora",
+          "source_locator": "Pandorapedia Pandora 条目",
+          "reasoning": "Pandora 是作品主舞台，现只在旧目录里；新系统名单缺失会造成“阿凡达系统里没有潘多拉”的观感与搜索缺口。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "proxima-avatar",
+          "body_id": "proxima-avatar",
+          "field": "membership",
+          "current": "系统存在但 0 个成员（worlds 为空）",
+          "proposed": "补 3 颗未命名成员（proxima-avatar-unnamed-planet-1..3），或明确标注“仅系统锚点，无成员”",
+          "unit": "",
+          "status": "unresolved",
+          "evidence_level": "community",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System#ACC_(Proxima_Centauri)",
+          "source_locator": "The Science of Avatar 汇编段落",
+          "reasoning": "资料汇编提到一颗近轨巨行星和两颗岩质行星，但无名称与轨道；当前覆盖 0/3，只能先补占位成员并标 estimate。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "alpha-centauri-a-avatar",
+          "body_id": "polyphemus-avatar",
+          "field": "radius",
+          "current": "24622 km（≈海王星；代码按“接近海王星”的解释）",
+          "proposed": "61950 km（直径 123,900 km ÷ 2，资料称略小于木星）；质量需重估",
+          "unit": "km",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://james-camerons-avatar.fandom.com/api.php?action=parse&page=Polyphemus&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 diameter=123,900 km；正文“Slightly smaller and denser than Jupiter”",
+          "reasoning": "Pandorapedia/官方文本称 Polyphemus“大小与海王星相当”（对应半径 24,622 km），而 Avatar Wiki 信息框给直径 123,900 km、正文称“略小于木星、更致密”；两者相差 2.5 倍，会直接影响 Hill 半径、Pandora 轨道与转移 Δv。必须由维护者选定版本，不能同时保留。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "alpha-centauri-a-avatar",
+          "body_id": "polyphemus-avatar",
+          "field": "mass",
+          "current": "17.15 地球质量（按海王星近似）",
+          "proposed": "按 61,950 km 半径与“比木星略小、更致密”重估（木星 318 M⊕ 量级），并标 estimate",
+          "unit": "Mearth",
+          "status": "estimated",
+          "evidence_level": "official",
+          "source_url": "https://james-camerons-avatar.fandom.com/api.php?action=parse&page=Polyphemus&format=json&prop=wikitext&section=0",
+          "source_locator": "正文：比木星略小、更致密；14 颗卫星",
+          "reasoning": "资料未给质量；17.15 M⊕ 是海王星质量，和 123,900 km 的直径不自洽（平均密度会过低）。建议按木星量级取 250–320 M⊕ 并标 estimate。",
+          "confidence": "medium"
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "alpha-centauri-a-avatar",
+          "suggested_id": "polyphemus-avatar-unnamed-moon-1",
+          "name": "Polyphemus Unnamed Moon 1",
+          "type": "moon",
+          "parent_id": "polyphemus-avatar",
+          "params": "半径 350 km，示意轨道（estimate）",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Polyphemus",
+          "source_locator": "14 颗卫星名单",
+          "note": "除 Dante/Hades/Cassandra/Chaos/Pandora 外的 9 颗，编号 1..9。"
+        },
+        {
+          "system_id": "proxima-avatar",
+          "suggested_id": "proxima-avatar-unnamed-planet-1",
+          "name": "Proxima Centauri (Avatar) Unnamed Planet 1",
+          "type": "planet",
+          "parent_id": "proxima-avatar",
+          "params": "近轨巨行星，半径/轨道未知（estimate）",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System#ACC_(Proxima_Centauri)",
+          "source_locator": "The Science of Avatar 汇编",
+          "note": "三颗均无名称；建议 3 个临时 ID。"
+        }
+      ],
+      "conflicts": [
+        {
+          "system_id": "alpha-centauri-b-avatar",
+          "topic": "Alpha Centauri B 的行星名单",
+          "canon": "现实 Alpha Cen B 无已知行星",
+          "legends": "2009《Avatar: The Game》设定 8 颗行星 + 多颗卫星",
+          "recommendation": "保留但标 continuity=game；不要与 AC A 的 Pandorapedia 名单混用"
+        }
+      ],
+      "inaccessible": [],
+      "coverage": "AC A / AC B / Proxima 三个系统。AC A 的 5 行星与 Pandora 数据已核；14 卫星只核到名单层面，缺逐颗名称。"
+    }
+  ]
+}

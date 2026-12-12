@@ -240,6 +240,7 @@ import { ANDROMEDA_DISK, TRIANGULUM_DISK } from '@/data/galaxyDisks';
 import { buildAndromedaStellarModel } from '@/rendering/galaxyModel';
 import { aberrationGlsl, CockpitAberration, dopplerColorGlsl } from '@/rendering/relativisticView';
 import { bodyOrientationIcrs } from '@/data/bodyOrientation';
+import { stationSpec, type StationSpec } from '@/data/fictionStations';
 import { formatDistanceLy, formatDurationSec, formatSpeed } from '@/physics/format';
 import { sampleRouteAtProgress } from '@/physics/trajectory';
 import { missionCenterPosition, type MissionCenters } from '@/data/historicalMissions';
@@ -422,7 +423,7 @@ const cockpitActive = computed(() => props.isNavigating && props.cockpitView);
 
 // ==================== FLOAT64 FLOATING-ORIGIN CAMERA STATE ====================
 // Stored in active-frame light-years for exact 15-order-of-magnitude zoom precision!
-const CAM_DIST_MIN_LY = 1.5e-11; // ~140 km
+const CAM_DIST_MIN_LY = 0.1 / LY_IN_KM;
 const CAM_DIST_MAX_LY = 1.5e9; // Covers the OpenNGC distance range.
 const LOCAL_GALAXY_LAYER_MIN_DIST_LY = 150_000;
 const DISTANT_GALAXY_LAYER_MIN_DIST_LY = 8_000_000;
@@ -921,6 +922,7 @@ function onWheel(e: WheelEvent) {
  * Frustum-culled screen-space picking for map objects.
  */
 function bodyLayerVisible(body: CelestialBody) {
+  if (body.isBarycenter) return false;
   switch (body.category) {
     case 'solar_star':
     case 'planet':
@@ -993,6 +995,7 @@ function findNearestBodyAt(clientX: number, clientY: number, maxRadiusPx = 15): 
   // 1b. Check Exoplanets & Sci-Fi Planets when zoomed near their host star
   if (camDistLy < 0.25) {
     for (const body of props.catalog.exoplanets) {
+      if (body.isBarycenter) continue;
       const distToTarget = Math.hypot(
         body.posLy[0] - targetIcrsLy[0],
         body.posLy[1] - targetIcrsLy[1],
@@ -1369,25 +1372,35 @@ function buildSolarSystemNodes() {
     const group = new THREE.Group();
 
     const isMoon = body.category === 'moon';
-    const sphereGeom = new THREE.SphereGeometry(1, isMoon ? 24 : 48, isMoon ? 18 : 36);
-    const tex = loadRealTexture(body.id, () => getPlanetTexture(isMoon ? 'moon' : body.id));
-
-    let sphereMat: THREE.Material;
-    if (body.id === 'sol') {
-      sphereMat = new THREE.MeshBasicMaterial({
-        map: tex,
-        color: new THREE.Color().setScalar(props.hdrEnabled ? 2.6 : 1.0),
-        toneMapped: false,
+    const isStation = body.kind === 'station';
+    let sphere: THREE.Mesh;
+    if (isStation) {
+      const material = new THREE.MeshStandardMaterial({
+        color: body.color, metalness: 0.55, roughness: 0.45,
       });
+      const station = createStationModel(stationSpec(body.id), material);
+      group.add(station);
+      sphere = station.children[0] as THREE.Mesh;
     } else {
-      sphereMat = new THREE.MeshStandardMaterial({
-        map: tex,
-        roughness: body.id === 'earth' ? 0.58 : 0.88,
-        metalness: 0.04,
-      });
+      const sphereGeom = new THREE.SphereGeometry(1, isMoon ? 24 : 48, isMoon ? 18 : 36);
+      const tex = loadRealTexture(body.id, () => getPlanetTexture(isMoon ? 'moon' : body.id));
+      let sphereMat: THREE.Material;
+      if (body.id === 'sol') {
+        sphereMat = new THREE.MeshBasicMaterial({
+          map: tex,
+          color: new THREE.Color().setScalar(props.hdrEnabled ? 2.6 : 1.0),
+          toneMapped: false,
+        });
+      } else {
+        sphereMat = new THREE.MeshStandardMaterial({
+          map: tex,
+          roughness: body.id === 'earth' ? 0.58 : 0.88,
+          metalness: 0.04,
+        });
+      }
+      sphere = new THREE.Mesh(sphereGeom, sphereMat);
+      group.add(sphere);
     }
-    const sphere = new THREE.Mesh(sphereGeom, sphereMat);
-    group.add(sphere);
 
     let clouds: THREE.Mesh | undefined;
     if (body.id === 'earth') {
@@ -1462,7 +1475,7 @@ function buildSolarSystemNodes() {
     // Store the orbit in ICRS light-years relative to its parent.
     let orbitLine: THREE.Line | undefined;
     let orbitPointsLy: Vec3[] | undefined;
-    if (body.orbit) {
+    if (body.orbit && !body.orbit.fixed) {
       orbitPointsLy = [];
       const steps = isMoon ? 64 : 128;
       const now = props.simEpochMs;
@@ -1997,7 +2010,8 @@ function updateSolarSystemFrame(unitLy: number): { visible: number; culled: numb
 
     icrsToScene(node.body.posLy, unitLy, tmpPos);
     const boost = Math.max(1, props.planetScaleBoost);
-    const rScene = ((node.radiusKm / LY_IN_KM) / unitLy) * (node.body.id === 'sol' ? Math.min(boost, 6) : boost);
+    const stationBoost = node.body.kind === 'station' ? 30 : 1;
+    const rScene = ((node.radiusKm / LY_IN_KM) / unitLy) * (node.body.id === 'sol' ? Math.min(boost, 6) : boost) * stationBoost;
     const distToCam = camera ? Math.max(0.001, tmpPos.distanceTo(camera.position)) : 100;
     const pxDiameter = (2 * rScene / distToCam) * pxPerRad;
 
@@ -2083,11 +2097,23 @@ function updateSolarSystemFrame(unitLy: number): { visible: number; culled: numb
  */
 function classifyStarVisualKind(body: CelestialBody): StarVisualKind {
   const sp = (body.spect ?? '').trim();
+  if (/^(NS|PULSAR)/i.test(sp) || /neutron star|pulsar/i.test(`${body.name} ${body.note ?? ''}`)) return 'neutron_star';
   if (/^D[A-Z0-9]?/i.test(sp)) return 'white_dwarf';
-  const isSuperOrGiant = /(Ia\+|Ia0|Ia|Iab|Ib|II|III)/.test(sp);
-  if (isSuperOrGiant && /^[KM]/i.test(sp)) return 'supergiant_red';
+  const spectralClass = sp[0]?.toUpperCase();
+  const luminosityClass = sp.match(/Ia\+|Ia0|Iab|Ib|Ia|II|III|IV|V/i)?.[0]?.toUpperCase();
+  if (luminosityClass && ['I', 'IA+', 'IA0', 'IAB', 'IB', 'IA'].includes(luminosityClass)) {
+    if (spectralClass === 'M' || spectralClass === 'K') return 'supergiant_red';
+    if (spectralClass === 'F' || spectralClass === 'G') return 'supergiant_yellow';
+    return 'supergiant_blue';
+  }
+  if (luminosityClass === 'II' || luminosityClass === 'III') {
+    if (spectralClass === 'M' || spectralClass === 'K') return 'giant_red';
+    return 'giant_yellow';
+  }
   if (/^[OB]/i.test(sp)) return 'blue_hot';
-  if (/^M/i.test(sp) && !isSuperOrGiant) return 'red_dwarf';
+  if (/^[AF]/i.test(sp)) return 'white_hot';
+  if (/^K/i.test(sp)) return 'orange_dwarf';
+  if (/^M/i.test(sp)) return 'red_dwarf';
   return 'main_seq';
 }
 
@@ -2095,8 +2121,10 @@ function classifyStarVisualKind(body: CelestialBody): StarVisualKind {
  * Estimate physical radius (km) for any non-Solar body using authentic MK spectral & luminosity classes!
  */
 function estimateBodyRadiusKm(body: CelestialBody): number {
+  if (body.radiusKm) return body.radiusKm;
   if (body.orbit?.radiusKm) return body.orbit.radiusKm;
   if (body.category === 'black_hole') {
+    if (body.massSolar && body.massSolar > 0) return body.massSolar * 2.95325;
     if (body.id === 'gargantua') return 150_000_000;
     if (body.id === 'sgr-a') return 12_000_000;
     return 1_500_000;
@@ -2105,6 +2133,7 @@ function estimateBodyRadiusKm(body: CelestialBody): number {
   const R_SUN = 696_340;
   const sp = (body.spect ?? '').trim();
 
+  if (/^(NS|PULSAR)/i.test(sp) || /neutron star|pulsar/i.test(`${body.name} ${body.note ?? ''}`)) return 12;
   // White Dwarf (Earth-sized!)
   if (/^D[A-Z0-9]?/i.test(sp)) return 8_500;
 
@@ -2140,6 +2169,176 @@ function estimateBodyRadiusKm(body: CelestialBody): number {
   if (/^K/i.test(sp)) return R_SUN * 0.74;
   if (/^M/i.test(sp)) return R_SUN * 0.24;
   return R_SUN;
+}
+
+function createRingGeometry(inner: number, outer: number, thickness: number, segments = 96): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, outer, 0, Math.PI * 2, false);
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, inner, 0, Math.PI * 2, true);
+  shape.holes.push(hole);
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness, bevelEnabled: false, curveSegments: segments, steps: 1,
+  });
+  geometry.rotateX(-Math.PI / 2);
+  geometry.translate(0, -thickness / 2, 0);
+  // Radial UVs so the band texture runs from inner to outer edge.
+  const position = geometry.attributes.position as THREE.BufferAttribute;
+  const uv = geometry.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < position.count; i++) {
+    const r = Math.hypot(position.getX(i), position.getZ(i));
+    uv.setXY(i, (r - inner) / (outer - inner), 0.5);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createStationModel(spec: StationSpec, material: THREE.Material): THREE.Group {
+  const group = new THREE.Group();
+  const add = (mesh: THREE.Mesh) => { group.add(mesh); return mesh; };
+  switch (spec.model) {
+    case 'torus': {
+      const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.15, 12, 48), material));
+      ring.rotation.x = Math.PI / 2;
+      for (let k = 0; k < 4; k++) {
+        const spoke = add(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.05, 0.05), material));
+        spoke.rotation.y = (k * Math.PI) / 4;
+      }
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 8), material));
+      break;
+    }
+    case 'spindle': {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.2, 12), material));
+      for (const y of [-0.7, 0, 0.7]) {
+        const band = add(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 32), material));
+        band.rotation.x = Math.PI / 2;
+        band.position.y = y;
+      }
+      break;
+    }
+    case 'box': {
+      add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.7), material));
+      break;
+    }
+    case 'relay': {
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), material));
+      for (const side of [-1, 1]) {
+        const arm = add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.08), material));
+        arm.position.x = side * 0.8;
+      }
+      const antenna = add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 8), material));
+      antenna.position.y = 0.7;
+      break;
+    }
+    case 'shipyard': {
+      add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 0.4), material));
+      for (const x of [-0.9, 0, 0.9]) {
+        const dock = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.9), material));
+        dock.position.set(x, 0.1, 0);
+      }
+      break;
+    }
+    case 'satellite': {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.1, 0.45), material));
+      const panel = add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.04, 0.4), material));
+      panel.position.x = 0;
+      break;
+    }
+    case 'cannon': {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 1.1, 16), material));
+      const barrel = add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.8, 12), material));
+      barrel.rotation.z = Math.PI / 2;
+      barrel.position.x = 0.9;
+      break;
+    }
+    case 'dish': {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8), material));
+      const dish = add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), material));
+      dish.position.y = 0.5;
+      break;
+    }
+    case 'iss': {
+      // ISS: long integrated truss, four solar-array pairs, central pressurized modules.
+      add(new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.06, 0.06), material));
+      for (const x of [-1.35, -0.75, 0.75, 1.35]) {
+        for (const z of [-0.55, 0.55]) {
+          const panel = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.9), material));
+          panel.position.set(x, 0, z);
+        }
+      }
+      const core = add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 16), material));
+      core.rotation.x = Math.PI / 2;
+      const node = add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), material));
+      node.position.z = 0.55;
+      for (const x of [-0.55, 0.55]) {
+        const radiator = add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, 0.7), material));
+        radiator.position.set(x, -0.16, 0);
+      }
+      break;
+    }
+    case 'css': {
+      // Tiangong: T-shaped core + two lab modules, solar wings at the module ends.
+      const core = add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.9, 16), material));
+      core.rotation.x = Math.PI / 2;
+      for (const x of [-0.55, 0.55]) {
+        const lab = add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.9, 14), material));
+        lab.rotation.z = Math.PI / 2;
+        lab.position.x = x;
+        for (const z of [-0.45, 0.45]) {
+          const wing = add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, 0.65), material));
+          wing.position.set(x, 0, z);
+        }
+      }
+      const dock = add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.2, 12), material));
+      dock.position.z = 0.5;
+      break;
+    }
+    default: {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.3, 12), material));
+      for (const side of [-1, 1]) {
+        const panel = add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.5), material));
+        panel.position.x = side * 1.15;
+      }
+    }
+  }
+  for (let i = 0; i < spec.panels; i++) {
+    const panel = add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.35), material));
+    panel.position.set((i % 2 === 0 ? -1 : 1) * 0.85, -0.35, (Math.floor(i / 2) - 0.5) * 0.3);
+  }
+  if (spec.dish) {
+    const dish = add(new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), material));
+    dish.position.y = 0.55;
+  }
+  group.scale.set(spec.scale[0], spec.scale[1], spec.scale[2]);
+  return group;
+}
+
+const proceduralRingTextures = new Map<string, THREE.Texture>();function getProceduralRingTexture(color: string): THREE.Texture {
+  const cached = proceduralRingTextures.get(color);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, 512, 32);
+    let seed = 17;
+    const rand = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let x = 0; x < 512; x++) {
+      // Radial bands with gaps; alpha varies so the ring reads as layered dust.
+      const band = 0.35 + 0.65 * Math.abs(Math.sin(x * 0.045 + Math.sin(x * 0.013) * 2.2));
+      const gap = Math.sin(x * 0.11) > 0.92 ? 0.15 : 1;
+      const alpha = band * gap * (0.35 + rand() * 0.65);
+      ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+      ctx.fillRect(x, 0, 1, 32);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  proceduralRingTextures.set(color, texture);
+  return texture;
 }
 
 /**
@@ -2203,7 +2402,48 @@ function getOrCreateDynamicBodyModel(body: CelestialBody): DynamicBodyRenderEntr
     );
     corona.scale.set(4.2, 4.2, 1);
     group.add(corona);
-  } else if (body.category === 'exoplanet' || body.category === 'scifi_planet') {
+  } else if (body.id === 'stranger-ow') {
+    sphere = new THREE.Mesh(
+      new THREE.TorusGeometry(0.82, 0.17, 12, 48),
+      new THREE.MeshStandardMaterial({ color: body.color, metalness: 0.42, roughness: 0.65 }),
+    );
+    group.add(sphere);
+  } else if (['sun-station-ow', 'orbital-probe-cannon-ow', 'skyshutter-ow',
+    'deep-space-satellite-ow', 'white-hole-station-ow'].includes(body.id)) {
+    const material = new THREE.MeshStandardMaterial({ color: body.color, metalness: 0.35, roughness: 0.66 });
+    sphere = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.35, 1.6, 12), material);
+    group.add(sphere);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.35), material);
+    group.add(panel);
+  } else if (body.id === 'brittle-hollow-black-hole-ow' || body.id === 'white-hole-ow') {
+    sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), new THREE.MeshBasicMaterial({
+      color: body.id === 'white-hole-ow' ? '#eff5ff' : '#08070b',
+    }));
+    group.add(sphere);
+  } else if (body.kind === 'ring') {
+    // Real thickness: an extruded annulus (top/bottom faces + inner/outer walls).
+    const texture = getProceduralRingTexture(body.color || '#a9a79c');
+    const ringGeom = createRingGeometry(0.55, 1, 0.04, 128);
+    sphere = new THREE.Mesh(ringGeom, new THREE.MeshStandardMaterial({
+      map: texture, color: body.color || '#a9a79c', side: THREE.DoubleSide,
+      transparent: true, opacity: 0.92, depthWrite: false, roughness: 0.9, metalness: 0,
+    }));
+    group.add(sphere);
+  } else if (body.kind === 'station') {
+    const spec = stationSpec(body.id);
+    const material = new THREE.MeshStandardMaterial({
+      color: spec.color ?? body.color ?? '#9ca9ba', metalness: 0.5, roughness: 0.5,
+    });
+    const station = createStationModel(spec, material);
+    group.add(station);
+    sphere = station.children[0] as THREE.Mesh;
+  } else if (body.kind === 'asteroid') {
+    sphere = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(1, 1),
+      new THREE.MeshStandardMaterial({ color: body.color || '#8d8b85', roughness: 0.95, metalness: 0.02 }),
+    );
+    group.add(sphere);
+  } else if ((body.category === 'exoplanet' || body.category === 'scifi_planet') && body.kind !== 'star') {
     // Procedural lit 3D planet globe + subtle atmospheric rim
     sphere = new THREE.Mesh(
       new THREE.SphereGeometry(1, 40, 32),
@@ -2218,16 +2458,21 @@ function getOrCreateDynamicBodyModel(body: CelestialBody): DynamicBodyRenderEntr
   } else {
     // Star modeled by authentic MK Spectral & Luminosity Class with physical HDR radiance!
     const kind = classifyStarVisualKind(body);
-    hdrBaseIntensity =
-      kind === 'white_dwarf'
-        ? 4.2
-        : kind === 'blue_hot'
-          ? 3.6
-          : kind === 'supergiant_red'
-            ? 2.65
-            : kind === 'red_dwarf'
-              ? 1.75
-              : 2.55;
+    const intensityByKind: Record<StarVisualKind, number> = {
+      neutron_star: 5.2,
+      white_dwarf: 4.2,
+      supergiant_blue: 4.1,
+      blue_hot: 3.6,
+      supergiant_yellow: 3.3,
+      white_hot: 3.2,
+      supergiant_red: 2.9,
+      giant_yellow: 2.8,
+      giant_red: 2.6,
+      orange_dwarf: 2.0,
+      red_dwarf: 1.75,
+      main_seq: 2.55,
+    };
+    hdrBaseIntensity = intensityByKind[kind];
     const starTex = getStarSurfaceTexture(kind, body.color || '#ffe4b5');
     sphere = new THREE.Mesh(
       new THREE.SphereGeometry(1, 44, 32),
@@ -2240,16 +2485,33 @@ function getOrCreateDynamicBodyModel(body: CelestialBody): DynamicBodyRenderEntr
     group.add(sphere);
 
     // Chromosphere / Extended Stellar Envelope for Supergiants & Hot O/B Stars
-    if (kind === 'supergiant_red') {
+    if (kind === 'supergiant_red' || kind === 'giant_red') {
       group.add(createAtmosphereMesh('#ff5a1f', 0.72));
-    } else if (kind === 'blue_hot') {
+    } else if (kind === 'blue_hot' || kind === 'supergiant_blue') {
       group.add(createAtmosphereMesh('#60a5fa', 0.8));
+    } else if (kind === 'supergiant_yellow' || kind === 'giant_yellow') {
+      group.add(createAtmosphereMesh('#ffd166', 0.68));
     } else if (kind === 'white_dwarf') {
       group.add(createAtmosphereMesh('#e0f2fe', 0.85));
+    } else if (kind === 'neutron_star') {
+      group.add(createAtmosphereMesh('#67e8f9', 0.9));
     }
 
-    const coronaScale =
-      kind === 'white_dwarf' ? 7.5 : kind === 'blue_hot' ? 6.2 : kind === 'supergiant_red' ? 4.4 : 4.8;
+    const coronaScaleByKind: Record<StarVisualKind, number> = {
+      neutron_star: 5.8,
+      white_dwarf: 7.5,
+      supergiant_blue: 7,
+      blue_hot: 6.2,
+      supergiant_yellow: 5.6,
+      white_hot: 5.4,
+      supergiant_red: 5.2,
+      giant_yellow: 4.8,
+      giant_red: 4.6,
+      orange_dwarf: 4.8,
+      red_dwarf: 4.8,
+      main_seq: 4.8,
+    };
+    const coronaScale = coronaScaleByKind[kind];
     coronaBaseColor = new THREE.Color(body.color || '#ffe4b5');
     corona = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -2257,7 +2519,7 @@ function getOrCreateDynamicBodyModel(body: CelestialBody): DynamicBodyRenderEntr
         color: coronaBaseColor.clone().multiplyScalar(props.hdrEnabled ? 1.55 : 1.0),
         blending: THREE.AdditiveBlending,
         transparent: true,
-        opacity: kind === 'red_dwarf' ? 0.62 : 0.82,
+        opacity: kind === 'red_dwarf' || kind === 'orange_dwarf' ? 0.62 : 0.82,
         depthWrite: false,
         toneMapped: false,
       }),
@@ -2336,6 +2598,7 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
 
   for (const body of candidates) {
     if (!bodyLayerVisible(body)) continue;
+    if (body.isBarycenter) continue;
     if (isSolarSystemEphemerisBody(body.id)) continue;
     if (
       body.category === 'local_group' ||
@@ -4786,3 +5049,4 @@ watch(
 }
 
 </style>
+

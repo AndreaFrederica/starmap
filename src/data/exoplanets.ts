@@ -1,6 +1,8 @@
-import type { CelestialBody, Vec3 } from '@/types/astronomy';
-import { computeOrbitPositionLy } from '@/data/solarSystem';
+import type { BodyKind, CelestialBody, Vec3 } from '@/types/astronomy';
+import { AU_IN_KM, LY_IN_KM, MU_SUN_KM3_S2, computeOrbitPositionLy } from '@/data/solarSystem';
 import { SCIFI_PLANET_SEEDS } from '@/data/scifiSystems';
+import { FICTION_WORLD_CALIBRATIONS } from '@/data/fictionCalibration';
+import { multiStarRelativeAU } from '@/physics/multiStar';
 
 export interface ExoplanetSeed {
   id: string;
@@ -11,10 +13,14 @@ export interface ExoplanetSeed {
   /** Keyword or exact ID to resolve parent host star in allBodies */
   hostMatch: string;
   category: 'exoplanet' | 'scifi_planet';
+  kind?: BodyKind;
   note: string;
   color: string;
   featured?: boolean;
+  derivePeriodFromHost?: boolean;
+  isBarycenter?: boolean;
   orbit: {
+    fixed?: true;
     aAU: number;
     e: number;
     iDeg: number;
@@ -28,11 +34,24 @@ export interface ExoplanetSeed {
   };
 }
 
+// NASA Exoplanet Archive PSCompPars, st_mass and st_rad for the named planets.
+// https://exoplanetarchive.ipac.caltech.edu/docs/API_PSCompPars_columns.html
+const OBSERVED_HOST_PARAMETERS: Readonly<Record<string, readonly [massSolar: number, radiusSolar: number]>> = {
+  'hyg-70666': [0.1221, 0.141],
+  'hyg-8087': [0.783, 0.83],
+  'hyg-16496': [0.82, 0.759106],
+  'trappist-1': [0.0898, 0.1192],
+  'kepler-186': [0.544, 0.523], // Kepler-186 f, Torres et al. 2015
+  'kepler-22': [0.857, 0.869],
+  'k2-18': [0.359, 0.411],
+  'lhs-1140': [0.1844, 0.2159],
+};
+
 /**
  * Real Confirmed Exoplanets (NASA Exoplanet Archive orbital elements)
  * + Iconic Sci-Fi Movie & Novel Planets anchored to their host star systems!
  */
-export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
+const INLINE_SEEDS: ExoplanetSeed[] = [
   // ======================== REAL CONFIRMED EXOPLANETS ========================
   {
     id: 'proxima-b',
@@ -339,211 +358,7 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
     },
   },
 
-  // ======================== SCI-FI FILM & NOVEL PLANETS ========================
-  {
-    id: 'adrian-hailmary',
-    name: 'Adrian (Project Hail Mary)',
-    zh: '阿德里安 (《挽救计划》天仓五系)',
-    aliases: ['Tau Ceti e', '天仓五 e', '阿德里安星', 'Adrian'],
-    hostMatch: 'hyg-8087',
-    fiction: { work: '挽救计划', source: 'https://www.penguinrandomhouse.com/books/611060/project-hail-mary-by-andy-weir/', kind: 'world' },
-    category: 'scifi_planet',
-    note: '《挽救计划》中格雷斯与洛基在天仓五系发现的噬星体生态行星，高层大气栖息着天敌 Taumoeba',
-    color: '#2dd4bf',
-    featured: true,
-    orbit: {
-      aAU: 0.86,
-      e: 0.03,
-      iDeg: 1.4,
-      omegaNodeDeg: 120,
-      argPeriDeg: 45,
-      meanAnomalyJ2000Deg: 150,
-      periodYears: 310 / 365.25,
-      radiusKm: 9200,
-      muKm3S2: 1_150_000,
-      parkingAltKm: 350,
-    },
-  },
-  {
-    id: 'erid-hailmary',
-    name: 'Erid (40 Eridani A · Keid)',
-    zh: '厄里达尼亚 Erid（洛基母星）',
-    aliases: ['Erid', '伊利德', '厄里德', '洛基母星'],
-    hostMatch: 'hyg-19799',
-    fiction: { work: '挽救计划', source: 'https://www.penguinrandomhouse.com/books/611060/project-hail-mary-by-andy-weir/', kind: 'world' },
-    category: 'scifi_planet',
-    note: '《挽救计划》中洛基的母星。剧本将它置于波江座40（40 Eridani）系统，星图将其锚定在主星 A（Keid）并使用模拟轨道。',
-    color: '#f59e0b',
-    featured: true,
-    orbit: {
-      aAU: 0.68,
-      e: 0.04,
-      iDeg: 2.1,
-      omegaNodeDeg: 65,
-      argPeriDeg: 115,
-      meanAnomalyJ2000Deg: 40,
-      periodYears: 225 / 365.25,
-      radiusKm: 12800,
-      muKm3S2: 3_400_000,
-      parkingAltKm: 500,
-    },
-  },
-  {
-    id: 'vulcan-startrek',
-    name: 'Vulcan (Star Trek · 40 Eridani A)',
-    zh: '瓦肯星 (《星际迷航》史波克母星)',
-    hostMatch: 'hyg-19799',
-    fiction: { work: '星际迷航', source: 'https://memory-alpha.fandom.com/wiki/40_Eridani', kind: 'world' },
-    category: 'scifi_planet',
-    note: '《星际迷航》星际联邦创始成员瓦肯人母星，1.4g 炎热红岩沙漠世界',
-    color: '#ef4444',
-    featured: true,
-    orbit: {
-      aAU: 0.54,
-      e: 0.06,
-      iDeg: 1.2,
-      omegaNodeDeg: 200,
-      argPeriDeg: 35,
-      meanAnomalyJ2000Deg: 230,
-      periodYears: 160 / 365.25,
-      radiusKm: 7600,
-      muKm3S2: 780000,
-      parkingAltKm: 300,
-    },
-  },
-  {
-    id: 'trisolaris',
-    name: 'Trisolaris (Three-Body Problem)',
-    zh: '三体行星 (《三体》南门二星系)',
-    hostMatch: 'hyg-71456',
-    fiction: { work: '三体', source: 'https://www.torpublishinggroup.com/books/9780765382030', kind: 'world' },
-    category: 'scifi_planet',
-    note: '《三体》中在半人马座 α 三颗恒星混沌引力下历经恒纪元与乱纪元的文明母星。星图用 A 星定位，轨道为示意。',
-    color: '#f97316',
-    featured: true,
-    orbit: {
-      aAU: 1.18,
-      e: 0.34,
-      iDeg: 12.5,
-      omegaNodeDeg: 80,
-      argPeriDeg: 140,
-      meanAnomalyJ2000Deg: 90,
-      periodYears: 1.24,
-      radiusKm: 6900,
-      muKm3S2: 460000,
-      parkingAltKm: 300,
-    },
-  },
-  {
-    id: 'polyphemus-avatar',
-    name: 'Polyphemus (Avatar)',
-    zh: '波吕斐摩斯（《阿凡达》）',
-    hostMatch: 'hyg-71456',
-    fiction: { work: '阿凡达', source: 'https://www.avatar.com/pandorapedia/polyphemus', kind: 'world' },
-    category: 'scifi_planet',
-    note: '《阿凡达》中潘多拉环绕的气态巨行星，位于半人马座 α A。轨道及物理参数为星图示意。',
-    color: '#91a9ce',
-    orbit: {
-      aAU: 1.12,
-      e: 0.02,
-      iDeg: 1.8,
-      omegaNodeDeg: 210,
-      argPeriDeg: 60,
-      meanAnomalyJ2000Deg: 280,
-      periodYears: 1.14,
-      radiusKm: 70000,
-      muKm3S2: 126686534,
-      parkingAltKm: 2000,
-    },
-  },
-  {
-    id: 'pandora-avatar',
-    name: 'Pandora (Avatar · Alpha Centauri A)',
-    zh: '潘多拉 (《阿凡达》南门二 A)',
-    hostMatch: 'polyphemus-avatar',
-    fiction: { work: '阿凡达', source: 'https://www.avatar.com/pandorapedia/pandora', kind: 'world' },
-    category: 'scifi_planet',
-    note: '《阿凡达》围绕气态巨行星波吕斐摩斯运行的宜居雨林卫星，富含室温超导矿石。轨道为星图示意。',
-    color: '#22c55e',
-    featured: true,
-    orbit: {
-      aAU: 0.007,
-      e: 0.02,
-      iDeg: 1.8,
-      omegaNodeDeg: 210,
-      argPeriDeg: 60,
-      meanAnomalyJ2000Deg: 280,
-      periodYears: 0.009,
-      radiusKm: 5720,
-      muKm3S2: 286000,
-      parkingAltKm: 250,
-    },
-  },
-  {
-    id: 'miller-planet',
-    name: "Miller's Planet (Interstellar)",
-    zh: '米勒星球 (《星际穿越》1h = 地球 7 年)',
-    hostMatch: 'gargantua',
-    category: 'scifi_planet',
-    note: '紧贴卡冈图雅黑洞视界（~1.0 AU）与吸积盘内缘的极限海洋行星，极端引力时间膨胀（地表 1 小时 ≈ 地球 7 年）',
-    color: '#38bdf8',
-    featured: true,
-    orbit: {
-      aAU: 1.38,
-      e: 0.01,
-      iDeg: 0.5,
-      omegaNodeDeg: 20,
-      argPeriDeg: 0,
-      meanAnomalyJ2000Deg: 45,
-      periodYears: 1.7 / 365.25,
-      radiusKm: 7500,
-      muKm3S2: 650000,
-      parkingAltKm: 300,
-    },
-  },
-  {
-    id: 'mann-planet',
-    name: "Mann's Planet (Interstellar)",
-    zh: '曼恩星球 (《星际穿越》冰封世界)',
-    hostMatch: 'gargantua',
-    category: 'scifi_planet',
-    note: '卡冈图雅星系高偏心率冰冻云层行星，近日点掠过吸积盘外缘，大气富含氨气',
-    color: '#cbd5e1',
-    orbit: {
-      aAU: 3.8,
-      e: 0.35,
-      iDeg: 6.0,
-      omegaNodeDeg: 130,
-      argPeriDeg: 90,
-      meanAnomalyJ2000Deg: 185,
-      periodYears: 45 / 365.25,
-      radiusKm: 6100,
-      muKm3S2: 320000,
-      parkingAltKm: 250,
-    },
-  },
-  {
-    id: 'edmunds-planet',
-    name: "Edmunds' Planet (Interstellar)",
-    zh: '埃德蒙兹星球 (《星际穿越》新家园)',
-    hostMatch: 'gargantua',
-    category: 'scifi_planet',
-    note: '卡冈图雅星系吸积盘外侧的宜居沙漠绿洲行星，人类 B 计划最终定居地',
-    color: '#eab308',
-    orbit: {
-      aAU: 6.5,
-      e: 0.05,
-      iDeg: 2.2,
-      omegaNodeDeg: 250,
-      argPeriDeg: 40,
-      meanAnomalyJ2000Deg: 310,
-      periodYears: 110 / 365.25,
-      radiusKm: 6400,
-      muKm3S2: 398000,
-      parkingAltKm: 250,
-    },
-  },
-  {
+{
     id: 'k2-18b',
     name: 'K2-18 b (Hycean World)',
     zh: 'K2-18 b (JWST 氢海行星)',
@@ -565,7 +380,7 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
       parkingAltKm: 450,
     },
   },
-  {
+{
     id: 'lhs-1140b',
     name: 'LHS 1140 b',
     zh: 'LHS 1140 b (真实冰海超级地球)',
@@ -587,7 +402,7 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
       parkingAltKm: 350,
     },
   },
-  {
+{
     id: 'kepler-22b',
     name: 'Kepler-22b',
     zh: '开普勒-22b (经典超级地球)',
@@ -608,786 +423,12 @@ export const EXOPLANET_SEEDS: ExoplanetSeed[] = [
       parkingAltKm: 400,
     },
   },
-  {
-    id: 'reach-halo',
-    name: 'Reach (Halo · Epsilon Eridani)',
-    zh: '致远星 (《光环》天苑四系)',
-    hostMatch: 'hyg-16496',
-    fiction: { work: '光环', source: 'https://www.halopedia.org/Epsilon_Eridani_system', kind: 'world' },
-    category: 'scifi_planet',
-    note: '《光环》UNSC 军事重镇与斯巴达战士训练基地，环绕天苑四运行',
-    color: '#60a5fa',
-    featured: true,
-    orbit: {
-      aAU: 0.72,
-      e: 0.03,
-      iDeg: 2.0,
-      omegaNodeDeg: 35,
-      argPeriDeg: 90,
-      meanAnomalyJ2000Deg: 110,
-      periodYears: 250 / 365.25,
-      radiusKm: 7638,
-      muKm3S2: 630_000,
-      parkingAltKm: 300,
-    },
-  },
-  {
-    id: 'tatooine-sw',
-    name: 'Tatooine (Star Wars)',
-    zh: '塔图因 (《星球大战》双日沙漠星)',
-    hostMatch: 'tatoo-sw',
-    category: 'scifi_planet',
-    note: '《星球大战》天行者故乡，位于遥远银河的塔图双星系统。轨道参数为星图示意。',
-    color: '#f59e0b',
-    featured: true,
-    orbit: {
-      aAU: 0.92,
-      e: 0.05,
-      iDeg: 3.0,
-      omegaNodeDeg: 15,
-      argPeriDeg: 220,
-      meanAnomalyJ2000Deg: 65,
-      periodYears: 304 / 365.25,
-      radiusKm: 5232,
-      muKm3S2: 268_000,
-      parkingAltKm: 250,
-    },
-  },
-  // ======================== COMPLETE KERBOL SYSTEM (KSP — 16 PLANETS & MOONS!) ========================
-  {
-    id: 'ksp-moho',
-    name: 'Moho (KSP)',
-    zh: '莫霍 / Moho (KSP)',
-    hostMatch: 'kerbol',
-    category: 'scifi_planet',
-    note: 'KSP 最内侧焦褐岩石行星，高倾角 7°、高偏心率 0.2，极难捕获的 Δv 噩梦',
-    color: '#8c6248',
-    orbit: {
-      aAU: 5_263_138 / 149_597_870.7,
-      e: 0.2,
-      iDeg: 7.0,
-      omegaNodeDeg: 70,
-      argPeriDeg: 15,
-      meanAnomalyJ2000Deg: 180,
-      periodYears: 2_215_754 / 31_557_600,
-      radiusKm: 250,
-      muKm3S2: 168.6,
-      parkingAltKm: 50,
-    },
-  },
-  {
-    id: 'ksp-eve',
-    name: 'Eve (KSP)',
-    zh: '伊芙 / Eve (KSP 紫色地狱)',
-    hostMatch: 'kerbol',
-    category: 'scifi_planet',
-    note: 'KSP 紫色浓密大气与液态火箭燃料海洋行星，1.7g 表面重力，最难起飞返航的星球',
-    color: '#a855f7',
-    featured: true,
-    orbit: {
-      aAU: 9_832_684 / 149_597_870.7,
-      e: 0.01,
-      iDeg: 2.1,
-      omegaNodeDeg: 15,
-      argPeriDeg: 0,
-      meanAnomalyJ2000Deg: 180,
-      periodYears: 5_657_995 / 31_557_600,
-      radiusKm: 700,
-      muKm3S2: 8171.7,
-      parkingAltKm: 100,
-    },
-  },
-  {
-    id: 'ksp-gilly',
-    name: 'Gilly (KSP · Moon of Eve)',
-    zh: '吉利 / Gilly (伊芙卫星)',
-    hostMatch: 'ksp-eve',
-    category: 'scifi_planet',
-    note: '伊芙捕获的极低重力不规则小行星卫星（半径仅 13 km，偏心率 0.55）',
-    color: '#a8a29e',
-    orbit: {
-      aAU: 31_500 / 149_597_870.7,
-      e: 0.55,
-      iDeg: 12.0,
-      omegaNodeDeg: 80,
-      argPeriDeg: 10,
-      meanAnomalyJ2000Deg: 50,
-      periodYears: 388_587 / 31_557_600,
-      radiusKm: 13,
-      muKm3S2: 0.0083,
-      parkingAltKm: 15,
-    },
-  },
-  {
-    id: 'ksp-kerbin',
-    name: 'Kerbin (KSP Homeworld)',
-    zh: '坎星 / Kerbin (KSP 母星)',
-    hostMatch: 'kerbol',
-    category: 'scifi_planet',
-    note: '坎巴拉人母星与 KSC 航天中心所在地，半径 600 km，1.0g 表面重力',
-    color: '#3b82f6',
-    featured: true,
-    orbit: {
-      aAU: 13_599_840 / 149_597_870.7,
-      e: 0.0,
-      iDeg: 0.0,
-      omegaNodeDeg: 0,
-      argPeriDeg: 0,
-      meanAnomalyJ2000Deg: 180,
-      periodYears: 9_203_545 / 31_557_600,
-      radiusKm: 600,
-      muKm3S2: 3531.6,
-      parkingAltKm: 80,
-    },
-  },
-  {
-    id: 'ksp-mun',
-    name: 'Mun (KSP · Moon of Kerbin)',
-    zh: '穆恩 / Mun (坎星内卫星)',
-    hostMatch: 'ksp-kerbin',
-    category: 'scifi_planet',
-    note: '坎星的经典灰色撞击坑内卫星，每位坎巴拉航天员的首次登月目标',
-    color: '#94a3b8',
-    featured: true,
-    orbit: {
-      aAU: 12_000 / 149_597_870.7,
-      e: 0.0,
-      iDeg: 0.0,
-      omegaNodeDeg: 0,
-      argPeriDeg: 0,
-      meanAnomalyJ2000Deg: 97,
-      periodYears: 138_984 / 31_557_600,
-      radiusKm: 200,
-      muKm3S2: 65.14,
-      parkingAltKm: 30,
-    },
-  },
-  {
-    id: 'ksp-minmus',
-    name: 'Minmus (KSP · Moon of Kerbin)',
-    zh: '明姆斯 / Minmus (薄荷冰淇淋卫星)',
-    hostMatch: 'ksp-kerbin',
-    category: 'scifi_planet',
-    note: '坎星外侧 6° 倾角薄荷绿盐湖卫星，超低重力适合采矿与加油站',
-    color: '#5eead4',
-    featured: true,
-    orbit: {
-      aAU: 47_000 / 149_597_870.7,
-      e: 0.0,
-      iDeg: 6.0,
-      omegaNodeDeg: 78,
-      argPeriDeg: 38,
-      meanAnomalyJ2000Deg: 51,
-      periodYears: 1_077_311 / 31_557_600,
-      radiusKm: 60,
-      muKm3S2: 1.766,
-      parkingAltKm: 20,
-    },
-  },
-  {
-    id: 'ksp-duna',
-    name: 'Duna (KSP)',
-    zh: '杜纳 / Duna (KSP 火星)',
-    hostMatch: 'kerbol',
-    category: 'scifi_planet',
-    note: 'KSP 红色沙漠行星，拥有稀薄大气与洁白极冠，最受欢迎的行星际首航目标',
-    color: '#e06b42',
-    featured: true,
-    orbit: {
-      aAU: 20_726_155 / 149_597_870.7,
-      e: 0.051,
-      iDeg: 0.06,
-      omegaNodeDeg: 135.5,
-      argPeriDeg: 0,
-      meanAnomalyJ2000Deg: 180,
-      periodYears: 17_315_400 / 31_557_600,
-      radiusKm: 320,
-      muKm3S2: 301.36,
-      parkingAltKm: 60,
-    },
-  },
-  {
-    id: 'ksp-ike',
-    name: 'Ike (KSP · Moon of Duna)',
-    zh: '艾克 / Ike (杜纳卫星)',
-    hostMatch: 'ksp-duna',
-    category: 'scifi_planet',
-    note: '杜纳的潮汐锁定巨型灰色卫星，引力影响球极大，常成为杜纳轨道的“意外减速带”',
-    color: '#9ca3af',
-    orbit: {
-      aAU: 3_200 / 149_597_870.7,
-      e: 0.03,
-      iDeg: 0.2,
-      omegaNodeDeg: 0,
-      argPeriDeg: 0,
-      meanAnomalyJ2000Deg: 97,
-      periodYears: 65_518 / 31_557_600,
-      radiusKm: 130,
-      muKm3S2: 18.57,
-      parkingAltKm: 25,
-    },
-  },
-  {
-    id: 'ksp-dres',
-    name: 'Dres (KSP)',
-    zh: '德雷斯 / Dres (KSP 矮行星)',
-    hostMatch: 'kerbol',
-    category: 'scifi_planet',
-    note: 'KSP 最常被遗忘的孤寂矮行星，拥有巨大峡谷与 5° 倾角',
-    color: '#a1a1aa',
-    orbit: {
-      aAU: 40_839_348 / 149_597_870.7,
-      e: 0.145,
-      iDeg: 5.0,
-      omegaNodeDeg: 280,
-      argPeriDeg: 90,
-      meanAnomalyJ2000Deg: 180,
-      periodYears: 47_893_063 / 31_557_600,
-      radiusKm: 138,
-      muKm3S2: 21.48,
-      parkingAltKm: 30,
-    },
-  },
-  {
-    id: 'ksp-jool',
-    name: 'Jool (KSP Gas Giant)',
-    zh: '朱尔 / Jool (KSP 翠绿气态巨行星)',
-    hostMatch: 'kerbol',
-    category: 'scifi_planet',
-    note: 'KSP 最大翠绿色气态巨行星，拥有 5 颗风格迥异的卫星（Jool-5 终极挑战）',
-    color: '#22c55e',
-    featured: true,
-    orbit: {
-      aAU: 68_773_560 / 149_597_870.7,
-      e: 0.05,
-      iDeg: 1.304,
-      omegaNodeDeg: 52,
-      argPeriDeg: 0,
-      meanAnomalyJ2000Deg: 6,
-      periodYears: 104_661_432 / 31_557_600,
-      radiusKm: 6000,
-      muKm3S2: 282_528,
-      parkingAltKm: 250,
-    },
-  },
-  {
-    id: 'ksp-laythe',
-    name: 'Laythe (KSP · Moon of Jool)',
-    zh: '莱斯 / Laythe (朱尔海洋卫星)',
-    hostMatch: 'ksp-jool',
-    category: 'scifi_planet',
-    note: '朱尔最内侧宜居海洋与含氧大气卫星，喷气引擎可在其大气内工作！',
-    color: '#0ea5e9',
-    featured: true,
-    orbit: {
-      aAU: 27_184 / 149_597_870.7,
-      e: 0.0,
-      iDeg: 0.0,
-      omegaNodeDeg: 0,
-      argPeriDeg: 0,
-      meanAnomalyJ2000Deg: 180,
-      periodYears: 52_981 / 31_557_600,
-      radiusKm: 500,
-      muKm3S2: 1962.0,
-      parkingAltKm: 65,
-    },
-  },
-  {
-    id: 'ksp-vall',
-    name: 'Vall (KSP · Moon of Jool)',
-    zh: '瓦尔 / Vall (朱尔冰卫星)',
-    hostMatch: 'ksp-jool',
-    category: 'scifi_planet',
-    note: '朱尔第二颗淡蓝色冰封卫星，与莱斯、泰洛形成 1:2:4 拉普拉斯共振',
-    color: '#7dd3fc',
-    orbit: {
-      aAU: 43_152 / 149_597_870.7,
-      e: 0.0,
-      iDeg: 0.0,
-      omegaNodeDeg: 0,
-      argPeriDeg: 0,
-      meanAnomalyJ2000Deg: 52,
-      periodYears: 105_962 / 31_557_600,
-      radiusKm: 300,
-      muKm3S2: 207.48,
-      parkingAltKm: 40,
-    },
-  },
-  {
-    id: 'ksp-tylo',
-    name: 'Tylo (KSP · Moon of Jool)',
-    zh: '泰洛 / Tylo (无大气高重力卫星)',
-    hostMatch: 'ksp-jool',
-    category: 'scifi_planet',
-    note: '半径 600 km、0.8g 重力却毫无大气层的巨型岩石卫星，KSP 著名着陆与弹弓神器',
-    color: '#d6d3d1',
-    orbit: {
-      aAU: 68_500 / 149_597_870.7,
-      e: 0.0,
-      iDeg: 0.025,
-      omegaNodeDeg: 0,
-      argPeriDeg: 0,
-      meanAnomalyJ2000Deg: 180,
-      periodYears: 211_926 / 31_557_600,
-      radiusKm: 600,
-      muKm3S2: 2825.28,
-      parkingAltKm: 60,
-    },
-  },
-  {
-    id: 'ksp-bop',
-    name: 'Bop (KSP · Moon of Jool)',
-    zh: '波普 / Bop (海怪安息地)',
-    hostMatch: 'ksp-jool',
-    category: 'scifi_planet',
-    note: '朱尔捕获的高倾角 15° 深褐小卫星，埋藏着传说中的深空海怪 (Kraken) 彩蛋',
-    color: '#78716c',
-    orbit: {
-      aAU: 128_500 / 149_597_870.7,
-      e: 0.235,
-      iDeg: 15.0,
-      omegaNodeDeg: 10,
-      argPeriDeg: 25,
-      meanAnomalyJ2000Deg: 52,
-      periodYears: 544_507 / 31_557_600,
-      radiusKm: 65,
-      muKm3S2: 2.487,
-      parkingAltKm: 25,
-    },
-  },
-  {
-    id: 'ksp-pol',
-    name: 'Pol (KSP · Moon of Jool)',
-    zh: '波尔 / Pol (花粉卫星)',
-    hostMatch: 'ksp-jool',
-    category: 'scifi_planet',
-    note: '朱尔最外侧金黄尖刺地貌的小卫星，形似花粉粒',
-    color: '#fde047',
-    orbit: {
-      aAU: 179_890 / 149_597_870.7,
-      e: 0.171,
-      iDeg: 4.25,
-      omegaNodeDeg: 2,
-      argPeriDeg: 15,
-      meanAnomalyJ2000Deg: 52,
-      periodYears: 901_903 / 31_557_600,
-      radiusKm: 44,
-      muKm3S2: 0.722,
-      parkingAltKm: 20,
-    },
-  },
-  {
-    id: 'ksp-eeloo',
-    name: 'Eeloo (KSP)',
-    zh: '伊洛 / Eeloo (KSP 最远冰矮星)',
-    hostMatch: 'kerbol',
-    category: 'scifi_planet',
-    note: 'KSP 最外侧高偏心率冰冻矮行星，近日点甚至切入朱尔轨道内侧',
-    color: '#e2e8f0',
-    orbit: {
-      aAU: 90_118_820 / 149_597_870.7,
-      e: 0.26,
-      iDeg: 6.15,
-      omegaNodeDeg: 50,
-      argPeriDeg: 260,
-      meanAnomalyJ2000Deg: 180,
-      periodYears: 156_992_048 / 31_557_600,
-      radiusKm: 210,
-      muKm3S2: 74.41,
-      parkingAltKm: 35,
-    },
-  },
-
-  // ======================== STELLARIS L-CLUSTER WORLDS ========================
-  {
-    id: 'l-nanite-factory',
-    name: 'Nanite Factory (Gray Tempest Core)',
-    zh: '灰蛊纳米兵工厂 (《群星》L-星团)',
-    hostMatch: 'l-cluster-factory',
-    category: 'scifi_planet',
-    note: '《群星》灰蛊舰队的母巢巨构，摧毁后整个 L-星团的纳米星球皆可地球化改造',
-    color: '#f43f5e',
-    featured: true,
-    orbit: {
-      aAU: 0.45,
-      e: 0.02,
-      iDeg: 1.0,
-      omegaNodeDeg: 20,
-      argPeriDeg: 40,
-      meanAnomalyJ2000Deg: 30,
-      periodYears: 95 / 365.25,
-      radiusKm: 9600,
-      muKm3S2: 980_000,
-      parkingAltKm: 400,
-    },
-  },
-  {
-    id: 'l-tempest-core-world',
-    name: 'Gray Tempest Nanite World I',
-    zh: '灰蛊核心纳米世界 (L-星团)',
-    hostMatch: 'l-cluster-factory',
-    category: 'scifi_planet',
-    note: '地表完全由银灰色自复制纳米机械覆盖的死寂世界',
-    color: '#64748b',
-    orbit: {
-      aAU: 1.15,
-      e: 0.06,
-      iDeg: 2.5,
-      omegaNodeDeg: 140,
-      argPeriDeg: 80,
-      meanAnomalyJ2000Deg: 195,
-      periodYears: 1.18,
-      radiusKm: 7200,
-      muKm3S2: 520_000,
-      parkingAltKm: 300,
-    },
-  },
-  {
-    id: 'l-dessanu-prime',
-    name: 'Dessanu Prime (Nanite Gaia World)',
-    zh: '德萨努主星 (《群星》纳米盖亚世界)',
-    hostMatch: 'l-cluster-dessanu',
-    category: 'scifi_planet',
-    note: '《群星》德萨努和谐体首都，由纳米技术维持的完美盖亚宜居星球',
-    color: '#10b981',
-    featured: true,
-    orbit: {
-      aAU: 1.02,
-      e: 0.01,
-      iDeg: 0.6,
-      omegaNodeDeg: 60,
-      argPeriDeg: 110,
-      meanAnomalyJ2000Deg: 75,
-      periodYears: 1.03,
-      radiusKm: 6850,
-      muKm3S2: 445_000,
-      parkingAltKm: 260,
-    },
-  },
-  {
-    id: 'l-dessanu-secunda',
-    name: 'Dessanu Secunda (Nanite Colony)',
-    zh: '德萨努次星 (L-星团)',
-    hostMatch: 'l-cluster-dessanu',
-    category: 'scifi_planet',
-    note: '德萨努星系外侧纳米花园殖民星',
-    color: '#34d399',
-    orbit: {
-      aAU: 1.65,
-      e: 0.04,
-      iDeg: 1.8,
-      omegaNodeDeg: 210,
-      argPeriDeg: 35,
-      meanAnomalyJ2000Deg: 250,
-      periodYears: 2.1,
-      radiusKm: 6100,
-      muKm3S2: 340_000,
-      parkingAltKm: 250,
-    },
-  },
-  {
-    id: 'l-drake-cradle',
-    name: 'L-Drake Cradle (Gas Giant)',
-    zh: 'L-星龙温床 (气态巨行星)',
-    hostMatch: 'l-cluster-drake',
-    category: 'scifi_planet',
-    note: '环绕 L-星龙巢穴蓝巨星运行的富氢巨行星，高层大气漂浮着纳米星龙幼体',
-    color: '#38bdf8',
-    orbit: {
-      aAU: 3.2,
-      e: 0.05,
-      iDeg: 3.1,
-      omegaNodeDeg: 85,
-      argPeriDeg: 170,
-      meanAnomalyJ2000Deg: 115,
-      periodYears: 4.5,
-      radiusKm: 64000,
-      muKm3S2: 92_000_000,
-      parkingAltKm: 15000,
-    },
-  },
-  {
-    id: 'l-gray-world',
-    name: "Gray's Nanite World (Stellaris)",
-    zh: '灰风纳米世界 (《群星》灰风故乡)',
-    hostMatch: 'l-cluster-gray',
-    category: 'scifi_planet',
-    note: '《群星》整颗星球皆为拥有自我意识的纳米实体「灰风」，可化身为战舰、总督或陆军',
-    color: '#cbd5e1',
-    featured: true,
-    orbit: {
-      aAU: 0.78,
-      e: 0.02,
-      iDeg: 1.2,
-      omegaNodeDeg: 45,
-      argPeriDeg: 120,
-      meanAnomalyJ2000Deg: 40,
-      periodYears: 265 / 365.25,
-      radiusKm: 6400,
-      muKm3S2: 398_000,
-      parkingAltKm: 250,
-    },
-  },
-  {
-    id: 'l-forge-molten',
-    name: 'Nanite Molten Forge',
-    zh: '熔融纳米矿星 (L-星团)',
-    hostMatch: 'l-cluster-forge',
-    category: 'scifi_planet',
-    note: '炙热内轨纳米富矿行星，蕴藏极高浓度活体纳米金属',
-    color: '#fb923c',
-    orbit: {
-      aAU: 0.36,
-      e: 0.07,
-      iDeg: 2.0,
-      omegaNodeDeg: 110,
-      argPeriDeg: 25,
-      meanAnomalyJ2000Deg: 15,
-      periodYears: 70 / 365.25,
-      radiusKm: 5400,
-      muKm3S2: 260_000,
-      parkingAltKm: 200,
-    },
-  },
-  {
-    id: 'l-forge-frozen',
-    name: 'Nanite Frozen Vault',
-    zh: '冰封纳米储库 (L-星团)',
-    hostMatch: 'l-cluster-forge',
-    category: 'scifi_planet',
-    note: '外轨冰封纳米星球，保留着远古造物主加密数据核心',
-    color: '#bae6fd',
-    orbit: {
-      aAU: 2.4,
-      e: 0.09,
-      iDeg: 4.2,
-      omegaNodeDeg: 290,
-      argPeriDeg: 95,
-      meanAnomalyJ2000Deg: 220,
-      periodYears: 3.1,
-      radiusKm: 6600,
-      muKm3S2: 410_000,
-      parkingAltKm: 250,
-    },
-  },
-  {
-    id: 'l-rim-sanctuary',
-    name: 'L-Cluster Rim Sanctuary',
-    zh: 'L-星团边疆圣地',
-    hostMatch: 'l-cluster-rim',
-    category: 'scifi_planet',
-    note: '在星团最外缘仰望整张银河系银盘的远古观星圣地世界',
-    color: '#a78bfa',
-    orbit: {
-      aAU: 1.9,
-      e: 0.03,
-      iDeg: 1.5,
-      omegaNodeDeg: 15,
-      argPeriDeg: 200,
-      meanAnomalyJ2000Deg: 160,
-      periodYears: 2.4,
-      radiusKm: 6900,
-      muKm3S2: 460_000,
-      parkingAltKm: 280,
-    },
-  },
-  // ======================== STELLARIS DENEB SYSTEM (COMMONWEALTH OF MAN) ========================
-  {
-    id: 'deneb-inferno',
-    name: 'Inferno (Stellaris · Deneb I)',
-    zh: '炼狱 / Inferno (《群星》天津四 I)',
-    hostMatch: 'deneb',
-    category: 'scifi_planet',
-    note: '《群星》天津四星系最内侧炙热熔融行星，受天津四强烈辐射烘烤',
-    color: '#ef4444',
-    orbit: {
-      aAU: 0.65,
-      e: 0.04,
-      iDeg: 1.8,
-      omegaNodeDeg: 20,
-      argPeriDeg: 50,
-      meanAnomalyJ2000Deg: 35,
-      periodYears: 140 / 365.25,
-      radiusKm: 4900,
-      muKm3S2: 190_000,
-      parkingAltKm: 200,
-    },
-  },
-  {
-    id: 'olympus-stellaris',
-    name: 'Olympus (Stellaris · Deneb II)',
-    zh: '奥林匹斯 / Olympus (《群星》天津四 II 气态巨行星)',
-    hostMatch: 'deneb',
-    category: 'scifi_planet',
-    note: '《群星》天津四星系宜居带内的巨型气态巨行星，人类联邦首都「联合星」的母行星',
-    color: '#f59e0b',
-    featured: true,
-    orbit: {
-      aAU: 1.85,
-      e: 0.02,
-      iDeg: 0.8,
-      omegaNodeDeg: 65,
-      argPeriDeg: 120,
-      meanAnomalyJ2000Deg: 95,
-      periodYears: 1.85,
-      radiusKm: 66000,
-      muKm3S2: 98_000_000,
-      parkingAltKm: 15000,
-    },
-  },
-  {
-    id: 'unity-stellaris',
-    name: 'Unity (Stellaris · Moon of Olympus)',
-    zh: '联合星 / Unity (《群星》人类联邦母星 · 奥林匹斯卫星)',
-    hostMatch: 'olympus-stellaris',
-    category: 'scifi_planet',
-    note: '《群星》人类联邦首都（18 格大陆世界），实为绕气态巨行星「奥林匹斯」公转的巨型宜居卫星，方舟舰「菊花号」着陆地',
-    color: '#22c55e',
-    featured: true,
-    orbit: {
-      aAU: 880_000 / 149_597_870.7,
-      e: 0.01,
-      iDeg: 1.2,
-      omegaNodeDeg: 40,
-      argPeriDeg: 90,
-      meanAnomalyJ2000Deg: 60,
-      periodYears: 6.2 / 365.25,
-      radiusKm: 6500,
-      muKm3S2: 410_000,
-      parkingAltKm: 280,
-    },
-  },
-  {
-    id: 'deneb-marble',
-    name: 'Marble (Stellaris · Moon of Olympus)',
-    zh: '大理石星 / Marble (《群星》奥林匹斯卫星)',
-    hostMatch: 'olympus-stellaris',
-    category: 'scifi_planet',
-    note: '《群星》奥林匹斯外侧贫瘠岩石卫星',
-    color: '#cbd5e1',
-    orbit: {
-      aAU: 1_450_000 / 149_597_870.7,
-      e: 0.02,
-      iDeg: 2.1,
-      omegaNodeDeg: 150,
-      argPeriDeg: 210,
-      meanAnomalyJ2000Deg: 220,
-      periodYears: 13.4 / 365.25,
-      radiusKm: 2100,
-      muKm3S2: 8500,
-      parkingAltKm: 120,
-    },
-  },
-  {
-    id: 'deneb-hyperion',
-    name: 'Hyperion (Stellaris · Deneb III)',
-    zh: '海伯利安 / Hyperion (《群星》天津四 III)',
-    hostMatch: 'deneb',
-    category: 'scifi_planet',
-    note: '《群星》天津四星系中轨有毒大气岩石行星',
-    color: '#a3e635',
-    orbit: {
-      aAU: 3.6,
-      e: 0.05,
-      iDeg: 2.2,
-      omegaNodeDeg: 185,
-      argPeriDeg: 35,
-      meanAnomalyJ2000Deg: 190,
-      periodYears: 4.8,
-      radiusKm: 7100,
-      muKm3S2: 490_000,
-      parkingAltKm: 300,
-    },
-  },
-  {
-    id: 'deneb-tumbleweed',
-    name: 'Tumbleweed (Stellaris · Deneb IV)',
-    zh: '风滚草 / Tumbleweed (《群星》天津四 IV)',
-    hostMatch: 'deneb',
-    category: 'scifi_planet',
-    note: '《群星》天津四星系外缘贫瘠风化行星',
-    color: '#d6d3d1',
-    orbit: {
-      aAU: 6.2,
-      e: 0.08,
-      iDeg: 3.4,
-      omegaNodeDeg: 270,
-      argPeriDeg: 140,
-      meanAnomalyJ2000Deg: 290,
-      periodYears: 10.6,
-      radiusKm: 4400,
-      muKm3S2: 145_000,
-      parkingAltKm: 200,
-    },
-  },
-  {
-    id: 'deneb-acheron',
-    name: 'Acheron (Stellaris · Deneb V)',
-    zh: '阿刻戎 / Acheron (《群星》天津四 V)',
-    hostMatch: 'deneb',
-    category: 'scifi_planet',
-    note: '《群星》天津四星系最外侧冰封世界',
-    color: '#93c5fd',
-    orbit: {
-      aAU: 10.5,
-      e: 0.06,
-      iDeg: 4.1,
-      omegaNodeDeg: 310,
-      argPeriDeg: 75,
-      meanAnomalyJ2000Deg: 125,
-      periodYears: 23.5,
-      radiusKm: 5800,
-      muKm3S2: 290_000,
-      parkingAltKm: 220,
-    },
-  },
-  {
-    id: 'cybrex-ring-a',
-    name: 'Cybrex Alpha Segment A (Ringworld)',
-    zh: '赛博勒克斯环世界 A 区 (《群星》巨构)',
-    hostMatch: 'cybrex-alpha',
-    category: 'scifi_planet',
-    note: '《群星》1 AU 轨道上的人造环世界宜居段，拥有相当于数十颗行星的地表面积',
-    color: '#38bdf8',
-    featured: true,
-    orbit: {
-      aAU: 1.0,
-      e: 0.0001,
-      iDeg: 0.0,
-      omegaNodeDeg: 0,
-      argPeriDeg: 0,
-      meanAnomalyJ2000Deg: 0,
-      periodYears: 1.0,
-      radiusKm: 12000,
-      muKm3S2: 398600,
-      parkingAltKm: 500,
-    },
-  },
-  {
-    id: 'arrakis-dune',
-    name: 'Arrakis / Dune (Canopus)',
-    zh: '厄拉科斯 / 沙丘 (《沙丘》老人星系)',
-    hostMatch: 'hyg-30365',
-    fiction: { work: '沙丘', source: 'https://www.dunenovels.com/', kind: 'world' },
-    category: 'scifi_planet',
-    note: '《沙丘》环绕船底座α（老人星）运行的沙漠行星，宇宙唯一香料产地',
-    color: '#d97706',
-    featured: true,
-    orbit: {
-      aAU: 2.8,
-      e: 0.04,
-      iDeg: 2.5,
-      omegaNodeDeg: 45,
-      argPeriDeg: 120,
-      meanAnomalyJ2000Deg: 15,
-      periodYears: 2.1,
-      radiusKm: 6100,
-      muKm3S2: 360000,
-      parkingAltKm: 280,
-    },
-  },
-  ...SCIFI_PLANET_SEEDS,
 ];
+
+
+// Fiction bodies come from src/data/fiction/*.json (via SCIFI_PLANET_SEEDS);
+// this array keeps the real exoplanets only.
+export const EXOPLANET_SEEDS: ExoplanetSeed[] = [...INLINE_SEEDS, ...SCIFI_PLANET_SEEDS];
 
 /**
  * Resolve exoplanets & sci-fi planets against the loaded star catalog (HYG + Deep Space)
@@ -1401,16 +442,97 @@ export function buildExoplanetBodies(
   // Dynamic pool so second-level moons (like Unity & Marble orbiting Olympus) can resolve their parent planet!
   const dynamicPool = [...hostPool];
   const exactHosts = new Map(dynamicPool.map((body) => [body.id.toLowerCase(), body]));
+  for (const [id, [massSolar, radiusSolar]] of Object.entries(OBSERVED_HOST_PARAMETERS)) {
+    const host = exactHosts.get(id);
+    if (!host) continue;
+    host.massSolar = massSolar;
+    host.massKg = massSolar * 1.98847e30;
+    host.radiusKm = radiusSolar * 696_340;
+    host.massSource = 'catalog';
+  }
+  const resolveHost = (hostMatch: string) => {
+    const low = hostMatch.toLowerCase();
+    return exactHosts.get(low) ||
+      dynamicPool.find((body) => body.name.toLowerCase().includes(low)) ||
+      dynamicPool.find((body) => body.zh.toLowerCase().includes(low));
+  };
+  const measuredMasses = new Map<string, number[]>();
+  for (const seed of EXOPLANET_SEEDS) {
+    if (seed.category !== 'exoplanet' || seed.orbit.periodYears <= 0) continue;
+    const host = resolveHost(seed.hostMatch);
+    if (!host || host.massSource === 'catalog' || host.massSource === 'game-catalog') continue;
+    const massSolar = seed.orbit.aAU ** 3 / seed.orbit.periodYears ** 2;
+    if (!Number.isFinite(massSolar) || massSolar < 0.01 || massSolar > 100) continue;
+    const samples = measuredMasses.get(host.id) ?? [];
+    samples.push(massSolar);
+    measuredMasses.set(host.id, samples);
+  }
+  for (const [hostId, samples] of measuredMasses) {
+    samples.sort((a, b) => a - b);
+    const middle = Math.floor(samples.length / 2);
+    const massSolar = samples.length % 2 ? samples[middle]! : (samples[middle - 1]! + samples[middle]!) / 2;
+    const host = exactHosts.get(hostId.toLowerCase());
+    if (!host) continue;
+    host.massSolar = massSolar;
+    host.massKg = massSolar * 1.98847e30;
+    host.massSource = 'orbital-derived';
+  }
 
   for (const seed of EXOPLANET_SEEDS) {
-    const low = seed.hostMatch.toLowerCase();
-    const host =
-      exactHosts.get(low) ||
-      dynamicPool.find((b) => b.name.toLowerCase().includes(low)) ||
-      dynamicPool.find((b) => b.zh.toLowerCase().includes(low));
+    const host = resolveHost(seed.hostMatch);
     if (!host) continue;
 
     const orbit = { ...seed.orbit, parentId: host.id };
+    const calibration = FICTION_WORLD_CALIBRATIONS[seed.id];
+    const fiction = seed.fiction ??
+      (host.fiction && seed.category === 'scifi_planet' ? { ...host.fiction, kind: 'world' as const } : undefined);
+    const radiusKm = calibration?.radiusKm;
+    if (radiusKm !== undefined) {
+      // Preserve the seed's parking altitude as a fraction of the surface radius.
+      orbit.parkingAltKm *= radiusKm / orbit.radiusKm;
+      orbit.muKm3S2 *= (radiusKm / orbit.radiusKm) ** 3;
+      orbit.radiusKm = radiusKm;
+    }
+    const densityKgM3 = calibration?.assumedDensityKgM3;
+    if (densityKgM3 !== undefined) {
+      orbit.muKm3S2 = (4 * Math.PI / 3) * 6.6743e-11 * densityKgM3 * orbit.radiusKm ** 3;
+    }
+    if (calibration?.surfaceGravityG !== undefined) {
+      orbit.muKm3S2 = calibration.surfaceGravityG * 0.00980665 * orbit.radiusKm ** 2;
+    }
+    if (calibration?.massEarth !== undefined) orbit.muKm3S2 = calibration.massEarth * 398_600.435;
+    if (calibration?.orbitPlane) {
+      Object.assign(orbit, calibration.orbitPlane);
+    }
+    if (calibration?.eccentricity !== undefined) orbit.e = calibration.eccentricity;
+    if (calibration?.axisAU !== undefined) orbit.aAU = calibration.axisAU;
+    if (calibration?.fixed) orbit.fixed = true;
+    if (!orbit.fixed && (calibration?.periodDays !== undefined || calibration?.axisAU !== undefined ||
+        seed.derivePeriodFromHost)) {
+      const gm = host.muKm3S2 ?? host.orbit?.muKm3S2 ??
+        (host.massSolar === undefined ? undefined : host.massSolar * MU_SUN_KM3_S2);
+      if (calibration?.periodDays !== undefined) {
+        const periodSec = calibration.periodDays * 86400;
+        orbit.periodYears = periodSec / 31_557_600;
+        if (gm && gm > 0) orbit.aAU = Math.cbrt(gm * (periodSec / (2 * Math.PI)) ** 2) / AU_IN_KM;
+      } else if (gm && gm > 0) {
+        orbit.periodYears = 2 * Math.PI * Math.sqrt((orbit.aAU * AU_IN_KM) ** 3 / gm) / 31_557_600;
+      }
+    }
+    if (calibration?.coOrbital) {
+      const { referenceId, angleDeg } = calibration.coOrbital;
+      const reference = exactHosts.get(referenceId)?.orbit;
+      if (!reference || reference.fixed || reference.parentId !== host.id) {
+        throw new Error(`Invalid co-orbital reference for ${seed.id}: ${referenceId}`);
+      }
+      // Rotate the guiding body's ellipse in its own plane so the angular offset
+      // is preserved throughout the orbit, including when eccentricity is nonzero.
+      const { aAU, e, iDeg, omegaNodeDeg, meanAnomalyJ2000Deg, periodYears } = reference;
+      Object.assign(orbit, {
+        aAU, e, iDeg, omegaNodeDeg, meanAnomalyJ2000Deg, periodYears,
+        argPeriDeg: (reference.argPeriDeg + angleDeg + 360) % 360,
+      });
+    }
     const { posLy: relLy, velKmS } = computeOrbitPositionLy(orbit, epochDate);
     const absPos: Vec3 = [
       host.posLy[0] + relLy[0],
@@ -1422,14 +544,28 @@ export function buildExoplanetBodies(
       name: seed.name,
       zh: seed.zh,
       aliases: seed.aliases,
-      fiction: seed.fiction ?? (host.fiction && seed.category === 'scifi_planet' ? { ...host.fiction, kind: 'world' } : undefined),
+      fiction,
+      fictionParameters: calibration?.sources ?? (seed.id.startsWith('ksp-') ? [{
+        parameter: '半径、质量与轨道参数', level: 'game',
+        source: 'https://wiki.kerbalspaceprogram.com/wiki/' + seed.id.charAt(4).toUpperCase() + seed.id.slice(5),
+        detail: 'KSP 1 原版游戏天体数据，按游戏尺度。',
+      }] : fiction ? [{
+        parameter: '物理与轨道参数', level: 'estimate', source: fiction.source,
+        detail: '按作品中的位置和用途设置星图参考尺度与轨迹。',
+      }] : undefined),
       category: seed.category,
+      ...(seed.kind && { kind: seed.kind }),
+      ...(seed.isBarycenter && { isBarycenter: true }),
       note: seed.note,
       posLy: absPos,
       velKmS,
       distLy: Math.hypot(absPos[0], absPos[1], absPos[2]),
       color: seed.color,
       featured: seed.featured,
+      massKg: orbit.muKm3S2 / 6.6743e-20,
+      massSource: seed.category !== 'scifi_planet'
+        ? 'catalog'
+        : seed.id.startsWith('ksp-') ? 'game-catalog' : 'fictional-parameter',
       orbit,
     };
     result.push(body);
@@ -1458,7 +594,16 @@ export function updateExoplanetBodiesAtMs(
     if (!host) continue;
     const { posLy: relLy, velKmS } = computeOrbitPositionLy(b.orbit, date);
     b.posLy = [host.posLy[0] + relLy[0], host.posLy[1] + relLy[1], host.posLy[2] + relLy[2]];
+    if (b.kind !== 'moon') {
+      const nbody = multiStarRelativeAU(b.id, timeMs);
+      if (nbody) {
+        const k = AU_IN_KM / LY_IN_KM;
+        b.posLy = [host.posLy[0] + nbody[0] * k, host.posLy[1] + nbody[1] * k, host.posLy[2] + nbody[2] * k];
+      }
+    }
     b.velKmS = velKmS;
     b.distLy = Math.hypot(b.posLy[0], b.posLy[1], b.posLy[2]);
   }
 }
+
+

@@ -1,0 +1,20 @@
+{{sidebar planet
+|name            = Ferenginar
+|orbital         = Ferenginar from orbit, 2381.jpg
+|ocaption        = Ferenginar from orbit
+|class           = [[Class M|M]]
+|type            = [[Planet]]
+|affiliation     = [[Ferengi Alliance]]<br>{{Federation}} ([[3196]])
+|status          = Habitable
+|datestatus      = 3196
+|species         = [[Ferengi]]
+|location        = [[Ferenginar system|Ferenginar]] [[star system|system]]<br>[[Kitolian Belt]]<br/>[[Alpha Quadrant]]
+|surface         = Ferenginar.jpg
+|scaption        = Surface of Ferenginar
+}}
+{{aquote|Ah, to stand once more in those rivers of muck...|[[Leck]]|2374|The Magnificent Ferengi}}
+{{Aquote|Wow, oh, it's what heaven would look like if God was stupid!|Lt. Junior Grade [[Beckett Mariner]]|2380|Parth Ferengi's Heart Place}}
+
+'''Ferenginar''' was an [[inhabited planets|inhabited]] [[Class M]] [[planet]] in the [[Ferenginar system]], found within the [[Kitolian Belt]] in the [[Alpha Quadrant]]. This was the [[Ferengi]] [[homeworld]] and the [[capital planet]] of the [[Ferengi Alliance]] and [[Ferengi space|its territory]].
+
+The planet was known for having nearly constant, planet-wide torrential [[rain]]s, rotting [[vegetation]], and [[river]]s of muck.

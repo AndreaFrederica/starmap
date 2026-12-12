@@ -1,0 +1,137 @@
+{
+  "works": [
+    {
+      "work": "星球大战",
+      "findings": [
+        {
+          "system_id": "mustafar-sw-system",
+          "body_id": "mustafar-sw-world",
+          "field": "membership",
+          "current": "Jestefad（+Nur）、Lefrani、Mustafar；恒星 Priate",
+          "proposed": "保持：Priate + Jestefad（卫星 Nur）+ Lefrani + Mustafar",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Mustafar_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 suns=Priate；orbits=Jestefad（Nur）、Lefrani、Mustafar",
+          "reasoning": "系统成员与母体全部一致；Nur 为 Jestefad 的海洋卫星也正确。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "kashyyyk-sw-system",
+          "body_id": "kashyyyk-sw-world",
+          "field": "membership",
+          "current": "Alaris（+Alaris Prime）、Kashyyyk（+3 卫星）、Trandosha（+Wasskah）",
+          "proposed": "保持；恒星 Kashyyyk",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Kashyyyk_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 suns=Kashyyyk；orbits=Alaris（Alaris Prime）、Kashyyyk、Trandosha（Wasskah）",
+          "reasoning": "行星/卫星关系与代码一致；Kashyyyk 的 3 颗卫星来自代码另引的《Journey Through Space》，本页信息框未列，保留为 community 级。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "utapau-sw-system",
+          "body_id": "utapau-sw-world",
+          "field": "membership",
+          "current": "Utapau + 9 颗卫星",
+          "proposed": "保持；恒星 Utapau",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Utapau_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 suns=1: Utapau；orbits=Utapau + 9 moons",
+          "reasoning": "9 颗卫星数量与《Absolutely Everything You Need to Know》一致。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "dathomir-sw-system",
+          "body_id": "dathomir-sw-world",
+          "field": "membership",
+          "current": "Dathomir + 4 颗卫星",
+          "proposed": "保持；恒星 Domir",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Dathomir_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 suns=Domir；orbits=Dathomir + 4 moons",
+          "reasoning": "4 颗卫星与《Build the Millennium Falcon》第 49 期一致；恒星名 Domir 可补作 alias。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "rishi-sw-system",
+          "body_id": "rishi-sw-world",
+          "field": "membership",
+          "current": "Rishi + Rishi Moon",
+          "proposed": "保持",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Rishi_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits=Rishi + Rishi Moon",
+          "reasoning": "母体关系正确；系统页未给恒星名。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "malastare-sw-system",
+          "body_id": "malastare-sw-world",
+          "field": "membership",
+          "current": "Malastare（唯一行星）",
+          "proposed": "保持；恒星 Striar",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Malastare_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 suns=Striar；orbits=At least 1: Malastare",
+          "reasoning": "至少一颗行星，代码只有 Malastare，不构成缺项；可补恒星名 Striar。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "alderaan-sw-system",
+          "body_id": "alderaan-sw-world",
+          "field": "membership",
+          "current": "Alderaan（展示死星摧毁前）",
+          "proposed": "保持；补恒星 alias「Alderaan's sun」；不建 Alderaanian Graveyard（星图展示 1 BBY 前）",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Alderaan_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 suns=Alderaan's sun；orbits=Alderaan（destroyed 1 BBY）；asteroids=Alderaanian Graveyard",
+          "reasoning": "星图明确展示摧毁前状态；小行星带是摧毁后产物，不应加入同一时间切片。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "kessel-sw-system",
+          "body_id": "kessel-sw-world",
+          "field": "membership",
+          "current": "Kessel + 3 颗卫星（无 Senna）",
+          "proposed": "补行星 Senna（系统页列出的第二颗行星）；Kessel 的 3 颗卫星保留",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Kessel_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits=Kessel、Senna",
+          "reasoning": "系统页把 Senna 列为 Kessel 之外的行星；目录只有 Kessel。3 颗卫星来自《曼达洛人》台词，与本页不冲突。",
+          "confidence": "high"
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "kessel-sw-system",
+          "suggested_id": "senna-sw",
+          "name": "Senna",
+          "type": "planet",
+          "parent_id": "kessel-sw-system",
+          "params": "半径/轨道未知，参考岩质行星 3400 km、示意 a≈1.5 AU（estimate）",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Kessel_system&format=json&prop=wikitext&section=0",
+          "source_locator": "信息框 orbits",
+          "note": "Kessel 系统第二颗行星；只知名，无物理参数。"
+        }
+      ],
+      "conflicts": [],
+      "inaccessible": [],
+      "coverage": "本人直接核验：Mustafar、Kashyyyk、Utapau、Dathomir、Rishi、Malastare、Alderaan、Kessel 系统信息框。"
+    }
+  ]
+}

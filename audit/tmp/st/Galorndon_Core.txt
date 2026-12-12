@@ -1,0 +1,17 @@
+{{multiple}}
+{{sidebar planet
+| name            = Galorndon Core
+| orbital         = Galorndon Core, remastered.jpg
+| surface         = Bochra and La Forge on Galorndon Core.jpg
+| type            = [[Planet]]
+| satellites      = At least [[Galorndon Core moon 001|one moon]]
+| location        = [[Galorndon Core system]]<br>[[Unnamed Alpha and Beta Quadrant sectors#Sector containing Galorndon Core|Unnamed sector]]<br>[[Beta Quadrant]]
+| affiliation     = [[Klingon Empire]] {{small|([[2257]])}}<br>{{Federation}} {{small|([[3196]])}}
+| status          = Intact
+| datestatus      = 3196
+}}
+
+{{article quote|Welcome to Galorndon Core, where no good deed goes unpunished.|Geordi La Forge|2366|The Enemy}}
+'''Galorndon Core''' (often referred as '''''the'' Galorndon Core''') was a [[geology|geologically]] unstable [[uninhabited planets|uninhabited]] [[Federation]] [[Federation planet|planet]] in the [[Galorndon Core system|Galorndon Core]] [[star system|system]]. It had at least [[Galorndon Core moon 001|one moon]]. This planet was found in a [[Unnamed Alpha and Beta Quadrant sectors#Sector containing Galorndon Core|sector]] of the [[Beta Quadrant]]. 
+
+The [[atmosphere]] of the [[planet]] created severe [[electromagnetic storm]]s with [[ion|charged particle]] [[precipitation]] that interfered with [[sensor]]s and [[transporter]]s. While the atmosphere was capable of supporting [[humanoid]] [[lifeform]]s, its electromagnetic characteristics had detrimental effects on their [[nervous system]]s. ({{TNG|The Enemy}})

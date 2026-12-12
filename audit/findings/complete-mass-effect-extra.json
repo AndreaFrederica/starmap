@@ -1,0 +1,19 @@
+{
+  "work": "质量效应",
+  "additions": [],
+  "resolutions": [
+    {
+      "work": "质量效应",
+      "body_id": "mass-effect-markland",
+      "field": "orbit.aAU（由 109 天反推）",
+      "status": "estimated",
+      "proposed_value": "0.0294–0.0366 AU（109 天周期确定，距离口径存疑）",
+      "unit": "AU",
+      "evidence_level": "estimate",
+      "source_url": "https://masseffect.fandom.com/api.php?action=parse&page=Markland&format=json&prop=wikitext&section=0",
+      "source_locator": "行星信息框 orbitalperiod=109 days；orbitaldistance=22.9（单位/参照不明）",
+      "reasoning": "109 天是游戏资料值；22.9 无法确定是万 km、行星半径倍数还是其他口径，因此半长轴只能给区间估计，标 estimate。",
+      "confidence": "medium"
+    }
+  ]
+}

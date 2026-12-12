@@ -1,0 +1,64 @@
+{
+  "work": "星空",
+  "additions": [
+    {
+      "system_id": "hyg-71456",
+      "suggested_id": "the-eye",
+      "name": "The Eye",
+      "zh": null,
+      "type": "station",
+      "parent_id": "jemison-starfield",
+      "radius_km": 1,
+      "a_au": 0.003,
+      "e": 0,
+      "i_deg": 0,
+      "period_days": 39.981,
+      "basis": "estimate",
+      "source_url": "https://starfieldwiki.net/w/api.php?action=parse&page=Starfield:The_Eye&prop=wikitext&format=json&formatversion=2",
+      "source_locator": "Place Infobox：type=Starstation，orbits=Jemison，system=Alpha Centauri；description：a starstation owned by Constellation and maintained by Vladimir Sall. The Eye serves as a deep space scanner；Alpha Centauri System §Artificial Satellites（action=parse&prop=text 渲染表）：The Eye | Starstation | Jemison，且该节明言 There are three artificial satellites in the system；§Development：预告片中曾编号 LO-868",
+      "note": "成员关系为 game 级（wiki 信息框与渲染表均写 orbits=Jemison）；wiki 未给任何半径/轨道数值，故半径与轨道为星图估计。半径 1 km 是大型空间站的示意值（无官方尺寸）。a=0.003 AU（448,794 km，约 77.5 R_Jemison）为示意轨道：须落在 Jemison 唯一卫星 Kurtz（目录 a=0.002 AU、r=700 km，其相对 Jemison 的 Hill 半径约 2.5 万 km）之外，同时远在 Jemison 的 Hill 球（约 1.13 AU）以内（本值占 0.27%）；取圆轨道 e=0、与母星赤道共面 i=0；周期由 Jemison 的 GM=299,063.9 km³/s² 开普勒算得 39.981 d。本行取代 fiction-missing-bodies.csv 中同 id 占位行；若日后取得游戏内坐标应替换。中文名未见官方本地化文本（bilibili 星空 wiki API 返回 567，未取得），故 zh 留空由 name 回退。"
+    },
+    {
+      "system_id": "hyg-71456",
+      "suggested_id": "starstation-re-939",
+      "name": "Starstation RE-939",
+      "zh": null,
+      "type": "station",
+      "parent_id": "voss-starfield",
+      "radius_km": 1,
+      "a_au": 0.0000252805,
+      "e": 0,
+      "i_deg": 0,
+      "period_days": 0.102267,
+      "basis": "estimate",
+      "source_url": "https://starfieldwiki.net/w/api.php?action=parse&page=Starfield:Starstation_RE-939&prop=wikitext&format=json&formatversion=2",
+      "source_locator": "Place Infobox：type=Starstation，orbits=Voss，system=Alpha Centauri，occupants=Va'ruun Zealots，treasure=Harvested Organs；正文：This United Colonies research facility was attacked by Va'ruun Zealots...；Alpha Centauri System §Artificial Satellites（action=parse&prop=text 渲染表）：Starstation RE-939 | Starstation | Voss",
+      "note": "成员关系为 game 级（wiki 信息框写 orbits=Voss，页首称 explorable starstation）；wiki 未给半径/轨道数值。半径 1 km 为示意值。a=0.0000252805 AU（3,781.9 km = 1.45 R_Voss，距 Voss 地表 1,174 km）沿用星图对空间站的默认停泊半径（母体半径 ×1.3 + ×0.15）；Voss 无其他卫星，无轨道冲突，且远在 Voss 的 Hill 球内；圆轨道 e=0、共面 i=0；周期由 Voss 的 GM=27,352.1 km³/s² 开普勒算得 0.102267 d（2.454 h）。本行取代 fiction-missing-bodies.csv 中同 id 占位行。中文名（星际站）无官方本地化文本可核，zh 留空。"
+    }
+  ],
+  "references": [
+    {
+      "id": "sol-starfield",
+      "real_body_id": "sol",
+      "name": "Sol",
+      "note": "不新增副本：Sun 已在 solarBodies（id=sol）中；Starfield Sol System 信息框 eid=0、id=Sol、class=G2、mass=1.00、radius=696300、planet=9、moon=21，与太阳系数据一致。complete.mjs 的 SKIP_IDS 也排除 sol-starfield。",
+      "source_url": "https://starfieldwiki.net/w/api.php?action=parse&page=Starfield:Sol_System&prop=wikitext&format=json&formatversion=2"
+    },
+    {
+      "id": "toliman-starfield",
+      "real_body_id": "hyg-71453",
+      "name": "Toliman",
+      "note": "不新增副本：Toliman = Alpha Centauri B = HYG 行 71453（stars-hyg.json 别名 Toliman / Alp Cen B / HIP 71681）。Starfield Toliman System 信息框 eid=71453、id=Gl 559B、class=K1、mass=0.90，游戏编号与 HYG 编号逐位相同，映射为文档事实而非估算。complete.mjs 的 SKIP_IDS 排除 toliman-starfield。",
+      "source_url": "https://starfieldwiki.net/w/api.php?action=parse&page=Starfield:Toliman_System&prop=wikitext&format=json&formatversion=2"
+    },
+    {
+      "id": "maheo-starfield",
+      "real_body_id": "hyg-118988",
+      "name": "Maheo",
+      "note": "不新增副本：Maheo = Xi Boötis B = HYG 行 118988（stars-hyg.json 条目 Gl 566B / K4 Ve / 21.85 ly）。Starfield Maheo System 信息框 eid=118988、id=Gl 566B、class=K4、mass=0.70，Notes 明言 corresponds to the real life star Xi Boötis B；Cheyenne System 页亦称二者为双星。complete.mjs 的 SKIP_IDS 排除 maheo-starfield。",
+      "source_url": "https://starfieldwiki.net/w/api.php?action=parse&page=Starfield:Maheo_System&prop=wikitext&format=json&formatversion=2"
+    }
+  ],
+  "resolutions": [],
+  "coverage": "覆盖 fiction-missing-bodies.csv 中星空 5 条（0 条 unresolved）：2 条空间站 the-eye、starstation-re-939 已在 additions 中补齐具体参数（成员关系 game 级；半径/轨道/周期 estimate，均由母体 GM 开普勒反推并与 inventory 的 mu 对齐）。其余 3 条为真实恒星，不新增副本而是按 real_body_id 引用（见 references）：Sol→sol（太阳已在 solarBodies；游戏 eid=0）；Toliman→hyg-71453（Alpha Cen B；游戏 eid=71453 = HYG 编号）；Maheo→hyg-118988（Xi Boo B / Gl 566B；游戏 eid=118988，wiki 明言对应 Xi Boo B）。这些 id 也被 complete.mjs 的 SKIP_IDS 排除，故不会生成重复恒星。附带发现：Alpha Centauri System 的 Artificial Satellites 表实有 3 个条目，第三个是 Deimos Armored Transport（Derelict Ship，orbits=Grissom），属残骸飞船而非空间站/天体，本次未新增，仅记录以备后续。所有站体参数在 wiki 无发布数值的前提下均标注 estimate，未把估计值写成游戏实测；中文官方译名未取得（bilibili 星空 wiki API 567），zh 置空。"
+}

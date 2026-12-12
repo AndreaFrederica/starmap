@@ -8,9 +8,9 @@
       <q-card-section class="q-pt-none">
         <div v-if="route" class="text-body2 q-mb-sm">{{ route.stops.map((body) => body.zh).join(' → ') }}</div>
         <form class="window-fields" @submit.prevent="search">
-          <q-input v-model="startDate" outlined dense type="date" label="从 UTC 日期起" stack-label required />
-          <q-select v-model="range" outlined dense :options="searchRanges" emit-value map-options label="搜索范围" />
-          <q-input v-if="range === 'custom'" v-model.number="customDays" outlined dense type="number"
+          <q-input v-model="startDate" outlined dense :type="compactWindow ? 'datetime-local' : 'date'" :step="compactWindow ? 1 : undefined" label="从 UTC 时间起" stack-label required />
+          <q-select v-model="range" outlined dense :options="compactWindow ? compactRanges : searchRanges" emit-value map-options label="搜索范围" />
+          <q-input v-if="!compactWindow && range === 'custom'" v-model.number="customDays" outlined dense type="number"
             label="搜索天数" :min="1" :max="MAX_WINDOW_DAYS" step="1" required />
           <q-btn v-if="pending" outline color="primary" label="停止计算" @click="stopSearch" />
           <q-btn v-else type="submit" color="primary" label="计算窗口" :disable="!route || !startDate || !validDays" />
@@ -39,7 +39,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { MAX_WINDOW_DAYS, type DepartureWindow, type WindowRoute } from '@/planning/hohmannWindows';
+import { MAX_WINDOW_DAYS, WINDOW_DAY_MS, windowStepMs, type DepartureWindow, type WindowRoute } from '@/planning/hohmannWindows';
 import { searchHohmannWindows } from '@/planning/hohmannWindowSearch';
 import { formatDeltaV } from '@/physics/format';
 
@@ -53,6 +53,11 @@ const searchRanges = [
   { label: '未来 50 年', value: 18262 }, { label: '自定义', value: 'custom' },
 ];
 const startDate = ref('');
+const compactWindow = computed(() => windowStepMs(props.route) < WINDOW_DAY_MS);
+const compactRanges = [
+  { label: '未来 22 分钟', value: 440 },
+  { label: '未来 1 小时', value: 1200 },
+];
 const range = ref<number | 'custom'>(730);
 const customDays = ref<number | string>(3652);
 const days = computed(() => range.value === 'custom' ? Number(customDays.value) : range.value);
@@ -65,6 +70,7 @@ let searchController: AbortController | undefined;
 
 const date = (epoch: number) => {
   const iso = new Date(epoch).toISOString();
+  if (compactWindow.value) return iso.slice(0, 19).replace('T', ' ');
   return iso.slice(0, iso.indexOf('T'));
 };
 
@@ -82,7 +88,7 @@ function stopSearch() {
 async function search() {
   cancelSearch();
   windows.value = [];
-  const start = Date.parse(`${startDate.value}T00:00:00.000Z`);
+  const start = Date.parse(compactWindow.value ? `${startDate.value}Z` : `${startDate.value}T00:00:00.000Z`);
   if (!props.route || !Number.isFinite(start) || !validDays.value) return;
   pending.value = true;
   progress.value = 0;
@@ -119,7 +125,9 @@ watch(open, async (visible) => {
     cancelSearch();
     return;
   }
-  startDate.value = date(props.epochMs);
+  if (compactWindow.value && !compactRanges.some(({ value }) => value === range.value)) range.value = 440;
+  if (!compactWindow.value && compactRanges.some(({ value }) => value === range.value)) range.value = 730;
+  startDate.value = compactWindow.value ? new Date(props.epochMs).toISOString().slice(0, 19) : date(props.epochMs);
   await nextTick();
   if (open.value) await search();
 });

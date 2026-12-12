@@ -67,7 +67,7 @@ export function createBodyCatalog(groups: BodyGroups): BodyCatalog {
   let searchEntries: SearchEntry[] | undefined;
 
   function query(keyword: string, include: (body: CelestialBody) => boolean): CelestialBody[] {
-    if (!keyword.trim()) return bodies.filter(include);
+    if (!keyword.trim()) return bodies.filter((body) => !body.isBarycenter && include(body));
     const compact = normalizeSearch(keyword);
     if (!compact) return [];
     searchEntries ??= bodies.map((body) => {
@@ -87,7 +87,7 @@ export function createBodyCatalog(groups: BodyGroups): BodyCatalog {
     const terms = keyword.normalize('NFKC').split(/\s+/u).map(normalizeSearch).filter(Boolean);
     const matches: CelestialBody[][] = Array.from({ length: 5 }, () => []);
     for (const { body, names, context } of searchEntries) {
-      if (!include(body)) continue;
+      if (body.isBarycenter || !include(body)) continue;
       if (names.includes(compact)) matches[0]!.push(body);
       else if (names.some((name) => name.startsWith(compact))) matches[1]!.push(body);
       else if (names.some((name) => name.includes(compact))) matches[2]!.push(body);

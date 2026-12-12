@@ -20,12 +20,16 @@ export interface DepartureWindow {
 export const WINDOW_DAY_MS = 86_400_000;
 export const MAX_WINDOW_DAYS = 36_525;
 
+export function windowStepMs(route: WindowRoute | null): number {
+  return route?.stops.some((body) => body.fiction?.work === '星际拓荒') ? 3000 : WINDOW_DAY_MS;
+}
+
 export type WindowJob =
   | { kind: 'sample'; days: number[] }
   | { kind: 'refine'; day: number; limit: number; stepDays: number };
 
 export type WindowWorkerRequest =
-  | { kind: 'init'; route: WindowRoute; startMs: number }
+  | { kind: 'init'; route: WindowRoute; startMs: number; stepMs: number }
   | WindowJob;
 
 export type WindowWorkerReply = { results: (DepartureWindow | null)[] } | { error: string };

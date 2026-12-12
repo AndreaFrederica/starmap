@@ -1,0 +1,186 @@
+{
+ "byLevel": {
+  "warn": 29
+ },
+ "byCode": {
+  "kepler": 9,
+  "near-hill": 19,
+  "grazing": 1
+ },
+ "issues": [
+  {
+   "level": "warn",
+   "code": "kepler",
+   "body_id": "fied-halo",
+   "message": "周期偏差 61.0%（存 32.7611 y / 算 20.3472 y）"
+  },
+  {
+   "level": "warn",
+   "code": "kepler",
+   "body_id": "joori-halo",
+   "message": "周期偏差 37.0%（存 216.1369 y / 算 157.7668 y）"
+  },
+  {
+   "level": "warn",
+   "code": "kepler",
+   "body_id": "thespis-foundation-world",
+   "message": "周期偏差 -15.0%（存 0.7837 y / 算 0.9221 y）"
+  },
+  {
+   "level": "warn",
+   "code": "kepler",
+   "body_id": "endor-ii-sw",
+   "message": "周期偏差 60.0%（存 0.0250 y / 算 0.0156 y）"
+  },
+  {
+   "level": "warn",
+   "code": "kepler",
+   "body_id": "mon-cala-sw-second-star",
+   "message": "周期偏差 60.0%（存 0.0329 y / 算 0.0205 y）"
+  },
+  {
+   "level": "warn",
+   "code": "kepler",
+   "body_id": "tatoo-i-sw",
+   "message": "周期偏差 105.0%（存 0.0533 y / 算 0.0260 y）"
+  },
+  {
+   "level": "warn",
+   "code": "kepler",
+   "body_id": "tatoo-ii-sw",
+   "message": "周期偏差 90.5%（存 0.0533 y / 算 0.0280 y）"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "magda-sc",
+   "message": "轨道为母体 Hill 半径的 0.56 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "ita-sc",
+   "message": "轨道为母体 Hill 半径的 0.68 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "kepler",
+   "body_id": "ember-twin-ow",
+   "message": "周期偏差 241.5%（存 0.0000 y / 算 0.0000 y）"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "ash-twin-ow",
+   "message": "轨道为母体 Hill 半径的 0.50 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "kepler",
+   "body_id": "ash-twin-ow",
+   "message": "周期偏差 139.3%（存 0.0000 y / 算 0.0000 y）"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "attlerock-ow",
+   "message": "轨道为母体 Hill 半径的 0.84 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "hollows-lantern-ow",
+   "message": "轨道为母体 Hill 半径的 0.63 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "mesumika-sw",
+   "message": "轨道为母体 Hill 半径的 0.56 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "gus-talon-sw",
+   "message": "轨道为母体 Hill 半径的 0.51 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "gus-treta-sw",
+   "message": "轨道为母体 Hill 半径的 0.76 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "centax-3-sw",
+   "message": "轨道为母体 Hill 半径的 0.64 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "hesperidium-sw",
+   "message": "轨道为母体 Hill 半径的 0.85 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "onoam-sw",
+   "message": "轨道为母体 Hill 半径的 0.71 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "veruna-sw",
+   "message": "轨道为母体 Hill 半径的 0.95 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "guermessa-sw",
+   "message": "轨道为母体 Hill 半径的 0.54 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "chenini-sw",
+   "message": "轨道为母体 Hill 半径的 0.81 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "sharls-sw",
+   "message": "轨道为母体 Hill 半径的 0.57 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "vix-sw",
+   "message": "轨道为母体 Hill 半径的 0.68 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "fentakka-sw",
+   "message": "轨道为母体 Hill 半径的 0.80 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "alprezar-sw",
+   "message": "轨道为母体 Hill 半径的 0.91 倍，边缘稳定"
+  },
+  {
+   "level": "warn",
+   "code": "grazing",
+   "body_id": "sevastopol-alien",
+   "message": "半长轴仅为母体半径的 1.17 倍"
+  },
+  {
+   "level": "warn",
+   "code": "near-hill",
+   "body_id": "tenebror-40k",
+   "message": "轨道为母体 Hill 半径的 0.74 倍，边缘稳定"
+  }
+ ]
+}

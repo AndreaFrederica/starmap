@@ -1,0 +1,17 @@
+{{multiple}}
+{{Sidebar star system
+| type           = [[Single star]] [[star system|system]]
+| species        = [[Ceti eel]]
+| location       = [[Sector 25712]]<br>[[Alpha Quadrant]]
+| image          = Ceti Alpha, 2285.jpg
+| star           = [[Ceti Alpha]]
+| planets        = {{Unbulleted list|[[Ceti Alpha IV]]|[[Ceti Alpha V]]|[[Ceti Alpha VI]]|and at least 3 other [[planet]]s}}
+| status          = Intact, albeit missing one planet
+| datestatus = 3196
+}}
+
+The '''Ceti Alpha star system''' was a [[planetary system]] located in [[Sector 25712]], [[Alpha Quadrant]].
+
+This system was located a considerable [[distance]] from the [[Delphic Expanse]] and the planet [[Denobula]] as well as three [[day]]s away from [[Regula I]] at an unspecified [[warp speed]]. The nearest [[starbase]] was [[Starbase 12]]. ({{ENT|Twilight}}; {{TOS|Space Seed}}; {{film|2}})
+
+A notable [[lifeform]] in this system was the [[Ceti eel]] from [[Ceti Alpha V]]. ({{film|2}})

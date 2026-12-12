@@ -1,0 +1,15 @@
+{{multiple}}
+{{Sidebar star system
+| name         = Andorian system
+| aka             = Procyon system<br>Alpha Canis Minoris system<br>10 Canis Minoris
+| image          = Andoria.jpg
+| type           = [[Binary star system|Binary]] [[star system]]
+| affiliation    = [[Andorian Empire]]<br>[[Coalition of Planets]]<br>{{Federation}} {{Small|([[3196]])}}<br>[[Emerald Chain]] {{Small|''([[3189]])''}}
+| status         = Inhabited
+| datestatus     = 3196
+| star           = {{Unbulleted list|[[Procyon]] {{Small|(Alpha Canis Minoris A, Procyon A)}}|[[Procyon B]] {{Small|(Alpha Canis Minoris B)}}}}
+| planets        = {{Unbulleted list|[[Andorian gas giant]] {{Small|([[moon]] [[Andoria]])}}|[[Procyon V]]|and at least three other [[planet]]s}}
+| species        = {{Unbulleted list|[[Andorian]]|[[Aenar]]}}
+| location       = [[Andorian space]]<br>Neighboring the [[Vulcan system]]<br>[[Andorian sector]]<br>[[Beta Quadrant]]<br>~11 [[light year]]s from [[Sol]]
+}}
+The '''Andorian system''', also known as the '''Procyon system''' or the '''Alpha Canis Minoris system''' or '''10 Canis Minoris system''', was an inhabited [[planetary system]] in the [[Beta Quadrant]].

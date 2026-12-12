@@ -1,0 +1,12 @@
+{{sidebar planet
+| name            = Talos III
+| orbital         = Talos star group map.jpg
+| type            = [[Planet]]
+| satellites      = A [[ring system]]
+| location        = [[Talos system]]<br>[[Talos star group]]<br>[[Alpha Quadrant]]<br>~2 [[light year]]s from [[Starbase 11]]
+| status          = Habitable
+| datestatus      = 2280s
+|affiliation          = {{Federation}} {{small|([[2280s]])}}
+}}
+
+'''Talos III''' was the [[inhabited planets|inhabited]] [[ring system|ringed]] [[third planets|third]] [[planet]] of the [[Talos system|Talos]] [[star system|system]]. The planet was located in the [[Talos star group]], a [[stellar cluster]] of the [[Alpha Quadrant]]. The planet was approximately 2 [[light year]]s from [[Starbase 11]].

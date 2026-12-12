@@ -1,5 +1,7 @@
 import type { CelestialBody, Vec3, WormholeLink } from '@/types/astronomy';
 import { SOLAR_MOONS } from '@/data/solarMoons';
+import { estimateStellarMassSolar, KSP_KERBOL_GM_KM3_S2 } from '@/data/stellarParameters';
+import { legacyFiction } from '@/data/fictionModels';
 
 export const AU_IN_KM = 149_597_870.7;
 export const LY_IN_KM = 9_460_730_472_580.8;
@@ -57,7 +59,8 @@ export function computeOrbitPositionLy(
   const j2000Ms = Date.UTC(2000, 0, 1, 12, 0, 0);
   const yearsSinceJ2000 = (date.getTime() - j2000Ms) / (365.25 * 86400 * 1000);
 
-  const M = ((orbit.meanAnomalyJ2000Deg * DEG2RAD + (2 * Math.PI * yearsSinceJ2000) / orbit.periodYears) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+  const meanMotion = orbit.fixed ? 0 : (2 * Math.PI) / orbit.periodYears;
+  const M = ((orbit.meanAnomalyJ2000Deg * DEG2RAD + meanMotion * yearsSinceJ2000) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
   const E = solveKepler(M, orbit.e);
 
   const cosE = Math.cos(E);
@@ -94,7 +97,7 @@ export function computeOrbitPositionLy(
   const zEcl = Pz * xOrb + Qz * yOrb;
 
   // Circular/elliptical orbital speed vector (km/s)
-  const meanMotionRadSec = (2 * Math.PI) / (orbit.periodYears * 365.25 * 86400);
+  const meanMotionRadSec = meanMotion / (365.25 * 86400);
   const speedScale = (orbit.aAU * AU_IN_KM * meanMotionRadSec) / (1 - orbit.e * cosE);
   const vxOrb = -sinE * speedScale;
   const vyOrb = sqrtOneMinusE2 * cosE * speedScale;
@@ -124,6 +127,9 @@ export function createSolarSystemBodies(epochDate: Date = new Date()): Celestial
       note: '太阳系质心主星，G2V 黄矮星',
       color: '#ffdd66',
       spect: 'G2V',
+      massSolar: 1,
+      massKg: 1.98847e30,
+      massSource: 'catalog',
       mag: -26.74,
       ci: 0.65,
       featured: true,
@@ -216,6 +222,54 @@ export function createSolarSystemBodies(epochDate: Date = new Date()): Celestial
         radiusKm: 1737.4,
         muKm3S2: 4902.8,
         parkingAltKm: 100,
+      },
+    },
+    {
+      id: 'iss',
+      name: 'International Space Station',
+      zh: '国际空间站',
+      aliases: ['ISS', '国际空间站', 'International Space Station'],
+      category: 'spacecraft_landmark',
+      kind: 'station',
+      note: '近地轨道载人空间站，轨道高度约 419 km、倾角 51.64°、周期约 92.7 分钟。',
+      color: '#d7dde6',
+      featured: true,
+      orbit: {
+        parentId: 'earth',
+        aAU: (6371 + 419) / AU_IN_KM,
+        e: 0.0005,
+        iDeg: 51.64,
+        omegaNodeDeg: 0,
+        argPeriDeg: 0,
+        meanAnomalyJ2000Deg: 0,
+        periodYears: 92.68 / (24 * 60 * 365.25),
+        radiusKm: 0.0545,
+        muKm3S2: 2.8e-11,
+        parkingAltKm: 0.4,
+      },
+    },
+    {
+      id: 'css',
+      name: 'Tiangong Space Station',
+      zh: '中国空间站（天宫）',
+      aliases: ['CSS', 'Tiangong', '天宫', '中国空间站'],
+      category: 'spacecraft_landmark',
+      kind: 'station',
+      note: '中国近地轨道空间站，轨道高度约 390 km、倾角 41.47°、周期约 92.2 分钟。',
+      color: '#e3d3b5',
+      featured: true,
+      orbit: {
+        parentId: 'earth',
+        aAU: (6371 + 390) / AU_IN_KM,
+        e: 0.0003,
+        iDeg: 41.47,
+        omegaNodeDeg: 0,
+        argPeriDeg: 0,
+        meanAnomalyJ2000Deg: 120,
+        periodYears: 92.2 / (24 * 60 * 365.25),
+        radiusKm: 0.019,
+        muKm3S2: 6.7e-12,
+        parkingAltKm: 0.2,
       },
     },
     {
@@ -570,8 +624,31 @@ export function createSolarSystemBodies(epochDate: Date = new Date()): Celestial
   const bodies: CelestialBody[] = [];
 
   for (const def of rawDefs) {
+    const isStellar = ['solar_star', 'nearby_star', 'bright_star', 'exoplanet_host'].includes(def.category);
+    const massSolar = def.massSolar ?? (
+      isStellar
+        ? estimateStellarMassSolar(def.spect)
+        : def.orbit ? def.orbit.muKm3S2 / MU_SUN_KM3_S2 : undefined
+    );
+    const massKg = def.massKg ?? (
+      def.orbit ? def.orbit.muKm3S2 / 6.6743e-20
+        : massSolar !== undefined ? massSolar * 1.98847e30
+          : undefined
+    );
     if (!def.orbit) {
-      const body: CelestialBody = { ...def, posLy: [0, 0, 0], velKmS: [0, 0, 0], distLy: 0 };
+      const body: CelestialBody = {
+        ...def,
+        ...(massSolar !== undefined && { massSolar }),
+        ...(massKg !== undefined && { massKg }),
+        ...(!def.massSource && isStellar && {
+          massSource: def.fiction ? 'fictional-parameter' as const
+            : def.category === 'solar_star' ? 'catalog' as const
+              : 'spectral-estimate' as const,
+        }),
+        posLy: [0, 0, 0],
+        velKmS: [0, 0, 0],
+        distLy: 0,
+      };
       resolved.set(body.id, body);
       bodies.push(body);
       continue;
@@ -599,6 +676,9 @@ export function createSolarSystemBodies(epochDate: Date = new Date()): Celestial
     const distLy = Math.hypot(finalPos[0], finalPos[1], finalPos[2]);
     const body: CelestialBody = {
       ...def,
+      ...(massSolar !== undefined && { massSolar }),
+      ...(massKg !== undefined && { massKg }),
+      ...(!def.massSource && { massSource: def.fiction ? 'fictional-parameter' as const : 'catalog' as const }),
       posLy: finalPos,
       velKmS: finalVel,
       distLy,
@@ -676,16 +756,28 @@ export function updateSolarBodiesAtMs(bodies: CelestialBody[], timeMs: number): 
  * Real deep-space & galactic landmarks (exact ICRS RA/Dec/Distance -> XYZ light-years)
  * that are outside the HYG parallax cutoff or are non-stellar objects.
  */
-export const DEEP_SPACE_LANDMARKS: CelestialBody[] = [
+const deepSpaceLandmarks: CelestialBody[] = [
   {
     id: 'kerbol',
     name: 'Kerbol (KSP Home Star)',
     zh: '坎巴拉恒星 / Kerbol (《坎巴拉太空计划》)',
     category: 'exoplanet_host',
-    note: '《坎巴拉太空计划》母恒星，拥有 7 颗行星与 9 颗卫星（1/10 缩尺完整原版轨道根数，距太阳 28.4 ly）',
+    note: '《坎巴拉太空计划》原版 KSP 1 的母恒星，拥有 7 颗行星与 9 颗卫星。距太阳 28.4 光年为星图示意位置。',
+    fiction: { work: '坎巴拉太空计划', kind: 'system', source: 'https://wiki.kerbalspaceprogram.com/wiki/Kerbol' },
+    fictionParameters: [{
+      parameter: '恒星半径、质量、GM',
+      level: 'game',
+      source: 'https://wiki.kerbalspaceprogram.com/wiki/Kerbol',
+      detail: 'KSP 1 原版恒星数据。半径 261,600 km。',
+    }],
     posLy: raDecDistToIcrs(142.0, 22.5, 28.4),
     distLy: 28.4,
     spect: 'G4V',
+    massSolar: 1.7565459e28 / 1.98847e30,
+    massKg: 1.7565459e28,
+    radiusKm: 261_600,
+    muKm3S2: KSP_KERBOL_GM_KM3_S2,
+    massSource: 'game-catalog',
     color: '#ffe07d',
     featured: true,
   },
@@ -753,6 +845,9 @@ export const DEEP_SPACE_LANDMARKS: CelestialBody[] = [
     note: '人类最早确认的恒星级黑洞双星系统，约 21 倍太阳质量 (~7,200 ly)',
     posLy: raDecDistToIcrs(299.5903, 35.2016, 7200),
     distLy: 7200,
+    massSolar: 21,
+    massKg: 21 * 1.98847e30,
+    massSource: 'catalog',
     color: '#f97316',
     featured: true,
   },
@@ -764,6 +859,9 @@ export const DEEP_SPACE_LANDMARKS: CelestialBody[] = [
     note: '《群星》位于银河系银盘之外的孤立 L-星团唯一入口黑洞星系，经由 L-星门（L-Gate）联通全银河 (~52,000 ly)',
     posLy: raDecDistToIcrs(312.0, 52.0, 52_000),
     distLy: 52_000,
+    massSolar: 1_000_000,
+    massKg: 1_000_000 * 1.98847e30,
+    massSource: 'fictional-parameter',
     color: '#22d3ee',
     featured: true,
   },
@@ -775,6 +873,9 @@ export const DEEP_SPACE_LANDMARKS: CelestialBody[] = [
     note: '《群星》L-星团最深处的纳米天灾核心黑洞星系，矗立着源源不断吐出灰蛊舰队的纳米兵工厂 (~54,200 ly)',
     posLy: raDecDistToIcrs(314.8, 54.4, 54_200),
     distLy: 54_200,
+    massSolar: 1_000_000,
+    massKg: 1_000_000 * 1.98847e30,
+    massSource: 'fictional-parameter',
     color: '#f43f5e',
     featured: true,
   },
@@ -863,6 +964,9 @@ export const DEEP_SPACE_LANDMARKS: CelestialBody[] = [
     note: '《星际穿越》1 亿倍太阳质量高速自旋超大质量黑洞，经由土星虫洞可达（科幻设定）',
     posLy: raDecDistToIcrs(185.0, -18.0, 10_000),
     distLy: 10_000,
+    massSolar: 100_000_000,
+    massKg: 100_000_000 * 1.98847e30,
+    massSource: 'fictional-parameter',
     color: '#fb923c',
     featured: true,
   },
@@ -874,6 +978,9 @@ export const DEEP_SPACE_LANDMARKS: CelestialBody[] = [
     note: '银河系中心超大质量黑洞，约 430 万倍太阳质量 (26,670 ly)',
     posLy: raDecDistToIcrs(266.4168, -29.0078, 26670),
     distLy: 26670,
+    massSolar: 4_300_000,
+    massKg: 4_300_000 * 1.98847e30,
+    massSource: 'catalog',
     color: '#fbbf24',
     featured: true,
   },
@@ -1137,6 +1244,22 @@ export const DEEP_SPACE_LANDMARKS: CelestialBody[] = [
     featured: true,
   },
 ];
+
+export const DEEP_SPACE_LANDMARKS = deepSpaceLandmarks.map((body): CelestialBody => {
+  const fiction = legacyFiction(body.id, 'system');
+  if (!fiction) return body;
+  return {
+    ...body,
+    fiction,
+    fictionParameters: body.id === 'gargantua' ? [{
+      parameter: '黑洞质量', level: 'official', source: 'https://www.wwnorton.com/books/The-Science-of-Interstellar/',
+      detail: 'Kip Thorne《星际穿越中的科学》采用约一亿个太阳质量。附近天体的视觉轨道为示意。',
+    }] : [{
+      parameter: '尺度与位置', level: 'estimate', source: fiction.source,
+      detail: '按游戏中的相对位置和天体类型配置星图参考尺度。游戏星图坐标缺少光年或天文单位换算。',
+    }],
+  };
+});
 
 /**
  * Traversable Sci-Fi Wormhole Network (anchored to real astronomical coordinates)

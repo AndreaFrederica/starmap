@@ -1,0 +1,26 @@
+{{multiple}}
+{{sidebar planet
+|name           = Qo'noS
+|aka            = Kling, Klingon homeworld, Kronos, Qo'noS III
+|orbital        = Qo'noS in 2257.jpg
+|surface        = First City, Qo'noS.jpg
+|class          = [[Class M|M]]
+|type           = [[Planet]]
+|satellites     = [[Praxis]]
+|species        = [[Klingon]]s
+|location       = [[Qo'noS system]]<br>[[Klingon space]]<br>[[Sector 70|Qo'noS sector]]<br>[[Block 27|Omega Leonis sector block]] {{Small|({{NIR}})}}<br>[[Klingon Zone]] {{Small|([[32nd century]])}}<br>[[Beta Quadrant]]
+|affiliation    = [[Klingon Empire]]
+|status         = Devastated
+|datestatus     = 3069
+}}
+
+{{aquote|Only Qo'noS endures.|Klingon death chant|2374|Tears of the Prophets}}
+'''Qo'noS''', alternatively spelled as '''Q'onoS (TLH: [q͡χoʔ.noʂ])''', and transliterated to '''Kronos (EN: [ˈkɹoʊnɒs])''' in [[English language|English]], was the [[inhabited planets|inhabited]] [[third planets|third]] [[planet]] in the [[Qo'noS system]]. This [[class M]] planet was, also known, as '''Qo'noS III''', '''Kling''' or the '''Klingon homeworld'''.
+
+Qo'noS was the [[homeworld]] of the [[warp-capable]] [[Klingon]] [[species]], and the [[capital planet]] of their [[Klingon Empire]]. ({{ENT|Broken Bow|The Expanse|In A Mirror, Darkly, Part II}} {{display|Hoshi Sato personnel file.jpg}}; {{Film|6}}; {{TNG|Sins of The Father|Redemption}}; {{DS9|The House of Quark}}; {{Film|12}}; {{DIS|Magic to Make the Sanest Man Go Mad}}; {{PRO|Supernova, Part 1}})
+
+The namesake of Qo'noS were poH qut, [[time crystal]]s, a [[mineral]] which was also a symbol of [[Kahless the Unforgettable|Kahless]]. ({{DIS|Through the Valley of Shadows}})
+
+In [[3069]], it was devastated in [[the Burn]], forcing a [[Klingon diaspora|mass exodus]] from the planet. ({{SA|Vox In Excelso}})
+
+{{Bginfo|For more information on the name of the Klingon homeworld, please see [[#Naming the homeworld|below]].}}

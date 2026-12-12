@@ -1,0 +1,144 @@
+{
+  "Sol": {
+    "status": 200,
+    "title": "Sol",
+    "len": 24
+  },
+  "Sol System": {
+    "status": 200,
+    "title": "Sol System",
+    "len": 1215
+  },
+  "Terra": {
+    "status": 200,
+    "title": "Terra",
+    "len": 6067
+  },
+  "Luna": {
+    "status": 200,
+    "title": "Luna",
+    "len": 2556
+  },
+  "Mars": {
+    "status": 200,
+    "title": "Mars",
+    "len": 3037
+  },
+  "Jupiter": {
+    "status": 200,
+    "title": "Jupiter",
+    "len": 1912
+  },
+  "Saturn": {
+    "status": 200,
+    "error": "missingtitle"
+  },
+  "Titan": {
+    "status": 200,
+    "title": "Titan",
+    "len": 2693
+  },
+  "Cadia": {
+    "status": 200,
+    "title": "Cadia",
+    "len": 6954
+  },
+  "Cadian System": {
+    "status": 200,
+    "error": "missingtitle"
+  },
+  "Klaisus": {
+    "status": 200,
+    "error": "missingtitle"
+  },
+  "Fenris": {
+    "status": 200,
+    "title": "Fenris",
+    "len": 2510
+  },
+  "Fenris System": {
+    "status": 200,
+    "title": "Fenris System",
+    "len": 1344
+  },
+  "Valdrmani": {
+    "status": 200,
+    "error": "missingtitle"
+  },
+  "Baal": {
+    "status": 200,
+    "title": "Baal",
+    "len": 2470
+  },
+  "Baal Prime": {
+    "status": 200,
+    "title": "Baal Prime",
+    "len": 29
+  },
+  "Baal Secundus": {
+    "status": 200,
+    "title": "Baal Secundus",
+    "len": 32
+  },
+  "Baal System": {
+    "status": 200,
+    "error": "missingtitle"
+  },
+  "Macragge": {
+    "status": 200,
+    "title": "Macragge",
+    "len": 3474
+  },
+  "Ultramar": {
+    "status": 200,
+    "title": "Ultramar",
+    "len": 5490
+  },
+  "Talasa Prime": {
+    "status": 200,
+    "title": "Talasa Prime",
+    "len": 1913
+  },
+  "Armageddon": {
+    "status": 200,
+    "title": "Armageddon",
+    "len": 4260
+  },
+  "Armageddon Prime": {
+    "status": 200,
+    "title": "Armageddon Prime",
+    "len": 41
+  },
+  "Armageddon Secundus": {
+    "status": 200,
+    "title": "Armageddon Secundus",
+    "len": 44
+  },
+  "Armageddon System": {
+    "status": 200,
+    "error": "missingtitle"
+  },
+  "Prospero": {
+    "status": 200,
+    "title": "Prospero",
+    "len": 2843
+  },
+  "Prospero System": {
+    "status": 200,
+    "error": "missingtitle"
+  },
+  "Nostramo": {
+    "status": 200,
+    "title": "Nostramo",
+    "len": 1503
+  },
+  "Nostramo System": {
+    "status": 200,
+    "error": "missingtitle"
+  },
+  "Night Lords": {
+    "status": 200,
+    "title": "Night Lords",
+    "len": 9535
+  }
+}

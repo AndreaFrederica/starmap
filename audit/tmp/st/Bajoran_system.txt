@@ -1,0 +1,15 @@
+{{Sidebar star system
+| name           = Bajoran system
+| aka            = B'hava'el system
+| type           = [[Single star]] [[star system|system]]
+| species        = [[Bajoran]]s
+| image          = Bajor sector map.jpg
+| caption        = LCARS diagram of the Bajoran system
+| star           = [[B'hava'el]]
+| planets        = [[Bajor I]]<br>[[Bajor II]]<br>[[Bajor III]]<br>[[Bajor IV]]<br>[[Bajor V]]<br>[[Bajor VI]]<br>[[Bajor VII]]<br>[[Bajor VIII]]<br>[[Bajor IX]]<br>[[Bajor X]]<br>Bajor XI ([[Bajor]])<br>[[Bajor XII]]<br>[[Bajor XIII]]<br>[[Bajor XIV]]
+| location       = Five [[light year]]s from the [[Cardassian system]]<br>[[Bajoran space]]<br>[[Bajor sector]]<br>[[Alpha Quadrant]]
+| status         = Inhabited
+| datestatus     = 3196
+}}
+
+The '''Bajoran system''', also known as the '''B'hava'el system''', was an inhabited [[planetary system]] that was the home system of the [[Bajoran]]s. Found inside [[Bajoran space]], this system was in the [[Bajor sector]], [[Alpha Quadrant]].

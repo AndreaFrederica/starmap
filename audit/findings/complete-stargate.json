@@ -1,0 +1,88 @@
+{
+  "work": "星际之门：亚特兰蒂斯",
+  "additions": [
+    {
+      "system_id": "lantea-system-sg",
+      "suggested_id": "lantea-moon-sg",
+      "name": "Lantea's Moon",
+      "zh": "兰蒂亚之月（《星际之门：亚特兰蒂斯》）",
+      "type": "moon",
+      "parent_id": "lantea-sg",
+      "radius_km": 1000,
+      "a_au": 0.003,
+      "e": 0,
+      "i_deg": 0,
+      "period_days": 38.766,
+      "basis": "estimate",
+      "source_url": "https://stargate.fandom.com/api.php?action=parse&page=Lantea%27s_moon&format=json&prop=wikitext&section=0",
+      "source_locator": "Infobox Planet: system=Lantean system; lead: 'Lantea's Moon is the only moon to currently orbit Lantea. A second moon was once thought to have existed, but was at some point destroyed as a large asteroid belt now inhabits the Lantean system' (First Strike). No radius or orbital distance is given.",
+      "note": "兰蒂亚目前唯一的卫星（canon）。页面未给半径/轨道，半径 1000 km 与 a=0.003 AU（≈448,794 km，约 1.17 个地月距离）按类地行星大卫星类比估计，周期用 Lantea 的 GM 开普勒求解；被毁的第二颗卫星不单列为现存天体。"
+    },
+    {
+      "system_id": "lantea-system-sg",
+      "suggested_id": "light-bugs-planet-sg",
+      "name": "Light Bugs' Planet",
+      "zh": "光虫行星（《星际之门：亚特兰蒂斯》）",
+      "type": "planet",
+      "parent_id": "lantea-system-sg",
+      "radius_km": 6000,
+      "a_au": 1.6,
+      "e": 0.02,
+      "i_deg": 0,
+      "period_days": 739.228,
+      "basis": "estimate",
+      "source_url": "https://stargate.fandom.com/api.php?action=parse&page=Light_Bugs%27_Planet&format=json&prop=wikitext&section=0",
+      "source_locator": "Infobox Planet: suns=Lantean Star, system=Lantean system; lead: 'It is the second planet in the Lantean system and is capable of supporting human life'; desert surface, long days, very cold nights; 15 hours from Lantea by Puddle Jumper.",
+      "note": "canon 明确为 Lantean system 第二颗行星且宜居；无官方距离/半径，1.6 AU（位于 Lantea 1.12 AU 外侧）与 6000 km 按第二行星次序和类地尺度估计，周期由 Lantean Star 的 GM 求解。"
+    },
+    {
+      "system_id": "lantea-system-sg",
+      "suggested_id": "lantean-asteroid-belt-sg",
+      "name": "Lantean system asteroid belt",
+      "zh": "兰蒂亚系小行星带（《星际之门：亚特兰蒂斯》）",
+      "type": "asteroid",
+      "parent_id": "lantea-system-sg",
+      "radius_km": 1,
+      "a_au": 5,
+      "e": 0.08,
+      "i_deg": 3,
+      "period_days": 4083.696,
+      "basis": "estimate",
+      "source_url": "https://stargate.fandom.com/api.php?action=parse&page=Lantea%27s_moon&format=json&prop=wikitext&section=0",
+      "source_locator": "Lead: 'A second moon was once thought to have existed, but was at some point destroyed as a large asteroid belt now inhabits the Lantean system' (First Strike); Lantean system lead: 'several asteroids that all orbit a single main sequence star'.",
+      "note": "canon 只说带由被毁第二颗卫星形成、位于 Lantean system，未给位置/宽度；5 AU、e=0.08、i=3° 为星图示意（避免与 Lantea 1.12 AU、Light Bugs' Planet 1.6 AU 轨道重叠）。半径字段取代表性小行星 1 km，带体不按单一球体建模。"
+    }
+  ],
+  "resolutions": [
+    {
+      "system_id": "lantea-system-sg",
+      "body_id": "lantea-system-sg",
+      "field": "host",
+      "current": "synthetic star with spect 'G'",
+      "proposed": "host name = 'Lantean Star'; single main-sequence yellow dwarf (G-type); keep the synthetic anchor id lantea-system-sg, and treat the G class as confirmed rather than guessed",
+      "proposed_value": "host name = 'Lantean Star'; single main-sequence yellow dwarf (G-type); keep the synthetic anchor id lantea-system-sg, and treat the G class as confirmed rather than guessed",
+      "unit": "",
+      "status": "corrected",
+      "evidence_level": "community",
+      "source_url": "https://stargate.fandom.com/api.php?action=parse&page=Lantean_Star&format=json&prop=wikitext&section=0",
+      "source_locator": "Infobox Star: class=Yellow dwarf, system=Lantean system; lead: 'a regular main sequence star with at least seven planets'. Cross-check: Lantea infobox suns=Lantean Star, Lantean system infobox stars=Lantean Star.",
+      "reasoning": "The star is named 'Lantean Star' on the system and planet infoboxes, and the star's own infobox now documents its class as a yellow dwarf, i.e. G-type, so the catalog's G is no longer a guess. The anchor row should carry the canon name. The star page's 'at least seven planets' is a conservative phrasing and does not contradict the system page's ten planets.",
+      "confidence": "high"
+    },
+    {
+      "system_id": "sateda-system-sg",
+      "body_id": "sateda-system-sg",
+      "field": "membership",
+      "current": "own star system 'sateda-system-sg', K star, planet at 0.84 AU",
+      "proposed": "synthetic navigation anchor only: no canon 'Sateda system', star or sibling planets; Sateda is documented only as P3R-534 in the Pegasus galaxy, so keep sateda-system-sg but label the K star and the 0.84 AU orbit as estimated, not canon",
+      "proposed_value": "synthetic navigation anchor only: no canon 'Sateda system', star or sibling planets; Sateda is documented only as P3R-534 in the Pegasus galaxy, so keep sateda-system-sg but label the K star and the 0.84 AU orbit as estimated, not canon",
+      "unit": "",
+      "status": "estimated",
+      "evidence_level": "estimate",
+      "source_url": "https://stargate.fandom.com/api.php?action=parse&page=Sateda&format=json&prop=wikitext&section=0",
+      "source_locator": "Infobox Planet: galaxy=Pegasus, Stargate address, no system and no suns field; lead: 'Sateda, also known P3R-534 is a planet ...'. Probe of page=Sateda_system returned missingtitle (the page does not exist).",
+      "reasoning": "The Stargate wiki has no 'Sateda system' article (API missingtitle) and the planet infobox names neither a star nor a system, so the K-star host and the 0.84 AU orbit are catalog constructs. They are useful as a chart anchor, but must be shown as estimated rather than canonical; the only systematic identifier is the Tau'ri designation P3R-534, already recorded as an alias.",
+      "confidence": "high"
+    }
+  ]
+}

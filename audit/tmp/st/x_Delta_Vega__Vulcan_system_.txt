@@ -1,0 +1,19 @@
+{{multiple}}
+{{sidebar planet
+| name           = Delta Vega
+| orbital   = Delta Vega Vulcan system.jpg
+| surface   = Delta Vega Surface.jpg
+| class          = [[Class M|M]]
+| type           = [[Planet]]
+| species = {{Unbulleted list|[[Drakoulias]]|[[Hengrauggi]]}}
+| location       = In [[orbit]] of [[40 Eridani A]]<br>[[Vulcan system]]<br>[[Vulcan space]]<br>[[Vulcan sector]]<br>[[Beta Quadrant]]<br>~16 [[light year]]s from [[Sol]]
+| affiliation    = {{Federation}}
+|status = Habitable {{small|([[3196]])}}<br>Habitable
+|datestatus = 2258{{bracket right}}, {{bracket left}}alternate reality
+}}
+
+{{disambiguation|the unrelated planet located near the [[galactic barrier]]|Delta Vega}}
+{{aquote|Computer, where am I?"<br>"Location: Delta Vega. Class M planet, unsafe.|{{NIR|James T. Kirk}}''' and '''Starfleet computer|2258|11}}
+'''Delta Vega''' was an [[ice|icy]] [[class M]] [[planet]] [[orbit]]ing the [[star]] [[40 Eridani A]] in the [[Vulcan system]]. This planet was located inside [[Vulcan space]] in the [[Vulcan sector]], [[Beta Quadrant]], and was approximately 16 [[light year]]s from [[Sol]]. Its orbit carried it near enough to {{NIR|Vulcan}} that the other planet could be seen from Delta Vega's [[surface]]. There were at least two native, predatory species present on the planet: the [[drakoulias]] and the [[hengrauggi]].
+
+When the [[Venari Ral]] laid [[Omega-47 mine]]s around the core of [[Federation space]] in [[3196]], this planet was within the enclosed region. ({{SA|300th Night|Rubincon}})

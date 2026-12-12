@@ -1,0 +1,202 @@
+{{Era|Ava|Ava2|Ava3|Avagame|Avagamer|Avagamef|Locations}}
+{{Youmay|the moon Pandora|[[Pandora (quest)]]}}
+{{Infobox planet
+| title      = Pandora
+| image      = File:Pandora_From_Space.png
+| name       = Pandora
+| galaxy     = [[wikipedia:Milky Way|Milky Way]]
+| star       = [[Alpha Centauri A]]
+| moon       =
+| diameter   = 11,447 [[wikipedia:kilometre|km]]<ref name=guide6>''[[James Cameron's Avatar: An Activist Survival Guide]]'', p. 6</ref>
+| mass       = 0.72 [[Earth|<small>Earth's</small>]]<ref name=guide6/>
+| gravity    = 0.8 ''[[wikipedia:standard gravity|g]]''<ref name=guide6/>
+| atmosphere = 
+*[[wikipedia:Density|Density:]] 1.2 <small>Earth's</small><ref name=guide6/>
+*Surface pressure: 1.1 [[wikipedia:Atmosphere (unit)|atm]]<ref name=guide6/> (0.9 on sea level) 
+*[[wikipedia:Gas|Gases:]]
+**[[Wikipedia:Nitrogen|Nitrogen]]<ref name=guide8/>
+**[[Wikipedia:Oxygen|Oxygen]]<ref name=guide8/>
+**[[Wikipedia:Carbon dioxide|Carbon dioxide]] <small>(>18%)</small><ref name=guide8/>
+**[[Wikipedia:Xenon|Xenon]] <small>(5.5%)</small><ref name=guide8/>
+**[[Wikipedia:Methane|Methane]]
+**[[Wikipedia:Hydrogen sulfide|Hydrogen sulfide]] <small>(>1%)</small><ref name=guide8/>
+| species    = 
+*[[Avatar (species)|Avatar]] <small>(not native)</small>
+*[[Human]] <small>(not native)</small>
+*[[Na'vi]]
+[[Pandoran Fauna|See here]] for more
+| residents  = 
+*[[Na'vi]]
+*[[RDA]] personnel
+| first      = ''[[James Cameron's Avatar: The Game]]''
+| last       = ''[[Avatar: Frontiers of Pandora — So'lek's Journey]]''
+}}
+{{QuoteBox|Pandora. What Earth once was -- she is. I would die to protect her.|[[Jake Sully]], ''[[Avatar: The High Ground]]''.}}
+
+'''Pandora'''<ref>Alpha Centauri Ae V</ref>, also known as '''Eywa's Child''' by the [[Na'vi]] ([[Na'vi Language|Na'vi name]]: '''''Eywa'eveng''''' <ref>[[The World of Avatar: A Visual Exploration]], p. 13</ref>), is an [[Earth]]-like habitable [https://en.wikipedia.org/wiki/Exomoon extrasolar moon] from the [[Alpha Centauri System]], the closest star system to [[human|humanity’s]] own Solar System. It is the fifth moon <ref>MikkoWilson.Com - [http://tos.mikkowilson.com/2011/index.php?showimage=IMG_3261.JPG&screenwidth=1280 Avatar: The Exhibition photogallery]</ref> of the gas giant [[Polyphemus]] (previously named Crius), which orbits [[Alpha Centauri A]] at a distance of 1.2 AU (179.5 million kilometers).<ref name="reddit.com">[https://www.reddit.com/r/Avatar/comments/1p33z4u/empire_article_november_2025_james_cameron/ Empire Magazine, January 2026 issue, "Fire Away" article - Director James Cameron answers readers' questions]</ref> Pandora's sister moon is [[Cassandra]], and they orbit Polyphemus with the other moons [[Hades]], [[Dante]], and [[Chaos]], and nine others whose names are currently unknown. The names of both the moon and its mother planet are coined by humans in reference to figures in Greek mythology.
+
+Pandora is located 4.423 light-years (26 trillion miles) from Earth.<ref>''[[Avatar: The High Ground]]''</ref> Its diameter is three-quarters of Earth's, and its mass is about half of Earth's. Despite being almost as large as Earth, Pandora is only a moon of a planet that has thirteen other moons. However, due to the smaller mass, Pandora's gravity is 20% less than Earth's, although its atmosphere is much denser than Earth's due to the presence of heavier gases. Depending on the position of the various moons, two or even three moons can be seen at once in the sky of Pandora. This causes solar eclipses to happen on almost a daily basis. Pandora and its sister moons also cast large black shadows on Polyphemus.
+
+==Discovery, Research, and Terraforming==
+[[File:Expo 3261.jpg|thumb|left|250px|Pandora orbiting Polyphemus.]]
+Pandora was discovered by space telescopes (such as [[COSTIN]]) at some point between 2050 and 2077. 
+
+[https://en.wikipedia.org/wiki/Astronomer Astronomers] were stunned by evidence of oxygen and strong magnetic fields. Pandora's discovery prompted the invention of even larger space telescopes for more accurate readings, proving that Pandora was an Earth-like world. A probe was sent which transmitted bizarre [[:Category:Flora|flora]] and [[:Category:Fauna|fauna]], as well as [[Unobtanium|the source]] of the magnetic fields, a high-temperature superconductor. It was thanks to that substance (and the discovery of the sentient natives) that the first manned mission to another star system was made possible (and the public opinion to agree to it).<ref name=guide5>''[[James Cameron's Avatar: An Activist Survival Guide]]'', p. 5</ref>
+
+The news services would run clips of the wild scenery on Pandora and its lush, bizzare ecosystem, prompting many people on Earth to dream about visiting the moon, although this was mainly reserved for the hyper rich or qualified [[Resources Development Administration]] (RDA) officials.
+
+Around the year 2119, mass colonization and terraforming of Pandora began to occur.<ref>[http://www.mtv.com/news/articles/1693478/james-cameron-avatar-4.jhtml MTV]: James Cameron: "Because when we drop in, even in the first film in, as it will be known in the future, we're dropping into a process that's 35 years in to a whole colonization."</ref> While the RDA is responsible for researching Pandora and extracting resources, it also has a joint research program with the [[Pandoran Research Foundation]]. Meanwhile, the [[Pandora Conservation Initiative]] is unaffiliated with the RDA.
+
+[[File:Bridgehead Aerial HD).png|thumb|250px|[[Bridgehead]], a city to save humanity.]]
+
+In order to save humanity from total extinction on their dying planet, the RDA has begun ferrying important and/or wealthy to Pandora since 2168. Earth is currently undergoing the height of the [[Wikipedia:Holocene extinction|Holocene extinction]], which means Pandora is of great interest to humanity due to the amount of natural resources it has. The RDA has set up two major facilities on Pandora, [[Hell's Gate]] and [[Bridgehead]], with at least one other city.
+
+==Plants and Lifeforms==
+[[File:Pandora ViperWolfChase.jpg|thumb|Artwork showing the duality of Pandora's beauty and danger; there are three giant [[spider]]s here.]]
+
+The array of the Pandoran ecosystem is comparable to that of pre-industrial [[Earth]], with a microorganisms, food chain, herbivores, carnivores, and packs. Alien features of Pandora's vast [[Pandoran Fauna|fauna]] include the composite-like cells, ubiquity of [[bioluminescence]], and carbon fiber composite bones in all vertebrate animals, both lighter and stronger than bones of Terran creatures. Many animals have a high-performance respiratory system, inhaling and exhaling the dense Pandoran air from different openings.<ref>''[[James Cameron's Avatar: An Activist Survival Guide]]'', p. 49</ref> Unique to Pandora are lifeforms that evolved resembling plants with animal characteristics; they are known as "planimals" or "[[zooplantae]]".
+
+Due to Pandora being a satellite of Polyphemus and receiving reflected light even during most of its nights (dark nights occur far between) Pandoran creatures did not need to develop abilities such as night vision or echolocation like some nocturnal creatures on Earth. However, [[bioluminescence]] seems to have developed as a reaction to those rare nights of complete darkness, serving as a manner to show their location.<ref>''[[James Cameron's Avatar: An Activist Survival Guide]]'', p. 57</ref>
+
+Due to Pandora's lower gravity, most creatures on Pandora are hexapods (six-legged), although the [[Na'vi]] resemble humans and have only four limbs. Creatures roam the air and forest canopy below, similar to Earth's animals, but on a scale several times larger. One of the most domesticated creatures on Pandora is the [[direhorse]], a gray-skinned, hexapodal herbivorous animal with bioluminescent qualities that the Na'vi ride when hunting, similar to the human usage of horses. The Na'vi also ride the [[Mountain Banshee|mountain banshee]] to hunt from the air, but the hunter can become prey in the presence of the [[Great Leonopteryx|great leonopteryx]]. In the canopy below, other deadly yet exotic wild animals roam: vicious packs of [[Viperwolf|viperwolves]], thick skinned [[Hammerhead Titanothere|hammerhead titanothere]]s and the most fearsome predatory animal of all, the [[thanator]].
+
+Human xenobiologists consider that all flying creatures have evolved from sea creatures, based on their fishlike jaws. Pandoran flying animals benefit from Pandora's lower gravity and can reach big sizes compared to those of Earth. The denser atmosphere means that the downward/rearward stroke of the winds require more force, and gives more impetus to the body; even though it makes high flying speeds more difficult.<ref>''[[James Cameron's Avatar: An Activist Survival Guide]]'', p. 63</ref>
+
+[[File:Pandora Discovered|thumb|left|[[Pandora Discovered]] narrated by [[Grace Augustine]].]]
+Other than the richness of varying colors, the trees resemble those of Earth. They have the familiar trunks, branches and leaves, though due to the difference in gravity, many of the shapes appear strange to humans and the proportions are greater because of the lower gravity. The trees and plant life of Pandora have formed electrochemical connections between their roots and effectively act as neurons, creating a moon-wide "brain" that has achieved sentience, which is known to the Na'vi as [[Eywa]].
+
+Pandora looks like a lush paradise by Earth standards during the day, but at night, virtually all life on the moon exhibits bioluminescent qualities in various shades of blue, purple and green. This possibly explains the Na'vi's blue skin color, which most likely provides them better camouflage at night on Pandora.
+
+==Atmosphere==
+Pandora's atmosphere is a mixture of nitrogen, oxygen, carbon dioxide (>18%), xenon (>5.5%), methane, and hydrogen sulfide (>1%) and is about 20% denser than the atmosphere on Earth primarily due to the high percentage of xenon;<ref name=guide8/> a heavy, colorless, odorless, and generally unreactive noble gas.
+
+Pandora was able to retain such a deep atmosphere in spite of its small size because it orbits between Polyphemus's two radiation belts, and they serve to deflect much of the "stellar wind" which normally sweeps atoms away from the outer edge of the atmosphere.<ref>''Avatar: The Game'' Pandorapedia: Physical Description</ref>
+
+The atmospheric pressure is 1.1 compared to that of Earth's<ref name=guide6/> however at sea level it can be measured to 0.9, due to the lower gravity.
+
+[[File:Jake, seeing arrows on Hell Truck's wheels.jpg|thumb|250px|Humans must wear [[exopack]]s to breathe on Pandora in order to survive.]]
+
+The high concentration of carbon dioxide in the Pandoran atmosphere makes it extremely toxic and unbreathable to [[human]]s, causing choking and burning of mucous membranes, unconsciousness in about 20 seconds and death in about 4 minutes when they venture out unprotected by specialized breathing masks.<ref name=guide12>''[[James Cameron's Avatar: An Activist Survival Guide]]'', p. 12</ref> The hydrogen sulfide present is also quite hazardous; concentrations over 1000 ppm (0.1 %) can cause immediate collapse with subsequent loss of breathing, even after inhalation of a single breath.<ref>[https://en.wikipedia.org/wiki/Hydrogen_sulfide#Exposure_thresholds Wikipedia: Hydrogen Sulfide, Exposure Thresholds]</ref> Carbon dioxide binds to human red blood cells as part of normal human metabolism in Earth's atmosphere (.036% carbon dioxide). However, high concentrations of atmospheric carbon dioxide (exceeding 4%) will decrease the amount of oxygen that is bound onto red blood cells, which leads to oxygen deprivation and asphyxiation.<ref>http://en.wikipedia.org/wiki/Carbon_dioxide</ref> Hydrogen sulfide is considered a broad-spectrum poison, meaning that it can poison several different systems in the body, affecting the nervous system most severely. The toxicity of hydrogen sulfide is comparable with hydrogen cyanide in that it is a strong hemotoxin and will destroy red blood cells by irreversibly forming a complex bond with the iron in the red blood cells. This permanently destroys the blood cells ability to bind to and transport oxygen throughout the body which leads to cellular oxygen deprivation and ultimately death.<ref>http://en.wikipedia.org/w/index.php?title=Hydrogen_sulfide&oldid=348033922 retrieved on March 10th, 2010 at 06:30 UTC</ref>
+
+It is very possible to hold your breath, and thus survive the Pandoran atmosphere for much longer. For instance, [[Miles Quaritch]] endured for 38 seconds without a mask and 54 seconds without eye protection.
+
+The increased air resistance within this denser atmosphere has a number of effects:
+*Lower terminal velocity. Combined with Pandora's twenty-percent lower gravity, a freely falling object's maximum speed is significantly less than on earth. A Na'vi who happens to fall from a flying mountain banshee has a good chance of surviving uninjured if they are over a forested area. Even over water, falling spread-eagled can reduce their speed sufficiently to allow an impact with the surface that will not knock them unconscious.
+*The increased mass of the denser air means that more force is required to accelerate it as it is moved out of the path of a moving object. Humans on Pandora experience this when they try to run – it feels like there is a wind blowing against them, even though the air is still. They are further hampered by the fact that the reduced gravity causes their boots to slip more readily on paved or smooth surfaces, giving them less traction to force their bodies forward. The Na'vi compensate for this loss of frictional force by curling their large toes into the soft ground, and Pandoran six-legged animals use their many feet to gain a purchase on protruding rocks or small crevices.
+*Flying animals can take advantage of both the lower gravity, which reduces the weight of their body, and the increased air density, which requires more force to displace with the downward/rearward stroke of their wings, and thus gives the animals body more impetus with each flap. The downside is that the denser air is harder to move through, and requires highly-efficient streamlining to achieve high flight speeds.
+*Plants are subject to greater wind force, as the greater air density means that the moving air carries more kinetic energy and more momentum, and the plants, leaves, stems, branches, and trunks must all have a greater strength and/or flexibility to resist it.
+
+==Day-Night Cycle==
+[[File:Daytime pandora.jpg|thumb|250px|The surface of Pandora during the day.]]
+
+A day on Pandora consists of 27 hours, instead of Earth's 24 hours.<ref name="reddit.com"/> Pandora receives significant light from Alpha Centauri B (ACB). As a result, Pandoran nights are never dark during half of the Polyphemian year, but instead are more like Earthly dusk. At the closest point in its orbit, ACB is about 2,300 times as bright as Earth's full moon; at its furthest point, it is still one hundred and seventy times as bright. During the other half of the year when ACB is in the daytime sky, many Pandoran nights are illuminated by both Polyphemus's huge disk and the reflected light from other nearby moons. Truly dark nights are uncommon. Polyphemus occasionally eclipses ACB at night for about one hundred minutes, but the light reflected by the planet still keeps the night from being dark.
+
+[[File:Polyphemus.jpg|thumb|left|250px|Polyphemus seen at night.]]
+When ACB shares the daytime sky with ACA, at its closest it adds about half a percent to the total illumination. When the two stars are close together in the sky, the effect of ACB's more orange light is unnoticeable. But, as they separate over the years, an orange tint may be seen in areas shadowed from ACA's direct illumination. At its most distant, ACB is about 2,700 times dimmer than ACA and does not produce noticeable lighting effects. However, it still appears as a blindingly bright tiny orange disk in the sky.
+
+Because of its high axial tilt (<small>'''29°'''</small>), Pandora exhibits considerable annual variation in the day-to-night ratio. In addition, its elliptical orbit produces seasonal temperature variations and a range in daytime illumination of about ten percent.<ref>''Avatar: The Game'' Pandorapedia: Day-Night Cycle</ref>
+
+==Magnetic Fields==
+[[File:Flux Devil.gif|thumb|250px|[[Kiri]] by the [[Flux Devil]].]]
+
+Pandora possesses a liquid iron core, with circulating currents that produce a dipole field similar in structure to the Earth's, strengthened thanks to underground unobtanium. This fields shields the surface from cosmic rays of material ejected from Alpha Centrauri A, but unlike Earth, these intense magnetic fields are not as uniform; concentrated unobtanium deposits produce localized distortions to the worldwide field that can act instead as magnetic "funnels" that can channel incoming particles ejected from the sun to the moon's surface. Any life-form unlucky enough to be caught in one of these areas during a stellar flare event, or CME (Coronal Mass Ejection) will be quickly irradiated with a lethal dose. Depending of the type and amount of radiation, death can occur instantly as brain tissue is ionized and effectively "shorts out," or be delayed for agonizing days or weeks as the tissue slowly necrotizes.<ref name=guide7/>
+
+Pandora's global field also interacts with Polyphemus's much more extensive one. This can divert radiation trapped in the planet's magnetic field to the moon's surface - also with unpleasant results. Additionally, the configuration of these two fields produces a "magnetic flux tube" that links the polar areas of the planet and satellite with an electrical current flow of millions of amperes. This causes a gigantic increase in electrical activity on both bodies, with massive lightning storms and other electromagnetic-phenomena.<ref>''Avatar: The Game'' Pandorapedia: Magnetic Fields</ref><ref name=guide8>''[[James Cameron's Avatar: An Activist Survival Guide]]'', p. 8-9</ref>
+
+==Internal Structure==
+Pandora's physical construction resembles Earth's: a liquid iron core, a plastic mantle, and a semi-rigid crust. The core's circulating currents produce a dipole field similar in structure to the Earth's. Like Earth, it has two internal heat sources: the disintegration of radioactive isotopes, and energy from the gravitational collapse of its initial formation.<ref name=guide7/> 
+
+There is an additional and much larger energy input from tidal forces; the nearest inner and outer moons pull on it in contest with Polyphemus. This excess of energy drives continental drift at a much faster rate than Earth, causing the tectonic plates to fracture more extensively because of the increased stress. This explains the lack of large continents on Pandora, as well as its volcanism and geothermal activity.<ref>''Avatar: The Game'' Pandorapedia: Internal Structure</ref><ref>''[[James Cameron's Avatar: An Activist Survival Guide]]'', p. 3</ref><ref name=guide7>''[[James Cameron's Avatar: An Activist Survival Guide]]'', p. 7</ref>
+
+==Surface Features==
+[[File:Promotional image Sky Breaker 5.jpg|thumb|250px|A river stream on Pandora.]]
+
+Pandora's land-to-water ratio is greater than Earth's, but because the land area is broken up into a larger number of smaller continents, no land area is as far from the ocean as on Earth, and there are still frequent rivers and bays. The moderating influence of oceans reduces extremes in temperature. Polar ice caps that are smaller than Earth's exist. However, due to the exponentially higher greenhouse composition in the moon's atmosphere, which then causes a much higher global average temperature than Earth, there are no land masses in the polar areas, the Pandoran ice caps are currently free-floating.<ref name=guide7/>
+
+Pandora is more volcanically active than Earth. There are vents both on the land and under the oceans. Many of the mountains and other surface features are of recent volcanic origin. Numerous hot springs and geysers dot the landscape, and there are several rivers that are almost boiling at the place where they erupt from underground aquifers.<ref name=guide7/> All of these serve to maintain the local concentrations of hydrogen sulfide gas deadly to humans. Landforms are shaped extensively by the higher density atmosphere - dust grains carried by the wind are larger, and strike objects with greater energy. Exposed rock weathers more rapidly, creating more sedimentary material to be carried away by rivers.<ref>''Avatar: The Game'' Pandorapedia: Surface Features</ref>
+
+==Geography==
+[[File:Stone Arches.jpg|thumb|250px|[[Stone Arches|Stone arches]] formed as a result of unobtanium's magnetic fields.]]
+The terrain on Pandora differs somewhat from place to place, as do the Na'vi clans that inhabit them. The humans have settled in the forest region which is home to the [[Omatikaya Clan|Omatikaya clan]]. There are different ecosystems within each region, and many species such as the [[Mountain Banshee|mountain banshee]] are present over a much wider range of biomes than their name would suggest. The Pandoran surface features forests, mountains, volcanoes,<ref>[[Toruk - The First Flight]]</ref> plains (savanna), and oceans. A desert also exists in [[Anurai Clan|Anurai]] mythology.<ref>https://www.cirquedusoleil.com/toruk/pandora?explore Bone Sculpture Article</ref>
+
+Like on Earth, the forests of Pandora contain a wide diversity of flora and fauna. These are all part of the [[Pandoran Neural Network|giant neural network]] that covers Pandora. The forests are full of bioluminescent life that glows in shades of blue, green, indigo and violet during the night.
+
+==Natural Resources==
+[[File:Pedia rda science superconductivity.png|thumb|250px|The intense superconductivity on Pandora]]
+
+Pandora is a treasure trove of both living and nonliving natural resources. It is the first celestial body to host intelligent sentient lifeforms away from Earth and is also home to a plethora of diverse and spectacular species unlike anything ever speculated by humanity. In terms of nonliving resources, several large areas of the moon's surface contain the extremely rare [[wikipedia:Superconductivity|superconducting]] mineral [[unobtanium]]. This mineral is worth twenty million standard dollars per unrefined kilogram and twice that in its refined state. The mineral's superconductivity makes it a baffling scientific discovery.
+
+==Etymology==
+The name Pandora refers to the first woman according to Greek mythology. She was a very curious woman who was given a jar (Pithos) and was told not to open it. Pandora was not able to resist opening the jar and, when she did, all the evils in the world were released. When she discovered the evil she'd unleashed, she hastened to close the jar, and managed to contain one evil before it escaped: "Hopelessness". Therefore, all humans still had hope, an idea that would eventually conquer the evils. Pandora was not punished for her actions, as Zeus knew she would open the Pithos.
+
+In reality, one of the smaller moons of Saturn is named Pandora.
+
+Polyphemus refers to a cyclops in Greek mythology, the son of Poseidon who was later blinded by Odysseus.
+
+==World Map==
+{{Canonicitynote|section|https://james-camerons-avatar.fandom.com/wiki/User_blog:Ollympian/Canonicity_Clarifications_from_Joshua_Izzo}}
+[[File:Pandora equator labeled.png|thumb|250px|A portion of Pandora (only the equator) extracted from the Wii game with approximate locations of notable locations.]]
+[[File:Pandora game map.png|thumb|250px|Another world map from ''The Game''.]]
+[[File:Pandora world map.gif|thumb|250px|A globe of Pandora seen in ''The Game''.]]
+Although there does not currently exist a canonical world map of Pandora, there exists a globe in ''[[James Cameron's Avatar: The Game]]'' which provides the names of its various territories in the [[Conquest (Mini Game)|conquest mini game]]. The PC/360/PS3 version uses the same globe map as the [[James Cameron's Avatar: The Game (Wii/PSP)|Wii version]].
+
+[[File:Pandora Visual Dictionary.png|thumb|250px|The globe in ''The Visual Dictionary''.]]
+There is a portion of a globe seen in ''[[Avatar: The Way of Water: The Visual Dictionary]]''. There are similarities between the globes, however, there are some noticeable differences, namely the proportions, shapes and locations of some regions. The video games also depict more landmass on some parts of the globe.
+
+In ''Avatar: The Game'', known major regions on Pandora include:
+*[[Australis]]
+*[[Equatorial Sea]]
+*Northern Hemisphere
+*Southern Hemisphere
+
+One of the major seas on Pandora is known as the [[Eastern Sea]].
+
+In ''[[Avatar: Frontiers of Pandora]]'', there is also a continent known as the [[Western Frontier]], that is located across the moon from where the Omatikaya live.<ref>https://www.avatar.com/pandorapedia/western-frontier</ref>
+
+In 2024, [[Joshua Izzo]] stated that one of his life goals is to get a canonical world map/globe of Pandora created (possibly a 3D interactive version), which will show where various parts of the games/movies have occurred, as well as focus on topography, showing where the various floating mountains are, the flora/fauna exclusive to certain regions, etc.
+
+==Trivia==
+*Near the release of the first film, a synopsis for it referred to Pandora as "Alpha Centauri B-4".<ref>https://gizmodo.com/the-aliens-from-james-camerons-avatar-raise-their-blue-5305969</ref> This was also used in the [[Project 880]] scriptment. However, the name has not been used since, making it unknown if it is canon.
+*[[James Cameron]] once described Pandora as "kinda the Garden of Eden with teeth and claws." <ref>http://uk.ign.com/articles/2013/10/22/stephen-lang-to-return-for-avatar-sequels</ref>
+*James Cameron said the ''Avatar'' sequels may explore a desert.<ref>https://www.youtube.com/shorts/C1HZ8ZiXF_I</ref>
+*The non-canon ''Avatar: The Game'' mentioned in the Pandorapedia that due to the moderating influence of oceans reduces extremes in temperature, there are no deserts on Pandora. Despite this, there was a region called the Archaeus Desert on its map.
+*The old Pandorapedia once mentioned that Pandora's oceans are "somewhat caustic".<ref>https://web.archive.org/web/20221020030159/https://www.pandorapedia.com/human_operations/rda/amnio_tank.html</ref> Despite this, [[Miles Socorro]] swims through it without any skin damage, making it possible that it takes time for humans to be damaged underwater, although this could simply be retconned.
+*In the original script, Pandora's flora was mostly violet, blue and cyan in color, but ultimately director James Cameron decided to go with the more familiar green so as to keep the scenery more believable.<ref>[http://www.empireonline.com/features/avatar-teaser-trailer-breakdown/2.asp James Cameron's Avatar Teaser Trailer Breakdown]</ref>
+*Stephen Baxter's book ''[[The Science of Avatar]]'' gives somewhat different numbers for the size and mass of Pandora than the non-canon ''[[James Cameron's Avatar: An Activist Survival Guide|An Activist Survival Guide]]''.<ref>Baxter includes a "Resources" section in his book in which he recommends ''An Activist Survival Guide'' along with a few other books and websites, but he adds "note that these sources derive from different points in a still-continuing development process and aren't always consistent."</ref> Baxter writes in Chapter 14 that "Pandora's gravity is about eighty percent of Earth's. Its diameter is three-quarters of Earth's, and its mass about half", whereas p. 6 of ''An Activist Survival Guide'' gives the diameter as 11447 km (about 89.7% of Earth's equatorial diameter of 12756 km) and its mass as 72% that of Earth. Either way, this also makes Pandora smaller than Venus as well as Earth.
+*Pandora is also the name of the planet in the video game series ''[[Wikipedia:Borderlands (video game)|Borderlands]]'', though the world is mostly wasteland.
+*All moons orbiting Polyphemus are named after Greek mythology.<ref>[[User:Faern./Josh Izzo Panel at OmatiCon 2024#Cassandra|Joshua Izzo panel at OmatiCon 2024 talking about Cassandra]]</ref>
+
+==Gallery==
+{{GalleryBox}}
+
+==Sources==
+*[[James Cameron's Avatar: An Activist Survival Guide]]
+*[[James Cameron's Avatar: The Game]] – Ingame Pandorapedia
+
+==References==
+{{References|2}}
+
+{{PlanetsMoons}}
+{{PandoraRegions}}
+
+<!--Interwiki links-->
+[[de:Pandora]]
+[[es:Pandora]]
+[[fr:Pandora]]
+[[nl:Pandora]]
+[[pl:Pandora]]
+[[ru:Пандора]]
+
+<!--Categories-->
+[[Category:Locations]]
+[[Category:Moons]]
+[[Category:Avatar]]
+[[Category:Avatar: The Way of Water]]
+[[Category:Avatar: Fire and Ash]]
+[[Category:The World of Avatar: A Visual Exploration]]
+[[Category:Welcome to Pandora]]
+[[Category:Avatar: The Way of Water: The Visual Dictionary]]
+[[Category:Avatar: The High Ground]]
+[[Category:The Ultimate Avatar Sticker Book]]
+[[Category:Avatar: Fire and Ash: The Visual Dictionary]]
+[[Category:Avatar: The Ultimate Pop-Up Book]]

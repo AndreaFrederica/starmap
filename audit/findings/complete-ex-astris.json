@@ -1,0 +1,29 @@
+{
+  "work": "来自星尘",
+  "additions": [],
+  "resolutions": [
+    {
+      "system_id": "allindo-system-exa",
+      "body_id": "allindo-exa",
+      "field": "identity",
+      "current": "planet; parent=allindo-system-exa; system=allindo-system-exa",
+      "proposed_value": "planet; parent=allindo-system-exa; system=allindo-system-exa — Allindo (阿尔林铎) is the work's single main world, i.e. a planet synchronously rotating about its own (unnamed) star; it is not a star, not a star system and not a mere region. The parent row stays a synthetic unnamed-star anchor, so 'Allindo system / 阿尔林铎星系' is a catalog label, not a canon system name.",
+      "unit": "",
+      "status": "confirmed",
+      "evidence_level": "community",
+      "source_url": "https://zh.wikipedia.org/wiki/%E6%9D%A5%E8%87%AA%E6%98%9F%E5%B0%98",
+      "source_locator": "§剧情 第1句（页面直接取文）：「游戏故事发生在一颗围绕其恒星同步自转的行星「阿尔林铎」，其分为极昼的都燃、极夜的夏塔拉和交界处的薪格森三个区域。」；交叉核对 https://wapbaike.baidu.com/item/%E9%98%BF%E5%B0%94%E6%9E%97%E9%93%8E/64005474 首句与信息框：「阿尔林铎 游戏《来自星尘》中的主世界」「是一个被人类基于“Nous Wave”信号发现的星球」「整个星球被巨大的风暴带分割成了极昼和极夜两个半球」",
+      "reasoning": "此前的悬念是「阿尔林铎到底是行星还是一个地区」，两个可打开的百科条目都明确写它是『行星 / 星球 / 主世界』，且『围绕其恒星同步自转』——因此 type=planet 与单一母体关系成立，identity 不再需要作为未知占位保留；都燃、夏塔拉、薪格森是这颗行星上的三个区域（极昼半球、极夜半球、分隔两地的风暴带），不是独立天体。但两处来源都只给定性描述（同步自转、风暴带、星尘生命），没有给出母星名称/光谱、轨道半径、行星半径或质量中的任何一项：0.75 AU 与 6,371 km 正好是星图对无数据天体的默认值（6371.0 km 即地球平均半径），而 237.241 d 与 a=0.75 AU、M=1 M☉ 的开普勒解（0.75^1.5 yr = 237.24 d）逐位吻合，说明周期是由默认合成锚点算出的，不是来源数据。故 identity 按 community 级确认，其余字段仍为 estimate。同步自转另含一条约束：若日后补自转周期，必须等于公转周期（潮汐锁定），不能给独立值。",
+      "confidence": "high"
+    }
+  ],
+  "inaccessible": [
+    "https://exa.gryphline.com/ 与 https://exa.gryphline.com/en-us/lore — HTTP 200，但返回的是 Next.js 客户端渲染的单页外壳（导航、机型配置、音乐制作名单），/world、/lore 等子路由均回落到 /en-us 同一外壳，无法取到任何世界观正文；不是打不开，而是打开后没有可读的天文/设定文本。",
+    "https://exa.hypergryph.com/ — 同上（HTTP 200，同一外壳的中文版）。",
+    "https://baike.baidu.com/item/%E9%98%BF%E5%B0%94%E6%9E%97%E9%93%8E/64005474 — HTTP 403『百度安全验证』；同一条目的移动版 wapbaike 可打开，已用后者取证。",
+    "https://exastris.fandom.com/wiki/Allindo — HTTP 403（Cloudflare『Just a moment...』人机校验），未能确认该 wiki 是否收录 Allindo。",
+    "https://zh.moegirl.org.cn/index.php?title=%E9%98%BF%E5%B0%94%E6%9E%97%E9%93%8E&action=raw — HTTP 403『未授权操作』；词条 HTML 页 HTTP 200 但正文被截断，未取得可用段落。",
+    "https://web.archive.org/web/20211011050859/https://exa.hypergryph.com/ — HTTP 429（Wayback 反爬限流），未取得 2021 年官方世界观页面快照。"
+  ],
+  "coverage": "1 系统 / 1 天体。identity 行已由两个可打开的百科条目（中文维基、百度百科移动版）确认：阿尔林铎是作品唯一主世界，一颗绕无名恒星同步自转的行星；无任何天文数值。0.75 AU / 6,371 km / 237.241 d 经复核确认为星图默认值（1 M☉ 合成锚点 + 地球半径），保持 estimate。未新增天体：都燃/夏塔拉/薪格森是同一行星上的区域，夏塔拉的『人造太阳（火井）』是行星地表设施而非轨道天体，母星在一切可访问来源中都没有名字或参数，无法作为新增恒星条目。"
+}

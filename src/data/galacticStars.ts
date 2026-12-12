@@ -1,6 +1,7 @@
 import type { CelestialBody, Vec3 } from '@/types/astronomy';
 import { raDecDistToIcrs } from '@/data/solarSystem';
 import { bvToHexColor } from '@/physics/format';
+import { estimateStellarMassSolar } from '@/data/stellarParameters';
 
 // Inverse IAU Galactic -> ICRS Equatorial J2000 rotation matrix
 const GAL_TO_EQ: readonly [Vec3, Vec3, Vec3] = [
@@ -12,7 +13,7 @@ const GAL_TO_EQ: readonly [Vec3, Vec3, Vec3] = [
 /**
  * Real famous distant Milky Way stars & clusters across the Spiral Arms & Galactic Bulge (3,500 – 30,000 ly)
  */
-export const FAMOUS_GALACTIC_STARS: CelestialBody[] = [
+const famousStars: CelestialBody[] = [
   {
     id: 'vy-cma',
     name: 'VY Canis Majoris',
@@ -239,6 +240,17 @@ export const FAMOUS_GALACTIC_STARS: CelestialBody[] = [
   },
 ];
 
+export const FAMOUS_GALACTIC_STARS = famousStars.map((star) => {
+  if (star.massSolar !== undefined) return star;
+  const massSolar = estimateStellarMassSolar(star.spect, star.ci);
+  return {
+    ...star,
+    massSolar,
+    massKg: massSolar * 1.98847e30,
+    massSource: 'spectral-estimate' as const,
+  };
+});
+
 /**
  * Generate 600 deterministic selectable stars distributed across ALL 4 Milky Way Spiral Arms,
  * the Galactic Bar/Bulge, and the Far-Side Outer Rim (up to ~78,000 ly from Earth!)
@@ -324,6 +336,9 @@ export function generateMilkyWaySectorStars(count = 600): CelestialBody[] {
       posLy: [Number(eq[0].toFixed(2)), Number(eq[1].toFixed(2)), Number(eq[2].toFixed(2))],
       distLy: Number(distLy.toFixed(1)),
       spect: sp.spect,
+      massSolar: estimateStellarMassSolar(sp.spect, sp.ci),
+      massKg: estimateStellarMassSolar(sp.spect, sp.ci) * 1.98847e30,
+      massSource: 'spectral-estimate',
       mag: isBeacon ? 2.8 : 4.6 + rand() * 1.8,
       ci: sp.ci,
       color: bvToHexColor(sp.ci),

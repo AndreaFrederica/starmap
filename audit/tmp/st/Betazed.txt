@@ -1,0 +1,21 @@
+{{multiple}}
+{{sidebar planet
+| name           = Betazed
+| orbital        = Betazed remastered.jpg
+| surface        = Betazed surface.jpg
+| type           = [[Planet]]
+| class          = [[Class M|M]]
+| species        = [[Betazoid]]
+| satellites     = Three [[moon]]s
+| location       = [[Beta Zeta]] [[star system|system]]<br>[[Betazoid space]]<br>[[Kiley Local]] [[sector]]<br/>[[Alpha Quadrant]]
+| affiliation    = [[Betazed government]]<br>{{Federation}}
+| status         = Habitable
+| datestatus     = 3196
+| diameter       = 12,296 [[kilometer]]s
+}}
+
+'''Betazed''' was an [[inhabited planets|inhabited]] [[Class M]] [[planet]] in the [[Beta Zeta]] [[star system|system]], [[Kiley Local]] [[sector]], [[Alpha Quadrant]]. This world was in [[Betazoid space]]. ({{SNW|Strange New Worlds}})
+
+This was the [[homeworld]] of the [[Betazoid]]s, a [[warp-capable]] [[humanoid]] [[civilization]]. Multiple Betazoids were known to have served in [[Starfleet]]. The planet was run under the supervision of the [[Betazed government]]. ({{TNG|Manhunt}})
+
+Betazed was a [[Federation]] [[Federation members|member]] as of the mid-to-late [[23rd century]]. ({{TNG|First Contact}}) Following [[the Burn]] in the [[31st century]], Betazed left the Federation and became an isolationist power, sequestering itself and several other worlds behind a [[psionic wall]]. They eventually agreed to rejoin the Federation in [[3196]], on the condition that their world would become the new Federation [[capital planet|capital]]. ({{SA|Beta Test}})

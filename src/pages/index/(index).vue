@@ -598,17 +598,17 @@
             <!-- Departure Parking Orbit Parameters -->
             <div class="param-title-row q-mt-sm">
               <span>出发轨道近心点</span>
-              <strong>{{ originOrbitAltKm.toLocaleString() }} km · e={{ originOrbitEcc.toFixed(2) }}</strong>
+              <strong>{{ formatDistanceLy(departureParkingAltitude / LY_IN_KM) }} · e={{ originOrbitEcc.toFixed(2) }}</strong>
             </div>
             <q-slider
-              v-model="originOrbitAltKm"
-              :min="150"
-              :max="36000"
-              :step="50"
+              v-model="departureParkingAltitude"
+              :min="departureParkingScale ? 0.001 : 150"
+              :max="departureParkingScale ? departureParkingScale * 1.4 : 36000"
+              :step="departureParkingScale ? 0.001 : 50"
               color="cyan-7"
               dense
             />
-            <div class="nbody-quick-row q-mb-xs">
+            <div v-if="!departureParkingScale" class="nbody-quick-row q-mb-xs">
               <button
                 class="nbody-preset"
                 :class="{ active: originOrbitEcc < 0.05 && originOrbitAltKm <= 400 }"
@@ -707,16 +707,16 @@
               </button>
             </div>
 
-            <template v-if="targetCaptureMode !== 'flyby' && targetCaptureMode !== 'auto'">
+            <template v-if="targetCaptureMode !== 'flyby' && (targetCaptureMode !== 'auto' || arrivalParkingScale)">
               <div class="param-title-row q-mt-xs">
                 <span>目标近心点高度</span>
-                <strong>{{ targetOrbitAltKm.toLocaleString() }} km</strong>
+                <strong>{{ formatDistanceLy(arrivalParkingAltitude / LY_IN_KM) }}</strong>
               </div>
               <q-slider
-                v-model="targetOrbitAltKm"
-                :min="100"
-                :max="50000"
-                :step="100"
+                v-model="arrivalParkingAltitude"
+                :min="arrivalParkingScale ? 0.001 : 100"
+                :max="arrivalParkingScale ? arrivalParkingScale * 1.4 : 50000"
+                :step="arrivalParkingScale ? 0.001 : 100"
                 color="indigo-6"
                 dense
               />
@@ -1199,7 +1199,7 @@
       <div v-if="selectedBody.note" class="insp-note">{{ selectedBody.note }}</div>
       <div v-if="selectedMultipleSystem" class="q-mt-sm">
         <div class="text-caption">{{ selectedMultipleSystem.name }} · HYG 星表位置</div>
-        <div class="insp-btns">
+        <div class="insp-btns insp-btns--fiction">
           <button type="button" class="btn-outline map-btn-compact" @click="mapRef?.flyToMultipleStars(selectedMultipleSystem.members)">聚焦整个系统</button>
           <button v-for="member in selectedMultipleSystem.members" :key="member.id" type="button" class="btn-outline map-btn-compact"
             :disabled="member.id === selectedBody.id" @click="openSearchPlace(member)">{{ member.zh }}</button>
@@ -1207,22 +1207,43 @@
       </div>
       <div v-if="selectedBody.fiction || selectedFictionReferences.length || relatedFictionBodies.length" class="q-mt-sm">
         <div v-if="selectedBody.fiction" class="text-caption">
-          《{{ selectedBody.fiction.work }}》 · {{ selectedBody.fiction.kind === 'system' ? '示意坐标' : '示意轨道' }}
+          《{{ selectedBody.fiction.work }}》
           · <a :href="selectedBody.fiction.source" target="_blank" rel="noopener noreferrer">作品资料</a>
         </div>
-        <div v-for="entry in selectedFictionReferences" :key="entry.id" class="q-mb-sm text-caption">
+        <div v-for="entry in selectedBody.fictionParameters" :key="entry.parameter" class="text-caption">
+          <strong>{{ entry.parameter }}</strong> · {{ fictionParameterLabels[entry.level] }} · {{ entry.detail }}
+          <a :href="entry.source" target="_blank" rel="noopener noreferrer">参数来源</a>
+        </div>
+        <div v-if="selectedBody.fiction" class="text-caption">
+          {{ selectedBody.fiction.kind === 'system' ? '银河坐标按星图示意。' : '未标注来源的轨道与物理参数按星图模型近似。' }}
+        </div>
+        <div v-for="entry in visibleFictionReferences" :key="entry.id" class="q-mb-sm text-caption">
           <strong>{{ entry.zh }}</strong> · 《{{ entry.work }}》
           · <a :href="entry.source" target="_blank" rel="noopener noreferrer">设定来源</a>
           <div>{{ entry.note }}</div>
         </div>
-        <div v-if="relatedFictionBodies.length" class="insp-btns">
-          <button v-for="body in relatedFictionBodies" :key="body.id" type="button" class="btn-outline map-btn-compact"
+        <button v-if="selectedFictionReferences.length > 2" type="button" class="insp-list-toggle" @click="showAllFictionRefs = !showAllFictionRefs">
+          {{ showAllFictionRefs ? '收起设定条目' : `展开其余 ${selectedFictionReferences.length - 2} 条设定` }}
+        </button>
+        <div v-if="relatedFictionBodies.length" class="insp-btns insp-btns--fiction">
+          <button v-for="body in visibleRelatedBodies" :key="body.id" type="button" class="btn-outline map-btn-compact"
             @click="openSearchPlace(body)">{{ body.zh }}</button>
         </div>
+        <button v-if="relatedFictionBodies.length > 6" type="button" class="insp-list-toggle" @click="showAllRelatedBodies = !showAllRelatedBodies">
+          {{ showAllRelatedBodies ? '收起关联天体' : `展开其余 ${relatedFictionBodies.length - 6} 个关联天体` }}
+        </button>
       </div>
       <div class="insp-tags">
         <span>{{ selectedBody.messier?.type ?? categoryLabel(selectedBody.category) }}</span>
         <span>{{ bodyLocation(selectedBody) }}</span>
+        <template v-if="selectedBody.fiction">
+          <span v-if="selectedBody.orbit?.radiusKm || selectedBody.radiusKm">半径 {{ formatDistanceLy((selectedBody.orbit?.radiusKm ?? selectedBody.radiusKm ?? 0) / LY_IN_KM) }}</span>
+          <span v-if="selectedBody.orbit">
+            {{ selectedBody.orbit.fixed ? '距母体中心' : '轨道半长轴' }} {{ formatDistanceLy(selectedBody.orbit.aAU * AU_IN_LY) }}
+          </span>
+        </template>
+        <span v-if="bodyMassLabel(selectedBody)">{{ bodyMassLabel(selectedBody) }}</span>
+        <span v-if="selectedBody.massSource">{{ bodyMassSourceLabel(selectedBody.massSource) }}</span>
         <span v-if="selectedBody.spect">{{ selectedBody.spect }}</span>
         <span v-if="selectedBody.mag !== undefined">星等 {{ selectedBody.mag.toFixed(2) }}</span>
       </div>
@@ -1513,6 +1534,7 @@ import { MULTIPLE_STAR_NAMES } from '@/data/multipleStars';
 import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
 import { NEW_MESSIER_BODIES, withMessierMetadata } from '@/data/messier';
 import { loadGalaxyCatalog } from '@/data/galaxies';
+import { estimateStellarMassSolar } from '@/data/stellarParameters';
 import { C_KM_S, computeShipDeltaVKmS, HAIL_MARY_CONSTANT_ACCEL, RELATIVITY_DEMO_SHIP, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
 import {
@@ -2158,6 +2180,18 @@ const relatedFictionBodies = computed(() => {
     world.orbit?.parentId === body.id && (world.fiction || bodyCatalog.value.fictionByBody.has(world.id)),
   )];
 });
+const showAllFictionRefs = ref(false);
+const showAllRelatedBodies = ref(false);
+const visibleFictionReferences = computed(() =>
+  showAllFictionRefs.value ? selectedFictionReferences.value : selectedFictionReferences.value.slice(0, 2),
+);
+const visibleRelatedBodies = computed(() =>
+  showAllRelatedBodies.value ? relatedFictionBodies.value : relatedFictionBodies.value.slice(0, 6),
+);
+watch(() => selectedBody.value?.id, () => {
+  showAllFictionRefs.value = false;
+  showAllRelatedBodies.value = false;
+});
 
 const selectedShip = computed<ShipSpec>({
   get: () => SHIP_ROSTER.find((s) => s.id === selectedShipId.value) ?? SHIP_ROSTER[0]!,
@@ -2405,16 +2439,33 @@ watch(
 );
 
 const hohmannWindowOpen = ref(false);
+const departureParkingScale = computed(() => originBody.value?.fiction?.work === '星际拓荒' ? originBody.value.orbit?.parkingAltKm : undefined);
+const arrivalParkingScale = computed(() => destBody.value?.fiction?.work === '星际拓荒' ? destBody.value.orbit?.parkingAltKm : undefined);
+
+function parkingAltitudeForScale(altitude: number, compactDefault?: number) {
+  if (compactDefault) return altitude <= compactDefault * 1.4 ? altitude : compactDefault;
+  return altitude;
+}
+
+const departureParkingAltitude = computed({
+  get: () => parkingAltitudeForScale(originOrbitAltKm.value, departureParkingScale.value),
+  set: (value: number) => { originOrbitAltKm.value = value; },
+});
+const arrivalParkingAltitude = computed({
+  get: () => parkingAltitudeForScale(targetOrbitAltKm.value, arrivalParkingScale.value),
+  set: (value: number) => { targetOrbitAltKm.value = value; },
+});
+
 const transferOptions = computed(() => ({
   ...waypointFuelOptions.value,
   includeGravityWells: includeGravityWells.value,
   enableGravityAssist: enableGravityAssist.value,
   hohmannSpeedFactor: hohmannSpeedFactor.value,
-  originOrbitAltKm: originOrbitAltKm.value,
+  originOrbitAltKm: departureParkingAltitude.value,
   originOrbitEcc: originOrbitEcc.value,
   originBurnAnomalyDeg: originBurnAnomalyDeg.value,
   targetCaptureMode: targetCaptureMode.value,
-  targetOrbitAltKm: targetOrbitAltKm.value,
+  targetOrbitAltKm: arrivalParkingAltitude.value,
   targetOrbitEcc: targetOrbitEcc.value,
   ...(parkingOrientations.departure.manual && { departureOrientation: [...parkingOrientations.departure.angles] as ParkingOrientation }),
   ...(parkingOrientations.arrival.manual && { arrivalOrientation: [...parkingOrientations.arrival.angles] as ParkingOrientation }),
@@ -2716,7 +2767,7 @@ function buildShareUrl(): string {
       if (orientation.manual) params.set(side === 'departure' ? 'oplane' : 'tplane', orientation.angles.join(','));
     }
     if (targetCaptureMode.value !== 'auto') params.set('cap', targetCaptureMode.value);
-    if (targetCaptureMode.value !== 'auto' && targetCaptureMode.value !== 'flyby') {
+    if (targetCaptureMode.value !== 'flyby' && (targetCaptureMode.value !== 'auto' || arrivalParkingScale.value)) {
       params.set('talt', String(targetOrbitAltKm.value));
     }
     if (targetCaptureMode.value === 'elliptical') {
@@ -2808,7 +2859,7 @@ function applyRouteFromUrl(query?: string): boolean {
     hohmannSpeedFactor.value = spd;
   }
   const oalt = Number(params.get('oalt'));
-  if (Number.isFinite(oalt) && oalt >= 150 && oalt <= 36000) originOrbitAltKm.value = oalt;
+  if (Number.isFinite(oalt) && oalt >= (departureParkingScale.value ? 0.001 : 150) && oalt <= 36000) originOrbitAltKm.value = oalt;
   const oecc = Number(params.get('oecc'));
   if (Number.isFinite(oecc) && oecc >= 0 && oecc <= 0.85) originOrbitEcc.value = oecc;
   const onu = Number(params.get('onu'));
@@ -2828,7 +2879,7 @@ function applyRouteFromUrl(query?: string): boolean {
     targetCaptureMode.value = cap;
   }
   const talt = Number(params.get('talt'));
-  if (Number.isFinite(talt) && talt >= 100 && talt <= 50000) targetOrbitAltKm.value = talt;
+  if (Number.isFinite(talt) && talt >= (arrivalParkingScale.value ? 0.001 : 100) && talt <= 50000) targetOrbitAltKm.value = talt;
   const tecc = Number(params.get('tecc'));
   if (Number.isFinite(tecc) && tecc >= 0.05 && tecc <= 0.95) targetOrbitEcc.value = tecc;
 
@@ -3415,6 +3466,28 @@ function categoryLabel(cat: BodyCategory): string {
   return map[cat] ?? cat;
 }
 
+function bodyMassLabel(body: CelestialBody): string {
+  if (body.massKg === undefined || body.massKg <= 0) return '';
+  if (body.category === 'solar_star' || body.category === 'nearby_star' ||
+      body.category === 'bright_star' || body.category === 'exoplanet_host') {
+    return `质量 ${(body.massSolar ?? body.massKg / 1.98847e30).toPrecision(3)} M☉`;
+  }
+  const earthMasses = body.massKg / 5.9722e24;
+  if (earthMasses >= 0.01) return `质量 ${Number(earthMasses.toPrecision(3))} M⊕`;
+  if (body.massKg >= 1e12) return `质量 ${formatMassTons(body.massKg / 1000)}`;
+  return `质量 ${new Intl.NumberFormat('zh-CN', { maximumSignificantDigits: 3 }).format(body.massKg)} kg`;
+}
+
+const fictionParameterLabels = { official: '官方设定', game: '游戏数据', community: '第三方考据', estimate: '推算' };
+
+function bodyMassSourceLabel(source: NonNullable<CelestialBody['massSource']>): string {
+  if (source === 'orbital-derived') return '质量·轨道反推';
+  if (source === 'game-catalog') return '质量·KSP 设定数据';
+  if (source === 'spectral-estimate') return '质量·光谱估算';
+  if (source === 'fictional-parameter') return '质量·设定参数';
+  return '质量·星表数据';
+}
+
 function resetSavedSettings() {
   starMapStore.resetAll();
   setTimeout(() => mapRef.value?.focusCameraOnRoute(), 80);
@@ -3490,6 +3563,7 @@ onMounted(async () => {
       for (let i = 0; i < tuples.length; i++) {
         const t = tuples[i]!;
         if (t[0] === 0) continue; // Sun is in solarBodies
+        const massSolar = estimateStellarMassSolar(t[5], t[11]);
         realHyg.push({
           id: `hyg-${t[0]}`,
           name: t[1],
@@ -3499,6 +3573,9 @@ onMounted(async () => {
           note: t[3] || undefined,
           con: t[4] || undefined,
           spect: t[5] || undefined,
+          massSolar,
+          massKg: massSolar * 1.98847e30,
+          massSource: 'spectral-estimate',
           posLy: [t[6], t[7], t[8]],
           velKmS: [t[12], t[13], t[14]],
           distLy: t[9],
@@ -3511,6 +3588,7 @@ onMounted(async () => {
     } else {
       for (const s of json.stars as HygStarRaw[]) {
         if (s.id === 'hyg-0') continue;
+        const massSolar = estimateStellarMassSolar(s.spect, s.ci);
         realHyg.push({
           id: s.id,
           name: s.name,
@@ -3522,6 +3600,9 @@ onMounted(async () => {
           distLy: s.dist,
           mag: s.mag,
           spect: s.spect,
+          massSolar,
+          massKg: massSolar * 1.98847e30,
+          massSource: 'spectral-estimate',
           ci: s.ci,
           color: bvToHexColor(s.ci),
           con: s.con,
@@ -5049,6 +5130,9 @@ watch(
   right: 16px;
   bottom: 16px;
   width: 296px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 32;
   padding: 14px;
   background: #ffffff;
@@ -5350,6 +5434,42 @@ watch(
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   margin-top: 10px;
+}
+
+// Long fictional body names need wider chips than the 3-column default.
+.insp-btns--fiction {
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  .map-btn-compact {
+    min-width: 0;
+    height: auto;
+    min-height: 30px;
+    padding: 7px 6px;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+}
+
+.insp-list-toggle {
+  display: block;
+  width: 100%;
+  margin: 6px 0 2px;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: #1677ff;
+  font-size: 12px;
+  text-align: center;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 .insp-quick-actions {

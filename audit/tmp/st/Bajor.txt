@@ -1,0 +1,22 @@
+{{multiple}}
+{{sidebar planet
+| name           = Bajor
+| orbital        = Bajor.jpg
+| surface        = Dahkur, 2375.jpg
+| type           = [[Planet]]
+| class          = [[Class M|M]]
+| satellites     = [[Derna]]<br>[[Jeraddo]]<br>[[Bajor's moons 001|Three additional moons]]
+| species        = [[Bajoran]]
+| location       = [[Bajoran system|Bajoran]] [[star system|system]]<br>[[Bajoran space]]<br>[[Bajor sector|Bajor]] [[sector]]<br>[[Alpha Quadrant]]
+| affiliation    = [[Bajoran Republic]]<br>[[United Federation of Planets]]
+| status         = Habitable
+| datestatus     = 3196
+}}
+
+{{aquote|'Nice'? That hardly describes it at all. There are parts of the [[Eastern Province]] that are like [[Eden]] itself &ndash; lush green [[valley]]s covered in [[wildflower]]s that seem to spring up overnight, hundreds of small, crystal clear [[pond]]s interconnected by [[waterfall]]s.|Benjamin Sisko|2374|Favor the Bold}}
+
+'''Bajor''' was an [[inhabited planets|inhabited]] [[planet]], the [[Eleventh planets|eleventh]] of the [[Bajoran system]]. Found inside [[Bajoran space]], this system was in the [[Bajor sector]] of [[Alpha Quadrant]]. Bajor was the largest planet in the system and had five [[moon]]s, including [[Derna]] and [[Jeraddo]]. The planet was the [[homeworld]] of the [[Bajoran]]s, a [[warp-capable]] [[humanoid]] [[species]]. After [[decade]]s of [[Cardassian]] rule, the planet regained its independence under the [[Bajoran Republic]] and became affiliated with the [[United Federation of Planets]] in [[2369]], with the intention of joining. Their membership eventually came to pass by the year [[3191]]. ({{DIS|Lagrange Point}})
+
+In the [[3190s]], this planet's system was located in or near to the [[Venari Ral Zone]]. ({{SA|300th Night|Rubincon}})
+
+{{bginfo|The fact that Bajor was the largest planet in the Bajoran system comes from {{DS9|The Nagus}}.}}

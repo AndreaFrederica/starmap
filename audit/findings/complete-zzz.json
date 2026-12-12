@@ -1,0 +1,38 @@
+{
+  "work": "绝区零",
+  "additions": [
+    {
+      "system_id": "new-eridu-system-zzz",
+      "suggested_id": "new-eridu-home-planet",
+      "name": "Unnamed planet hosting New Eridu",
+      "zh": "新艾利都所在行星（未命名）",
+      "type": "planet",
+      "parent_id": "new-eridu-system-zzz",
+      "radius_km": 6371,
+      "a_au": 1.1,
+      "e": 0.02,
+      "i_deg": 2,
+      "period_days": 421.393,
+      "basis": "estimate（作品只交代新艾利都是“灾变后最后幸存的city”、Hollows 吞掉了“a majority of the planet”，从不给行星名、恒星名、半径、轨道或周期；半径取地球值 6371 km（与目录既有 new-eridu-world-zzz 及“人类城市”所需重力环境一致），a=1.1 AU、e=0.02、i=2° 均为星图示意值，周期 421.393 d 由 a 与目录合成锚点的 1 M☉ 按开普勒第三定律求得：365.256898×1.1^1.5=421.393，与 a 自洽）",
+      "source_url": "https://zenless-zone-zero.fandom.com/wiki/New_Eridu",
+      "source_locator": "InfoBox: |type = City；导言：“New Eridu ... is the main setting of Zenless Zone Zero, and the last surviving city after contemporary civilization was destroyed by the Hollows”；全页无行星名、恒星名、轨道、半径。行星层级表述另见 https://en.wikipedia.org/wiki/Zenless_Zone_Zero §Setting and characters：“Large supernatural disaster zones, known as Hollows, have enveloped a majority of the planet and created alternate dimensions within the consumed space”（planet 始终未命名）",
+      "note": "新艾利都是一座城市，坐落在同一颗未命名行星上；该行星与目录既有 new-eridu-world-zzz（0.75 AU、6371 km 的“新艾利都所在世界”占位）是同一个天体，合并时只保留一条（建议保留本条 1.1 AU 的物理参数，把 world 节点降为城市/设定标记）。半径：audit 生成的占位为 3400 km（火星大小，按地球密度为 0.152 M⊕、表面重力 0.53 g），本条改取 6371 km，因为同一 world 节点与“人类最后一座城市”都指向地球级天体（1 M⊕、1 g）；两种取值都属于 estimate。行星的母恒星是星图的合成 1 M☉ 锚点（作品未命名任何恒星，恒星目录中无对应条目），故周期按 1 M☉ 解。作品未给该行星任何卫星、环或自转周期，故不建卫星/环条目。"
+    }
+  ],
+  "resolutions": [
+    {
+      "system_id": "new-eridu-system-zzz",
+      "body_id": "new-eridu-world-zzz",
+      "field": "identity",
+      "current": "planet; parent=new-eridu-system-zzz; system=new-eridu-system-zzz",
+      "proposed": "planet（未命名的“新艾利都所在世界”），parent=new-eridu-system-zzz —— 该 parent 只是星图的虚构锚点（作品没有命名任何恒星，也没有可对上的恒星目录条目）；同一颗行星的物理参数另由新增的 new-eridu-home-planet 承载，两者应合并为一条、不得重复计数",
+      "unit": "",
+      "status": "estimated",
+      "evidence_level": "estimate",
+      "source_url": "https://zenless-zone-zero.fandom.com/wiki/New_Eridu",
+      "source_locator": "InfoBox: |type = City（不是恒星系）；导言：“New Eridu ... is the main setting of Zenless Zone Zero, and the last surviving city after contemporary civilization was destroyed by the Hollows”；同页 §Locations 只有 City Quarters（Janus/Throne/Pluto/Minerva/Faunus/Vulcan/Ceres）与 Outer Ring，无任何天文层级；行星层级仅见于 https://en.wikipedia.org/wiki/Zenless_Zone_Zero §Setting and characters：“Hollows ... have enveloped a majority of the planet”",
+      "reasoning": "“类型＝行星”这一半是对的：新艾利都是城市，城市在行星表面，作品把受灾范围写成“a majority of the planet”，中文侧同样只说“世界/地表”，从未命名该行星或它的恒星。不能升到 confirmed 的原因是所有可核查字段都缺来源：恒星身份（目录里 new-eridu-system-zzz 是 1 M☉/696,340 km 的合成锚点，作品无星名）、0.75 AU 轨道、6371 km 半径、237.241 d 周期全是星图生成值。也谈不上 corrected——没有可替换的行星名或星名，任何“改名”都会是二次发明。故定稿 estimated：保留 planet 类型与 parent，但显式标注 parent 为虚构锚点，并把物理参数交给 new-eridu-home-planet，避免“城市＝恒星系、城市＝行星”的双重抬升。",
+      "confidence": 0.88
+    }
+  ]
+}

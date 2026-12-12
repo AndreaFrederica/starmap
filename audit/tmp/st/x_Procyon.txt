@@ -1,0 +1,17 @@
+{{multiple}}
+{{sidebar star
+| name        = Procyon
+| aka         = Andoria, Alpha Canis Minoris A, Procyon A
+| image       = Spaceflight Chronology starchart 1.jpg
+| caption     = The location of Procyon on a star chart
+| class       = [[F-type star|F-type]] subgiant
+| affiliation = [[Andorian Empire]]<br>{{Federation}}
+| status      = Intact
+| datestatus  = 3196
+| satellites  = {{Unbulleted list|[[Procyon B]]|[[Andorian gas giant]] {{Small|([[moon]] [[Andoria]])}}|[[Procyon V]]<br>and at least three other [[planet]]s
+| location    = [[Andorian system]]<br>[[Andorian space]]<br>[[Andorian sector]]<br>[[Beta Quadrant]]<br>~11 [[light year]]s from [[Sol]]}}
+}}
+
+'''Procyon''', also known as '''Procyon A''', '''Andoria''' or '''Alpha Canis Minoris A''', was the [[F-type star|F-type]] subgiant [[star|primary]] of the [[Andorian system]] 
+
+It was one of two stars in a [[binary star system|binary]] [[star system]]; its companion was the [[white dwarf]] [[Procyon B]] (otherwise known as '''Alpha Canis Minoris B''').

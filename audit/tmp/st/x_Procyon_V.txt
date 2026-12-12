@@ -1,0 +1,15 @@
+{{multiple}}
+{{sidebar planet
+| name            = Procyon V
+| type            = [[Planet]]
+| location        = [[Andorian system]]<br>[[Andorian space]]<br>[[Andorian sector]]<br>[[Beta Quadrant]]<br>~11 [[light year]]s from [[Sol]]
+| status          = Intact
+| datestatus      = 3190
+| affiliation = [[Andorian Empire]]<br>[[Coalition of Planets]]<br>[[United Federation of Planets]]<br>[[Emerald Chain]] {{small|''([[3189]])''}}
+}}
+
+'''Procyon V''' was the [[fifth planets|fifth]] [[planet]] in the [[Andorian system]]. Found within [[Andorian space]] in the [[Andorian sector]], this [[Beta Quadrant]] world was approximately 11 [[light year]]s from [[Sol]].
+
+''In a [[alternate timeline|possible future]], the historic [[Battle of Procyon V]] was fought at this location in the [[26th century]], between the [[United Federation of Planets]] and the [[Sphere-Builder]]s, wherein the forces of the Federation were successful in driving the Builders back into their transdimensional realm.'' ({{ENT|Azati Prime}})
+
+When the [[Venari Ral]] laid [[Omega-47 mine]]s around the core of [[Federation space]] in [[3196]], this planet was within the enclosed region. ({{SA|300th Night|Rubincon}})

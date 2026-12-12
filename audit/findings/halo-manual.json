@@ -1,0 +1,120 @@
+{
+  "works": [
+    {
+      "work": "光环",
+      "findings": [
+        {
+          "system_id": "epsilon-eridani-halo",
+          "body_id": "tribute-halo",
+          "field": "parent",
+          "current": "Tribute 0.75 AU（在 Reach 1.058 AU 内侧），但目录称其为第 3 行星、Reach 为第 2 行星",
+          "proposed": "Tribute 应在 Reach 外侧（a > 1.058 AU）；建议 Reach ≈1.06 AU、Tribute ≈1.6 AU",
+          "unit": "AU",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://www.halopedia.org/api.php?action=parse&page=Reach&format=json&prop=wikitext&section=0",
+          "source_locator": "行星信息框 position=Second planet；正文 second closest to the star",
+          "reasoning": "Reach 是第 2 行星、Tribute 是第 3 行星；代码把 Tribute 放在 Reach 内侧，行星次序与“第 3”矛盾。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "epsilon-eridani-halo",
+          "body_id": "reach-halo",
+          "field": "period",
+          "current": "1.201 年（390 个 27 小时当地日 = 438.75 标准日）",
+          "proposed": "保留 1.201 年，并在数据中注明“按当地日解释”；若按 390 标准日则为 1.068 年",
+          "unit": "yr",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://www.halopedia.org/api.php?action=parse&page=Reach&format=json&prop=wikitext&section=0",
+          "source_locator": "行星信息框 daylength=27 hours、yearlength=390 days",
+          "reasoning": "“390 天”未说明是当地日还是标准日：按 27 小时当地日换算为 1.201 年（代码采用），按标准日则为 1.068 年。两种读法都自洽，不能单方面判错；建议保留代码值并加注释。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "epsilon-eridani-halo",
+          "body_id": "reach-halo",
+          "field": "membership",
+          "current": "Reach + 卫星 Turul、Csodaszarvas",
+          "proposed": "保持（confirmed）；两颗卫星绕 Reach",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://www.halopedia.org/api.php?action=parse&page=Reach&format=json&prop=wikitext&section=0",
+          "source_locator": "行星信息框 moon(s)=Two; Csodaszarvas, Turul",
+          "reasoning": "卫星数量与名称一致；直径 15273 km、重力 1.08 G 也与代码校准值一致。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "epsilon-indi-halo",
+          "body_id": "harvest-halo",
+          "field": "membership",
+          "current": "Epsilon Indi 系统仅有 Harvest 一颗行星",
+          "proposed": "补 4 颗近轨行星（Epsilon Indi I–V 中除 Harvest 外的成员）；Harvest 的行星序号待定",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://www.halopedia.org/api.php?action=parse&page=Epsilon_Indi_system&format=json&prop=wikitext&section=0",
+          "source_locator": "首段：five planets in close orbit；Harvest 为其中之一（引 Contact Harvest ch.5）",
+          "reasoning": "《Contact Harvest》第 5 章确认五颗近轨行星，目录 1/5；缺 4 颗。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "urs-system-halo",
+          "body_id": "urs-system-halo",
+          "field": "star_component",
+          "current": "单恒星（G 型）",
+          "proposed": "三合星：Urs + Fied + Joori；Sanghelios 绕主星 Urs（或系统质心，需按作品星图确定）",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://www.halopedia.org/Urs_system",
+          "source_locator": "首段：trinary star system；primary star Urs，orbiting stars Fied、Joori",
+          "reasoning": "Urs–Fied–Joori 是三星系统，代码用一个恒星点；恒星定位与 Sanghelios 的轨道参考点都不对。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "sigma-octanus-halo",
+          "body_id": "sigma-octanus-iv-halo",
+          "field": "star_component",
+          "current": "单恒星（代码注释却称“双星系统”）",
+          "proposed": "按《The Fall of Reach》的双星设定补第二分量；具体分量/质心待查",
+          "unit": "",
+          "status": "unresolved",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Sigma_Octanus_system",
+          "source_locator": "系统页（本次未取得行星/恒星字段）",
+          "reasoning": "代码自身注释与单恒星数据矛盾；需回查小说第 23 章后再改，不能仅凭注释建第二恒星。",
+          "confidence": "medium"
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "epsilon-indi-halo",
+          "suggested_id": "epsilon-indi-halo-unnamed-planet-1",
+          "name": "Epsilon Indi Unnamed Planet 1",
+          "type": "planet",
+          "parent_id": "epsilon-indi-halo",
+          "params": "近轨岩质行星，半径 3400 km、示意轨道 0.1–0.6 AU（estimate）",
+          "source_url": "https://www.halopedia.org/api.php?action=parse&page=Epsilon_Indi_system&format=json&prop=wikitext&section=0",
+          "source_locator": "five planets in close orbit",
+          "note": "共 4 颗；Harvest 的序号未定，建议先补 4 个占位成员并保留 Harvest 现有 ID。"
+        },
+        {
+          "system_id": "epsilon-eridani-halo",
+          "suggested_id": "epsilon-eridani-halo-unnamed-planet-1",
+          "name": "Epsilon Eridani Unnamed Planet 1",
+          "type": "planet",
+          "parent_id": "epsilon-eridani-halo",
+          "params": "第 1 行星，半径/轨道未知（estimate）",
+          "source_url": "https://www.halopedia.org/api.php?action=parse&page=Reach&format=json&prop=wikitext&section=0",
+          "source_locator": "Reach = Second planet",
+          "note": "Reach 为第 2 行星，说明第 1 行星存在但无名称；补 1 个占位。"
+        }
+      ],
+      "conflicts": [],
+      "inaccessible": [],
+      "coverage": "本人核验：Epsilon Eridani（Reach）、Epsilon Indi、Urs。Hestia/Sigma Octanus/Tau Ceti 由并行核验补充。"
+    }
+  ]
+}

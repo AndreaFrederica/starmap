@@ -1,0 +1,905 @@
+{
+  "works": [
+    {
+      "work": "奥特曼",
+      "findings": [
+        {
+          "system_id": "m78-ultra-system",
+          "body_id": "land-of-light",
+          "field": "system.sky[2] (distanceLy)",
+          "current": 1604,
+          "proposed": 1350,
+          "unit": "ly",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://en.wikipedia.org/wiki/Messier_78",
+          "source_locator": "Observation data table: Distance 1,350 ly (415 pc), RA 05h 46m 46.7s, Dec +00° 00′ 50″",
+          "reasoning": "The code's anchor [86.8°, 0.17°, 1604 ly] matches the older ~1,600 ly figure still common in popular sources, but the cited distance is 1,350 ly; Dec is also ~0.16° north of the catalog value. The nebula is in Orion, so a 1,604 ly anchor is ~19% too far.",
+          "confidence": 0.8
+        },
+        {
+          "system_id": "m78-ultra-system",
+          "body_id": null,
+          "field": "host object type",
+          "current": "invented star 'Nebula M78 Ultra Star' placed at the centre of M78",
+          "proposed": "M78 = NGC 2068 reflection nebula (radius ~5 ly), illuminated by HD 38563 A/B; no central star. Keep the Land of Light as a clearly labelled fictional anchor, not a stellar system.",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://en.wikipedia.org/wiki/Messier_78",
+          "source_locator": "Lead: 'a reflection nebula ... illuminated by two B-type stars, HD 38563 A and HD 38563 B'; Physical characteristics: Radius 5 ly",
+          "reasoning": "Ultra lore does put the Land of Light 'in Nebula M78', so using M78 as a sky anchor is defensible. What is not supported is inventing a star at the nebula's centre and then giving the world a Keplerian 0.75 AU orbit about it: M78 is a star-forming cloud, not a star, and its real illuminators are a B-star pair. The code should store the anchor as a nebula and mark the system as fictional.",
+          "confidence": 0.85
+        },
+        {
+          "system_id": "m78-ultra-system",
+          "body_id": "land-of-light",
+          "field": "radiusKm",
+          "current": 24942,
+          "proposed": 24942,
+          "unit": "km",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://ultra.fandom.com/wiki/Land_of_Light",
+          "source_locator": "Lead: 'is 60 times the size of Earth'; Overview: 'The planet itself is sixty times the mass of Earth'",
+          "reasoning": "The code derives radius 24,942 km (= 6371 × cbrt(60)) from the '60× mass' sentence. The same page also says '60 times the size', which read literally would mean a radius of ~382,000 km. The wiki is self-contradictory, so the value is a choice, not a datum; at 60 Earth masses and Earth density the surface gravity would be ~3.9 g, which is not discussed. Flag the ambiguity rather than presenting 24,942 km as sourced.",
+          "confidence": 0.7
+        },
+        {
+          "system_id": "m78-ultra-system",
+          "body_id": "land-of-light",
+          "field": "orbit.aAU",
+          "current": 0.75,
+          "proposed": null,
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://ultra.fandom.com/wiki/Land_of_Light",
+          "source_locator": "Overview / History: no distance from M78's stars is given; the planet has an artificial sun (Plasma Spark)",
+          "reasoning": "0.75 AU is the catalog's default for a lone world, not an Ultra datum. The Land of Light is lit by the artificial Plasma Spark after its original sun died, so a habitable-zone orbit about a real M78 star is doubly unsupported. Keep as a display default and label it.",
+          "confidence": 0.85
+        },
+        {
+          "system_id": "l77-ultra-system",
+          "body_id": "l77-ultra-world",
+          "field": "system.sky (RA, Dec, distance)",
+          "current": "[153°, 14°, 530 ly]",
+          "proposed": "[null, null, null] (only 'Leo Constellation' is attested)",
+          "unit": "deg, deg, ly",
+          "status": "unresolved",
+          "evidence_level": "community",
+          "source_url": "https://ultra.fandom.com/wiki/Planet_L77",
+          "source_locator": "Infobox: Greater Location = Leo Constellation; lead: 'a planet in the Leo Constellation'",
+          "reasoning": "The page places L77 in Leo and says it was destroyed, but gives no star, distance, or coordinates. The code's 530 ly and specific RA/Dec are therefore invented; Leo spans ~40° so the direction is only loosely consistent with the constellation. If a placeholder is kept it should be marked as a direction within Leo, not a 530 ly distance.",
+          "confidence": 0.85
+        },
+        {
+          "system_id": "u40-ultra-system",
+          "body_id": "u40-ultra-world",
+          "field": "system.sky (RA, Dec, distance)",
+          "current": "hash-derived fictional sky, 50–1250 ly",
+          "proposed": "unknown; wiki says 'Milky Way Galaxy' (and separately an impossible 'two million light years')",
+          "unit": "deg, deg, ly",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://ultra.fandom.com/wiki/Planet_U40",
+          "source_locator": "Infobox: Greater Location = Milky Way Galaxy; Trivia: 'Although stated to be in the Milky Way galaxy ... U40 is stated to be two million light years away'",
+          "reasoning": "The code silently gives U40 a random position in the 50–1250 ly shell while the note says nothing about coordinates. The wiki itself is contradictory (Milky Way vs 2 million ly), so any single position is unsupported; at minimum the note must say the position is fictional.",
+          "confidence": 0.8
+        },
+        {
+          "system_id": "o50-ultra-system",
+          "body_id": "o50-ultra-world",
+          "field": "system.sky (RA, Dec, distance)",
+          "current": "hash-derived fictional sky, 50–1250 ly",
+          "proposed": "unknown",
+          "unit": "deg, deg, ly",
+          "status": "unresolved",
+          "evidence_level": "community",
+          "source_url": "https://ultra.fandom.com/wiki/Planet_O-50",
+          "source_locator": "Infobox: Greater Location = World of Planet O-50; no distance or coordinates anywhere on the page",
+          "reasoning": "Nothing on the page fixes O-50 in space; the code's own note calls the coordinates 示意位置. That is acceptable only if the UI marks it as fictional; the current data model still treats it as a real sky position for distance/parallax purposes.",
+          "confidence": 0.85
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "m78-ultra-system",
+          "suggested_id": "land-of-light-space-prison",
+          "name": "Space Prison (Land of Light's artificial moon)",
+          "type": "moon",
+          "parent_id": "land-of-light",
+          "params": {"aAU": 0.004, "radiusKm": 300, "note": "artificial satellite; scale is illustrative"},
+          "source_url": "https://ultra.fandom.com/wiki/Land_of_Light",
+          "source_locator": "Satellites: 'The Land of Light has a single moon, an artificial satellite that serves as the Space Prison'",
+          "note": "A documented moon is absent from the catalog; the only body in the system is the planet itself."
+        }
+      ],
+      "conflicts": [
+        "Real nebula used as a star system: M78 (NGC 2068) has no central star, only the HD 38563 A/B illuminators.",
+        "Land of Light '60× Earth' is given once as size and once as mass; radius 24,942 km encodes the mass reading only.",
+        "U40's wiki location is internally contradictory (Milky Way vs 2 million ly)."
+      ],
+      "inaccessible": [],
+      "coverage": "4 systems / 4 bodies. Land of Light, L77, O-50 and U40 pages opened; M78 position/distance checked against Wikipedia. The two hash-derived skies (O-50, U40) are code defaults, not documented positions."
+    },
+    {
+      "work": "崩坏：星穹铁道",
+      "findings": [
+        {
+          "system_id": "jarilo-system-hsr",
+          "body_id": "jarilo-vi-hsr",
+          "field": "orbit.aAU",
+          "current": 0.75,
+          "proposed": 1.4,
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "official",
+          "source_url": "https://honkai-star-rail.fandom.com/wiki/Jarilo-VI",
+          "source_locator": "Lead: 'Jarilo-VI is the second accessible world'; Trivia: 'Jarilo-VI has one natural satellite and a sparse asteroid belt'",
+          "reasoning": "The '-VI' naming implies the sixth planet of a Jarilo star, yet the code gives it the generic single-world 0.75 AU. A sixth planet in a Solar-like system would sit near or beyond ~1.4 AU; the exact value is unknowable, so the current 0.75 AU reads as an Earth-like second planet, contradicting the name.",
+          "confidence": 0.6
+        },
+        {
+          "system_id": "penacony-system-hsr",
+          "body_id": "penacony-hsr",
+          "field": "category / radiusKm",
+          "current": "planet, 6371 km",
+          "proposed": "megastructure/station, radius unsupported",
+          "unit": "km",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://honkai-star-rail.fandom.com/wiki/Penacony",
+          "source_locator": "Overview/Reality: 'a colossal artificial space station-like megastructure which houses The Reverie Hotel, surrounded by two small Alderson disks'",
+          "reasoning": "Penacony is officially in the Asdana system, so the parent star link is supported, but its physical reality is an artificial megastructure with two Alderson disks, not a 6,371 km sphere. A Keplerian orbit and Earth radius misrepresent both its shape and its nature. Keep the Asdana system; change the body class and drop the planet radius.",
+          "confidence": 0.85
+        },
+        {
+          "system_id": "pier-point-system-hsr",
+          "body_id": "pier-point-hsr",
+          "field": "category / parent",
+          "current": "planet of radius 6300 km orbiting the star 'Pier Point'",
+          "proposed": "station/megastructure in Qlipoth's orbit; system 'Pier Point' unsupported",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://honkai-star-rail.fandom.com/wiki/Pier_Point",
+          "source_locator": "Infobox type = Civilization; Overview: 'guards at Pier Point have never left their posts on Qlipoth's orbit'; 'within sight of the subspace barrier being built by Qlipoth'",
+          "reasoning": "The page describes a location/HQ, not a world: the guards are in orbit of Qlipoth and the sky shows Qlipoth's barrier. The code invents a star named Pier Point, puts a 6,300 km planet there, and calls it the IPC HQ. Correct model is a station/installation, with no independent star system.",
+          "confidence": 0.8
+        },
+        {
+          "system_id": "talia-system-hsr",
+          "body_id": "talia-hsr",
+          "field": "system identity",
+          "current": "system 'Talia' containing planet Talia",
+          "proposed": "planet Talia; host star unknown",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://honkai-star-rail.fandom.com/wiki/Talia",
+          "source_locator": "Infobox: type = World; lead: 'Talia is a planet mentioned in Honkai: Star Rail'",
+          "reasoning": "The wiki calls Talia a planet, never a system. The code's system id 'talia-system-hsr' is an invented wrapper; the planet itself is fine, but the parent star and the 0.75 AU orbit have no source.",
+          "confidence": 0.7
+        },
+        {
+          "system_id": "salsotto-system-hsr",
+          "body_id": "salsotto-hsr",
+          "field": "orbit (aAU, e, periodYears)",
+          "current": "0.75 AU, e=0, P=0.6495 y",
+          "proposed": "no orbit; rotation stopped; a is unsupported",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "official",
+          "source_url": "https://honkai-star-rail.fandom.com/wiki/Salsotto",
+          "source_locator": "Description: 'planet's rotation to gradually come to a halt ... days and nights to last half a year each'",
+          "reasoning": "Salsotto's defining fact is that its rotation stopped, so a catalog rendering with a circular 0.65 yr orbit and no rotation state omits the only documented dynamical property. The 0.75 AU is the default; the orbit itself is not wrong, just unverified, but the missing rotation is a modelling gap.",
+          "confidence": 0.7
+        },
+        {
+          "system_id": "vonwacq-system-hsr",
+          "body_id": "vonwacq-hsr",
+          "field": "radiusKm",
+          "current": 6371,
+          "proposed": 4500,
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "official",
+          "source_url": "https://honkai-star-rail.fandom.com/wiki/Vonwacq",
+          "source_locator": "Lead: 'Vonwacq is a currently uninhabited, lush, terrestrial planet'; Description: 'Vonwacq is a small and crowded planet'",
+          "reasoning": "The wiki twice calls it a small terrestrial planet; the code assigns Earth's radius (the 'temperate' profile default). A radius below Earth's is indicated, though no number is given. 4,500 km is a placeholder consistent with 'small'.",
+          "confidence": 0.6
+        },
+        {
+          "system_id": "sigonia-system-hsr",
+          "body_id": "sigonia-iv-hsr",
+          "field": "system identity",
+          "current": "system 'Sigonia' with Sigonia-IV as its only planet",
+          "proposed": "planet in an unclaimed zone at the intersection of the Dnies, Pruthian and Dorneau star clusters",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://honkai-star-rail.fandom.com/wiki/Sigonia-IV",
+          "source_locator": "Lead: 'located in an unclaimed zone at the intersection of the Dnies, Pruthian, and Dorneau star clusters'",
+          "reasoning": "This is the clearest HSR failure: the game explicitly places Sigonia-IV between three star clusters, yet the code attaches it to a single invented 'Sigonia' star at 0.75 AU. The '-IV' ordinal may refer to a Sigonia system, but the wiki does not name one; the current single-star wrapper is unsupported either way.",
+          "confidence": 0.85
+        },
+        {
+          "system_id": "punklorde-system-hsr",
+          "body_id": "punklorde-hsr",
+          "field": "radiusKm",
+          "current": 6371,
+          "proposed": null,
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "official",
+          "source_url": "https://honkai-star-rail.fandom.com/wiki/Punklorde",
+          "source_locator": "Description: 'a planet made of data and symbols, where the boundaries between reality and illusion are constantly blurred'",
+          "reasoning": "Punklorde is a cyberworld of data/symbols over a ruined physical planet; nothing supports an Earth radius, and a physical radius may not be meaningful in the usual sense. The 6,371 km figure is a profile default.",
+          "confidence": 0.6
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "jarilo-system-hsr",
+          "suggested_id": "jarilo-vi-moon-1",
+          "name": "Jarilo-VI's natural satellite",
+          "type": "moon",
+          "parent_id": "jarilo-vi-hsr",
+          "params": {"aAU": 0.0026, "radiusKm": 1700, "note": "existence from concept art; size/orbit illustrative"},
+          "source_url": "https://honkai-star-rail.fandom.com/wiki/Jarilo-VI",
+          "source_locator": "Trivia: 'According to concept art from the first Honkai: Star Rail Official Artbook, Jarilo-VI has one natural satellite and a sparse asteroid belt.'",
+          "note": "Documented moon missing from the catalog."
+        },
+        {
+          "system_id": "jarilo-system-hsr",
+          "suggested_id": "jarilo-asteroid-belt",
+          "name": "Jarilo-VI asteroid belt",
+          "type": "asteroid",
+          "parent_id": "jarilo-system-hsr",
+          "params": {"aAU": 2.2, "radiusKm": 1, "note": "sparse belt; position and total mass unknown"},
+          "source_url": "https://honkai-star-rail.fandom.com/wiki/Jarilo-VI",
+          "source_locator": "Trivia: 'one natural satellite and a sparse asteroid belt'",
+          "note": "Same concept-art source as the moon; belt is described as sparse, no orbit given."
+        },
+        {
+          "system_id": "penacony-system-hsr",
+          "suggested_id": "penacony-alderson-disks",
+          "name": "Penacony Alderson disks",
+          "type": "ring",
+          "parent_id": "penacony-hsr",
+          "params": {"radiusKm": 3000, "note": "two small Alderson disks; no dimensions published"},
+          "source_url": "https://honkai-star-rail.fandom.com/wiki/Penacony",
+          "source_locator": "Overview/Reality: 'surrounded by two small Alderson disks orbiting it'",
+          "note": "The code models Penacony as a sphere; the disks are its defining structure."
+        }
+      ],
+      "conflicts": [
+        "Seven of eight HSR 'systems' are locations, not named star systems; only Asdana (Penacony) and arguably Jarilo have a star-system statement.",
+        "Sigonia-IV is placed at a three-cluster intersection, not in a single-star system.",
+        "Pier Point is described as an orbit/installation near Qlipoth, not a planet around a star named Pier Point."
+      ],
+      "inaccessible": [],
+      "coverage": "8 systems / 8 bodies. Jarilo-VI, Penacony, Pier Point, Talia, Salsotto, Vonwacq, Sigonia-IV and Punklorde pages all opened. Penacony/Asdana is the only case where the parent system is explicitly named by the game."
+    },
+    {
+      "work": "明日方舟：终末地",
+      "findings": [
+        {
+          "system_id": "talos-system-endfield",
+          "body_id": "talos-ii-endfield",
+          "field": "parent / body type",
+          "current": "parent = talos-giant-endfield",
+          "proposed": "parent = talos-giant-endfield (correct)",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://endfield.wiki.gg/wiki/Talos-II",
+          "source_locator": "Infobox type = Moon; lead: 'Talos-II is in fact the second moon of the gas giant Talos'",
+          "reasoning": "The catalog correctly models Talos-II as a moon of the Talos gas giant rather than as a planet or a system. This matches the game's own wording and is the single most important structural check for this work.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "talos-system-endfield",
+          "body_id": "talos-ii-endfield",
+          "field": "orbit.aAU",
+          "current": 0.002,
+          "proposed": 0.002,
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "official",
+          "source_url": "https://endfield.wiki.gg/wiki/Talos-II",
+          "source_locator": "Quote: 'there are an undisclosed number of natural satellites besides Talos-II orbiting around the gas giant'",
+          "reasoning": "The 0.002 AU separation is the catalog's generic moon default (299,000 km, ~4.3 Jupiter radii from a Jupiter-sized Talos). The game gives no orbital distance, so the value is a plausible placeholder, not a datum; it should be labelled illustrative in the UI.",
+          "confidence": 0.6
+        },
+        {
+          "system_id": "talos-system-endfield",
+          "body_id": "talos-ii-endfield",
+          "field": "radiusKm",
+          "current": 6371,
+          "proposed": null,
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "official",
+          "source_url": "https://endfield.wiki.gg/wiki/Talos-II",
+          "source_locator": "Overview: describes atmosphere, mountains, rivers and vegetation; no radius or diameter given",
+          "reasoning": "The game never states Talos-II's size. 6,371 km is the 'temperate' profile default applied to every Earth-like fictional world; it happens to be credible for a habitable moon but is not sourced.",
+          "confidence": 0.6
+        },
+        {
+          "system_id": "talos-system-endfield",
+          "body_id": "talos-giant-endfield",
+          "field": "radiusKm",
+          "current": 69911,
+          "proposed": 69911,
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "official",
+          "source_url": "https://endfield.wiki.gg/wiki/Talos-II",
+          "source_locator": "Quote: 'the massive gas giant that looms in the skies'; 'a gas giant named Talos'; no size given",
+          "reasoning": "The code uses Jupiter's radius and mass as an analogue for Talos. The game confirms a gas giant with multiple moons but publishes no radius, so 69,911 km is an analogue, not game data; the note should say so.",
+          "confidence": 0.6
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "talos-system-endfield",
+          "suggested_id": "talos-unnamed-moons",
+          "name": "Talos's other (undisclosed) moons",
+          "type": "moon",
+          "parent_id": "talos-giant-endfield",
+          "params": {"aAU": 0.004, "radiusKm": 1500, "note": "count undisclosed; one illustrative body only"},
+          "source_url": "https://endfield.wiki.gg/wiki/Talos-II",
+          "source_locator": "Quote: 'an undisclosed number of natural satellites besides Talos-II'",
+          "note": "The wiki confirms additional moons but not their number; a single placeholder is the most that is defensible."
+        }
+      ],
+      "conflicts": [
+        "The star system is unnamed in the game; 'Talos System' is a catalog invention around a gas giant."
+      ],
+      "inaccessible": [],
+      "coverage": "1 system / 2 bodies. Talos-II page opened; the moon relationship is confirmed, all sizes and the 0.002 AU orbit are illustrative."
+    },
+    {
+      "work": "来自星尘",
+      "findings": [],
+      "missing": [],
+      "conflicts": [
+        "Allindo (阿尔林铎) is treated as a single-planet system with 0.75 AU / 6,371 km defaults, but no accessible source was found to confirm even that it is a planet rather than a region."
+      ],
+      "inaccessible": [
+        "https://exa.gryphline.com/ (official site) — not opened; no dedicated Ex Astris wiki article for Allindo located in the sources searched.",
+        "中文 wiki (萌娘百科/百度百科) — search results only, not opened; snippets do not give astronomical parameters."
+      ],
+      "coverage": "1 system / 1 body. NOT VERIFIED: no source opened for Allindo; the code's 0.75 AU, 6,371 km and 0.6495 yr are catalog defaults."
+    },
+    {
+      "work": "鸣潮",
+      "findings": [
+        {
+          "system_id": "solaris-system-wuwa",
+          "body_id": "solaris-3-wuwa",
+          "field": "orbit.aAU",
+          "current": 0.75,
+          "proposed": null,
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "official",
+          "source_url": "https://wutheringwaves.fandom.com/wiki/Solaris-3",
+          "source_locator": "Lead: 'Solaris-3, also known as Sol-III and Solaris, is the third planet from the sun'; Trivia: 'using the star name (Solaris) plus a number representing the distance from said star'",
+          "reasoning": "The 'third planet' and the Solaris star name are confirmed, so the catalog's Solaris system + third planet is structurally right. But no distance is published; 0.75 AU is the generic default and would make it a Venus/Earth-like third planet, which is plausible but unverified.",
+          "confidence": 0.65
+        }
+      ],
+      "missing": [],
+      "conflicts": [
+        "Solaris-3's radius 6,371 km is a profile default; the game gives no size."
+      ],
+      "inaccessible": [],
+      "coverage": "1 system / 1 body. Solaris-3 page opened; only the 'third planet of Solaris' relation is confirmed, orbit and radius are defaults."
+    },
+    {
+      "work": "绝区零",
+      "findings": [
+        {
+          "system_id": "new-eridu-system-zzz",
+          "body_id": "new-eridu-world-zzz",
+          "field": "system identity / body type",
+          "current": "star system 'New Eridu' with one Earth-sized 'World of New Eridu'",
+          "proposed": "city on an unnamed planet; no star system named New Eridu",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://zenless-zone-zero.fandom.com/wiki/New_Eridu",
+          "source_locator": "Infobox type = City; lead: 'New Eridu ... is the main setting of Zenless Zone Zero, and the last surviving city'",
+          "reasoning": "New Eridu is a city (with quarters, a metro and an Outer Ring), not a star system. The code promotes it to a system and a world with a 0.75 AU orbit and Earth radius. Structurally the catalog needs a planet + city/landmark, or at minimum a clearly fictional 'story world' node that is not a Keplerian body.",
+          "confidence": 0.9
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "new-eridu-system-zzz",
+          "suggested_id": "new-eridu-home-planet",
+          "name": "Unnamed planet hosting New Eridu",
+          "type": "planet",
+          "parent_id": "new-eridu-system-zzz",
+          "params": {"aAU": 1.0, "radiusKm": 6371, "note": "planet is never named or described in the wiki; illustrative"},
+          "source_url": "https://zenless-zone-zero.fandom.com/wiki/New_Eridu",
+          "source_locator": "Lead: city 'after contemporary civilization was destroyed by the Hollows'; no planet or star named",
+          "note": "The city sits on a world that the catalog does not model."
+        }
+      ],
+      "conflicts": [
+        "A city is modelled as a star system and a planet."
+      ],
+      "inaccessible": [],
+      "coverage": "1 system / 1 body. New Eridu page opened; it is explicitly a City with no astronomical setting data."
+    },
+    {
+      "work": "星际拓荒",
+      "findings": [
+        {
+          "system_id": "sun-outer-wilds",
+          "body_id": "timber-hearth-ow",
+          "field": "radiusKm",
+          "current": 0.25,
+          "proposed": 0.25,
+          "unit": "km",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://outerwilds.fandom.com/wiki/Timber_Hearth",
+          "source_locator": "Infobox: radius = 'grass sphere ~ 250, highest point ~ 330, lowest(reasonable) point ~ 180'; gravity 1.0",
+          "reasoning": "The wiki's game-scale radius of ~250 m for the grass sphere matches 0.25 km exactly, and the catalog's 9.81 m/s² surface gravity matches the listed 1.0 g. This is a correct game-scale model, not a unit error.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "sun-outer-wilds",
+          "body_id": "timber-hearth-ow",
+          "field": "orbit.aAU",
+          "current": 6.016e-8,
+          "proposed": 6.016e-8,
+          "unit": "AU",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://outerwilds.fandom.com/wiki/Timber_Hearth",
+          "source_locator": "Infobox: 'semi major axis = roughly 9 kilometers'",
+          "reasoning": "9 km = 6.016e-8 AU, matching the catalog exactly. The 0.29 yr period is the Keplerian consequence for the catalog's Sun GM (28 m/s² at 2 km), so the internal physics is consistent.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "sun-outer-wilds",
+          "body_id": "ember-twin-ow",
+          "field": "orbit.periodYears",
+          "current": 3.169e-6,
+          "proposed": 3.169e-6,
+          "unit": "yr",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://outerwilds.fandom.com/wiki/Hourglass_Twins",
+          "source_locator": "Infobox: Orbital Period = '≈1 minute 40 seconds'",
+          "reasoning": "100 s = 3.169e-6 yr, matching the catalog. The barycenter semi-major axis of 5 km is also confirmed ('The semi-major axis of the twins' barycenter is 5km'), so both the 100 s period and the 5 km anchor are correct.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "sun-outer-wilds",
+          "body_id": "interloper-ow",
+          "field": "orbit (aAU, e)",
+          "current": "a=8.822e-8 AU, e=0.8185",
+          "proposed": "a=8.822e-8 AU, e=0.8185",
+          "unit": "AU",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://outerwilds.fandom.com/wiki/Interloper",
+          "source_locator": "Database info: 'Closest distance to Sun: 395m; Farthest distance from Sun: 22km'",
+          "reasoning": "Using the catalog's 2 km Sun radius, perihelion 395 m above the surface = 2.395 km and aphelion 22 km above the surface = 24 km from the centre, giving a = 13.2 km and e = 0.8185 — exactly what the code stores. The conversion is correct and internally consistent.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "sun-outer-wilds",
+          "body_id": "eye-of-universe-ow",
+          "field": "radiusKm",
+          "current": 0.314,
+          "proposed": 0.314,
+          "unit": "km",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://outerwilds.fandom.com/wiki/Eye_of_the_Universe",
+          "source_locator": "Infobox: radius = 314m; gravity = 0.4g–2.5g",
+          "reasoning": "314 m = 0.314 km, matching the catalog. The catalog's surface gravity 3.92 m/s² equals 0.4 g, the low end of the documented range.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "sun-outer-wilds",
+          "body_id": "eye-of-universe-ow",
+          "field": "orbit.aAU",
+          "current": 1.912e-6,
+          "proposed": 1.912e-6,
+          "unit": "AU",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://outerwilds.fandom.com/wiki/Eye_of_the_Universe",
+          "source_locator": "Infobox: 'location = Distant orbit from the Sun (Approximated to be 286 km)'",
+          "reasoning": "286 km = 1.912e-6 AU, matching the catalog. The wiki treats it as a distant but stable orbit, so the code's circular approximation is reasonable.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "sun-outer-wilds",
+          "body_id": "quantum-moon-ow",
+          "field": "parent / orbit model",
+          "current": "fixed at 0.8 km from the Eye of the Universe, parent = eye-of-universe-ow",
+          "proposed": "six locations: Hourglass Twins, Timber Hearth, Brittle Hollow, Giant's Deep, Dark Bramble, Eye; only the sixth is modelled",
+          "unit": "km",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://outerwilds.fandom.com/wiki/Quantum_Moon",
+          "source_locator": "Details: 'It can exist in orbit around the Hourglass Twins, Timber Hearth, Brittle Hollow, Giant's Deep, the outside of Dark Bramble, and the Eye of the Universe'; Trivia: 'the Quantum Moon is in fact the Moon of the Eye'",
+          "reasoning": "Choosing the Eye as parent is defensible — the wiki says the Moon is the Eye's moon and that the Eye is its sixth location — but the catalog renders a single fixed 0.8 km snapshot with an invented distance and drops the other five orbits. A quantum object with six positions cannot be represented by one Keplerian element set; the UI should say it is a snapshot of the sixth location, not an orbit.",
+          "confidence": 0.8
+        },
+        {
+          "system_id": "sun-outer-wilds",
+          "body_id": "stranger-ow",
+          "field": "body type / orbit",
+          "current": "planet-like body at 28 km from the Sun, i=12°, fixed",
+          "proposed": "spacecraft (type station); 'does not orbit any astral body'; fixed position above the ecliptic",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://outerwilds.fandom.com/wiki/Stranger",
+          "source_locator": "Infobox type = Spacecraft; Movement: 'initially has a fixed location far above the Solar System's ecliptic plane, and does not orbit any astral body'",
+          "reasoning": "The code's note already admits the Stranger is a ring-shaped ship, but it still gets a heliocentric 28 km orbit and inclination. The wiki is explicit that it does not orbit anything and sits far off the ecliptic; the current model both misclassifies it and gives it a false orbit.",
+          "confidence": 0.9
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "sun-outer-wilds",
+          "suggested_id": "eye-signal-blocker-ow",
+          "name": "Eye signal blocker (Stranger craft)",
+          "type": "station",
+          "parent_id": "eye-of-universe-ow",
+          "params": {"aAU": 4.345e-8, "radiusKm": 0.05, "note": "orbital radius ~6.5 km; size unknown"},
+          "source_url": "https://outerwilds.fandom.com/wiki/Eye_of_the_Universe",
+          "source_locator": "Signal Blocker: 'The blocker is in orbit around the Eye (at an orbital radius of ~6.5km)'",
+          "note": "A named craft with a published orbit is absent from the 20-body list."
+        }
+      ],
+      "conflicts": [
+        "The 20-body roster is essentially complete (Sun, 5 planets, moons, comet, white hole, Eye, stations, satellites, Stranger) but mixes planets, moons, stations and a spacecraft without type labels.",
+        "The Stranger is a ship that does not orbit any body, yet is given a heliocentric orbit.",
+        "The Quantum Moon is a six-position quantum object reduced to one fixed position."
+      ],
+      "inaccessible": [],
+      "coverage": "1 system / 20 bodies. Solar System, Timber Hearth, Hourglass Twins, Interloper, Eye, Quantum Moon and Stranger pages opened. The five-planet + satellites roster and the key game-scale numbers (250 m, 9 km, 100 s, 395 m/22 km, 314 m, 286 km) all check out; the problems are classification and the quantum/Stranger motion models."
+    },
+    {
+      "work": "星际穿越",
+      "findings": [
+        {
+          "system_id": "gargantua",
+          "body_id": "gargantua",
+          "field": "host object type",
+          "current": "black_hole, 1e8 Msun, hosts three planets",
+          "proposed": "supermassive black hole (confirmed); planets are 'blanets' on relativistic orbits",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://en.wikipedia.org/wiki/The_Science_of_Interstellar",
+          "source_locator": "Overview: 'the supermassive black hole Gargantua'; 'the development of planets orbiting a supermassive black hole (blanet)'",
+          "reasoning": "The catalog correctly identifies Gargantua as a 100-million-solar-mass black hole rather than a star, and correctly parents Miller/Mann/Edmunds to it. That much is supported by Thorne's book, which models the film's planets as blanets. The problem is downstream: the code then applies ordinary Keplerian periods to those orbits.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "gargantua",
+          "body_id": "miller-planet",
+          "field": "orbit.periodYears",
+          "current": 0.004654,
+          "proposed": 1.621e-4,
+          "unit": "yr",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://en.wikipedia.org/wiki/The_Science_of_Interstellar",
+          "source_locator": "Overview: Gargantua is a supermassive black hole of ~1e8 Msun (the book's adopted model); planets orbit it",
+          "reasoning": "For a = 1.38 AU about 1e8 Msun, Kepler gives P = sqrt(a^3/M) = 1.62e-4 yr = 1.42 h, but the code stores 1.7 d — a factor of 28.7 too long. The catalog therefore displays a planet whose period contradicts its own semi-major axis and host mass. Separately, the film's 1 h = 7 yr requires a near-horizon relativistic orbit, which no Newtonian Keplerian element set (a, e, P) can represent; the code's own note claims that dilation but the model has no mechanism for it.",
+          "confidence": 0.85
+        },
+        {
+          "system_id": "gargantua",
+          "body_id": "mann-planet",
+          "field": "orbit.periodYears",
+          "current": 0.1232,
+          "proposed": 7.407e-4,
+          "unit": "yr",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://en.wikipedia.org/wiki/The_Science_of_Interstellar",
+          "source_locator": "Overview: Gargantua ~1e8 Msun black hole; planets orbit it",
+          "reasoning": "At a = 3.8 AU about 1e8 Msun, Kepler gives P = 7.41e-4 yr = 6.49 h, not 45 d (factor 166). The stored period is arbitrary and inconsistent with the orbit; if the intent is a blanet at 3.8 AU, the display period must be recomputed from the black-hole mass.",
+          "confidence": 0.85
+        },
+        {
+          "system_id": "gargantua",
+          "body_id": "edmunds-planet",
+          "field": "orbit.periodYears",
+          "current": 0.3012,
+          "proposed": 1.657e-3,
+          "unit": "yr",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://en.wikipedia.org/wiki/The_Science_of_Interstellar",
+          "source_locator": "Overview: Gargantua ~1e8 Msun black hole; planets orbit it",
+          "reasoning": "At a = 6.5 AU about 1e8 Msun, Kepler gives P = 1.66e-3 yr = 14.5 h, not 110 d (factor 182). All three Interstellar periods share the same defect, suggesting they were authored as arbitrary story durations rather than derived from the host mass.",
+          "confidence": 0.85
+        }
+      ],
+      "missing": [],
+      "conflicts": [
+        "Keplerian orbits cannot represent the film's 1 h = 7 yr gravitational time dilation; a relativistic orbit model (or an explicit 'not simulated' flag) is required.",
+        "All three moon/planet periods disagree with Kepler about a 1e8 Msun black hole by factors 29–182.",
+        "The prompt's assumed 0.06/0.4/1.6 AU is not what the code contains: the actual values are 1.38/3.8/6.5 AU."
+      ],
+      "inaccessible": [
+        "https://interstellar.withgoogle.com — official site not opened; no numeric data retrieved from it.",
+        "chrisnolan.fandom.com — Gargantua/Miller planet pages do not exist (missingtitle)."
+      ],
+      "coverage": "1 system / 3 bodies. Gargantua's black-hole identity confirmed via The Science of Interstellar; the film's exact mass/spin (1e8 Msun, a≈0.99999) is carried by the code, and no opened source gave Miller/Mann/Edmunds distances, so those are treated as authored values. Periods are checked against Kepler and fail."
+    },
+    {
+      "work": "三体",
+      "findings": [
+        {
+          "system_id": "hyg-71456",
+          "body_id": "trisolaris",
+          "field": "star_component / host",
+          "current": "hyg-71456 = Alpha Centauri A only",
+          "proposed": "Alpha Centauri triple system (A + B + Proxima); Trisolaris orbits the three-sun system",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://en.wikipedia.org/wiki/The_Three-Body_Problem_(novel)",
+          "source_locator": "Lead: 'an alien civilization from a nearby system of three Sun-like stars orbiting one another'; Plot: 'the alien planet Trisolaris'",
+          "reasoning": "The novel's defining feature is a planet in a triple system of three Sun-like stars, with chaotic 恒纪元/乱纪元 seasons. The catalog pins it to a single HYG star, Alpha Centauri A, which removes the other two suns and with them the entire physical premise. Whatever star id is used, the system must carry three stellar components (in reality Alpha Cen A, B and Proxima) and the planet must not be given a stable single-star orbit.",
+          "confidence": 0.8
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "trisolaris",
+          "field": "orbit model (aAU, e, periodYears, iDeg)",
+          "current": "1.18 AU, e=0.34, P=1.24 y, i=12.5°",
+          "proposed": "no fixed Keplerian orbit; chaotic three-body trajectory",
+          "unit": "AU",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://en.wikipedia.org/wiki/The_Three-Body_Problem_(novel)",
+          "source_locator": "Lead: 'a representative example of the three-body problem in orbital mechanics'; Plot: Trisolaris' civilization cycles through stable and chaotic eras",
+          "reasoning": "A single-ellipse orbit with fixed a, e and P contradicts the novel: the planet's orbit is repeatedly perturbed by three suns, producing the stable/chaotic era cycle. Even the 1.24 yr period is only the Keplerian value for 1.18 AU about a ~1 Msun star, i.e. it silently assumes the single-star model the story rejects. The catalog needs a 'chaotic/not simulated' orbit class for this body.",
+          "confidence": 0.85
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "hyg-71456",
+          "suggested_id": "alpha-centauri-b",
+          "name": "Alpha Centauri B (Trisolaran sun 2)",
+          "type": "star",
+          "parent_id": null,
+          "params": {"note": "K1V companion, ~23 AU from A; add as second stellar component"},
+          "source_url": "https://en.wikipedia.org/wiki/The_Three-Body_Problem_(novel)",
+          "source_locator": "Lead: 'a nearby system of three Sun-like stars orbiting one another'",
+          "note": "The catalog models only component A; the novel's system has three suns."
+        },
+        {
+          "system_id": "hyg-71456",
+          "suggested_id": "proxima-centauri",
+          "name": "Proxima Centauri (Trisolaran sun 3)",
+          "type": "star",
+          "parent_id": null,
+          "params": {"note": "M5.5V at ~13,000 AU from A/B; third component"},
+          "source_url": "https://en.wikipedia.org/wiki/The_Three-Body_Problem_(novel)",
+          "source_locator": "Lead: 'three Sun-like stars orbiting one another'",
+          "note": "Third component absent; Proxima is not Sun-like, so the novel's three suns are best mapped to A + B + a fictional third."
+        }
+      ],
+      "conflicts": [
+        "Star component: Alpha Cen A alone is used for a three-sun system.",
+        "Orbit model: fixed Keplerian ellipse for a canonically chaotic planet."
+      ],
+      "inaccessible": [
+        "https://threebody.fandom.com — does not resolve (HTTP 404); no dedicated Trisolaris page opened."
+      ],
+      "coverage": "1 system / 1 body. Novel lead and plot opened (three Sun-like stars; Trisolaris). No fandom page available, so details beyond the novel's premise are not cited. The Alpha Cen A identification comes from the code/HYG, not from the opened page."
+    },
+    {
+      "work": "挽救计划",
+      "findings": [
+        {
+          "system_id": "hyg-8087",
+          "body_id": "adrian-hailmary",
+          "field": "orbit (aAU, periodYears) / radiusKm",
+          "current": "0.552 AU, 0.4635 y, 10,703 km",
+          "proposed": "0.552 AU, 168 d, 10,703 km",
+          "unit": "AU / yr / km",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://projecthailmary.fandom.com/wiki/Adrian",
+          "source_locator": "Infobox: semi-major axis 0.552 AU; orbital period 168 d; mean radius 1.68 R_E; mass 3.93 M_E; host star Tau Ceti",
+          "reasoning": "Every value matches: 0.552 AU, 168 d (0.460 y; the catalog's 0.4635 y is 169 d), and 1.68 R_E = 10,703 km. The host star is Tau Ceti = hyg-8087. This is a clean pass, and the 'Tau Ceti e' alias is also supported by the page.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "hyg-19799",
+          "body_id": "erid-hailmary",
+          "field": "orbit.periodYears",
+          "current": 0.1215,
+          "proposed": 0.1159,
+          "unit": "yr",
+          "status": "corrected",
+          "evidence_level": "community",
+          "source_url": "https://projecthailmary.fandom.com/wiki/Erid",
+          "source_locator": "Infobox: semi-major axis 0.224 AU; orbital period 42.3328 d; mean radius 2.02 R_E; mass 8.47 M_E; host 40 Eridani A",
+          "reasoning": "a = 0.224 AU and 2.02 R_E = 12,869 km match the catalog, but 0.1215 yr = 44.4 d versus the source's 42.33 d. The discrepancy comes from the catalog deriving the period with an assumed 40 Eri A mass of ~0.78 Msun; the published period implies ~0.84 Msun. Prefer the published 42.33 d (0.1159 yr) or state the assumed stellar mass.",
+          "confidence": 0.8
+        },
+        {
+          "system_id": "hyg-8087",
+          "body_id": "adrian-hailmary",
+          "field": "alias / real-planet status",
+          "current": "aliases include 'Tau Ceti e' (presented as the real designation)",
+          "proposed": "alias 'Tau Ceti e' (novel usage) with a note that the real Tau Ceti e is unconfirmed/disputed",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://projecthailmary.fandom.com/wiki/Adrian",
+          "source_locator": "Lead: 'Tau Ceti e, renamed by Rocky as planet Adrian'; Properties: 'At the time Andy Weir wrote the book, this planet was thought to be real, but ... has since been disputed and unconfirmed'",
+          "reasoning": "Using the alias is faithful to the novel, but the catalog currently presents Adrian as if it were the confirmed exoplanet Tau Ceti e. The source is explicit that the real planet is disputed; the UI should mark Adrian as fiction or at least not conflate it with the candidate exoplanet.",
+          "confidence": 0.75
+        }
+      ],
+      "missing": [],
+      "conflicts": [
+        "Adrian's mass/radius are novel-derived, not observed; the real Tau Ceti e remains unconfirmed.",
+        "Erid's derived period depends on an assumed 40 Eri A mass (0.78 vs ~0.84 Msun)."
+      ],
+      "inaccessible": [],
+      "coverage": "2 systems / 2 bodies. Adrian and Erid pages opened and cross-checked; both host stars (Tau Ceti, 40 Eridani A) match the HYG ids."
+    },
+    {
+      "work": "群星",
+      "findings": [
+        {
+          "system_id": "hyg-101767",
+          "body_id": "deneb-inferno",
+          "field": "system.distLy (Deneb)",
+          "current": 1411.93,
+          "proposed": 2029,
+          "unit": "ly",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://en.wikipedia.org/wiki/Deneb",
+          "source_locator": "Observation data: Distance 2,029 ± 65 ly (622 ± 20 pc); Spectral type A2 Ia; Mass 8.8 ± 0.4 Msun; Radius 138 ± 6 Rsun",
+          "reasoning": "The HYG row behind hyg-101767 carries the old Hipparcos distance of 1,411.93 ly (~1,400 ly). The current Wikipedia value is 2,029 ± 65 ly (parallax 2.31 ± 0.32 mas). Deneb's distance is genuinely uncertain, but 1,412 ly is the outdated end of the range; the catalog should expose the uncertainty rather than a single hard value. Note the code does link to the real star (hyg-101767), contrary to the concern that it might not.",
+          "confidence": 0.8
+        },
+        {
+          "system_id": "l-cluster-factory",
+          "body_id": null,
+          "field": "system identity",
+          "current": "six separate star systems (l-cluster-factory/dessanu/drake/gray/forge/rim), each with invented planets",
+          "proposed": "one game-only star cluster reached via L-Gates; Terminal Egress is its only L-Gate system; planet contents are randomized",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://stellaris.paradoxwikis.com/L-Cluster",
+          "source_locator": "Lead: 'The L-Cluster is a cluster of stars located north-east of the galaxy and entirely inaccessible through the regular hyperlane network'; L-Gates: 'Only one L-Gate is located in the L-Cluster, in the Terminal Egress system'",
+          "reasoning": "The L-Cluster is real game content but not a real astronomical object, and the game randomizes its worlds each run. The catalog's named planets (Dessanu Prime/Secunda, L-Drake Cradle, Gray's Nanite World, Nanite Molten Forge, etc.) are invented and presented as fixed bodies with Keplerian orbits. The structure should be cluster + L-Gate hub, with worlds flagged as randomized game content rather than a real star system.",
+          "confidence": 0.8
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "l-cluster-rim",
+          "suggested_id": "terminal-egress",
+          "name": "Terminal Egress",
+          "type": "station",
+          "parent_id": null,
+          "params": {"note": "L-Gate hub system; the only L-Gate inside the L-Cluster"},
+          "source_url": "https://stellaris.paradoxwikis.com/L-Cluster",
+          "source_locator": "L-Gates: 'Only one L-Gate is located in the L-Cluster, in the Terminal Egress system'",
+          "note": "The code already uses terminal-egress as a wormhole endpoint but has no catalog body for it."
+        }
+      ],
+      "conflicts": [
+        "Deneb is real but its HYG distance (1,412 ly) is outdated versus ~2,029 ly.",
+        "L-Cluster worlds are randomized game content, not fixed planets of a real cluster.",
+        "Cybrex Alpha (~14,500 ly) and the Dyson Sphere system are game-only constructs presented as deep-space objects; not verified here."
+      ],
+      "inaccessible": [
+        "https://stellaris.paradoxwikis.com/Deneb — page does not exist (HTTP 404).",
+        "Stellaris wiki has no page for the Deneb system's planet roster; the code's Inferno/Olympus/Hyperion/Tumbleweed/Acheron ordering could not be verified."
+      ],
+      "coverage": "8 systems / 17 bodies. Deneb's real-star identity and distance checked (Wikipedia); L-Cluster structure checked (Stellaris wiki). Deneb's planets and the Cybrex/Dyson entries remain unverified."
+    },
+    {
+      "work": "坎巴拉太空计划",
+      "findings": [
+        {
+          "system_id": "kerbol",
+          "body_id": "kerbol",
+          "field": "radiusKm / mass",
+          "current": "261,600 km / 1.7565e28 kg",
+          "proposed": "261,600 km / 1.757e28 kg",
+          "unit": "km / kg",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://wiki.kerbalspaceprogram.com/wiki/Kerbol_System/Table",
+          "source_locator": "Kerbol row: Mass 1.757×10^28 kg; Surface gravity 17.131 m/s² (1.746 g); Radius 261,600,000 m",
+          "reasoning": "Both values match the stock table (radius 261,600,000 m = 261,600 km; mass 1.757e28 kg). The catalog's GM = 1.1723328e9 km³/s² is the stock Kerbol GM, and the derived 17.13 m/s² surface gravity follows.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "kerbol",
+          "body_id": "ksp-kerbin",
+          "field": "orbit.aAU / radiusKm / periodYears",
+          "current": "0.09091 AU / 600 km / 0.2916 y",
+          "proposed": "0.09091 AU / 600 km / 0.2916 y",
+          "unit": "AU / km / yr",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://wiki.kerbalspaceprogram.com/wiki/Kerbol_System/Table",
+          "source_locator": "Kerbin row: Semi-major axis 13,599,840.26 km; Orbital period 9,203,544.6 s; Radius 600,000 m; Surface gravity 9.81 m/s²",
+          "reasoning": "13,599,840 km / 149,597,870.7 = 0.09091 AU; 9,203,544.6 s / 31,557,600 = 0.29164 yr; radius 600 km. The catalog stores 9,203,545 s and 600 km. All correct, and the Mun/Minmus periods also satisfy Kepler with GM = 3,531.6 km³/s².",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "kerbol",
+          "body_id": "ksp-jool",
+          "field": "orbit.aAU / radiusKm",
+          "current": "0.4597 AU / 6000 km",
+          "proposed": "0.4597 AU / 6000 km",
+          "unit": "AU / km",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://wiki.kerbalspaceprogram.com/wiki/Kerbol_System/Table",
+          "source_locator": "Jool row: Semi-major axis 68,773,560.32 km; Radius 6,000,000 m; Mass 4.233×10^24 kg; Ecc. 0.05; Inc. 1.304°",
+          "reasoning": "68,773,560 km = 0.4597 AU and 6,000 km radius, matching the catalog. Jool's five moon orbits (Laythe 27,184 km, Vall 43,152, Tylo 68,500, Bop 128,500, Pol 179,890) also match the table and the catalog's GM 282,528 km³/s².",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "kerbol",
+          "body_id": "ksp-eeloo",
+          "field": "orbit.aAU / e / radiusKm",
+          "current": "0.6024 AU / 0.26 / 210 km",
+          "proposed": "0.6024 AU / 0.26 / 210 km",
+          "unit": "AU / - / km",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://wiki.kerbalspaceprogram.com/wiki/Kerbol_System/Table",
+          "source_locator": "Eeloo row: Semi-major axis 90,118,820.00 km; Ecc. 0.26; Inc. 6.15°; Radius 210,000 m; Period 156,992,048.4 s",
+          "reasoning": "90,118,820 km = 0.6024 AU, e = 0.26, i = 6.15°, radius 210 km and period 156,992,048 s all match the catalog exactly. The whole stock system is internally consistent: every catalog a/e/i/r/P pairs with the wiki table, and the periods satisfy Kepler with the listed GMs.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "kerbol",
+          "body_id": "ksp-kerbin",
+          "field": "implied bulk density (scale issue)",
+          "current": "not modelled (radius and GM are game values)",
+          "proposed": 58470,
+          "unit": "kg/m^3",
+          "status": "estimated",
+          "evidence_level": "game",
+          "source_url": "https://wiki.kerbalspaceprogram.com/wiki/Kerbol_System",
+          "source_locator": "Relation to the Solar System: 'radius hand-picked, loosely a tenth the radius of its solar counterpart for Moho, Eve, Kerbin, Duna and Jool'; 'orbit semi-major axis an eleventh the one from its solar counterpart'",
+          "reasoning": "The catalog is right to keep game values, but it should not invite real-world comparison: Kerbin's 600 km radius with 1 g gives a mean density of ~58,500 kg/m³ (10.6× Earth), a consequence of the deliberate 1/10-radius, 1/11-distance compression. This is a documented game-engine choice (the wiki states the scaling rule), not an error in the catalog; flag it wherever densities or 'Earth-like' claims are derived.",
+          "confidence": 0.8
+        }
+      ],
+      "missing": [],
+      "conflicts": [
+        "The stock system is a 1/10-radius, 1/11-distance miniature with real 1 g surface gravity, so bulk densities are ~10× realistic; the catalog stores game values correctly but should avoid physical comparisons."
+      ],
+      "inaccessible": [],
+      "coverage": "1 system / 16 bodies + Kerbol. The Kerbol System table (all 17 bodies: a, e, i, P, mass, gravity, radius) opened and checked against the catalog. All 16 catalog bodies match; the remaining caveat is the 1/10-scale density implication."
+    }
+  ]
+}

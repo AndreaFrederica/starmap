@@ -1,0 +1,19 @@
+{{Spoiler SNW}}
+{{sidebar planet
+|name           = Remus
+|orbital        = RemusTerminator.jpg
+|surface        = Remus surface.jpg
+|type           = [[Planet]]
+|status         = Destroyed
+|species        = [[Reman]]
+|location       = [[Romulus system]]<br>[[Romulan space]]<br>[[Sector Z-6]]<br>[[Beta Quadrant]]
+|affiliation    = [[Romulan Star Empire]]
+|datestatus     = 2387
+}}
+{{disambiguation|the founder of the city of Rome|Romulus and Remus}}
+
+{{aquote|Shinzon and his followers will be met with all deliberate force and sent back to that black rock they came from.|[[Praetor]] [[Hiren]]|2379|10}}
+
+'''Remus''' was the [[inhabited planets|inhabited]] [[third planets|third]] [[planet]] of the [[Romulus system]]. This planet was located in [[Romulan space]] within [[Sector Z-6]] of the [[Beta Quadrant]]. ({{TOS|Balance of Terror}})
+
+This was the [[homeworld]] of the [[Reman]]s, a [[humanoid]] [[species]] subject to the [[Romulan]]s. ({{Film|10}})

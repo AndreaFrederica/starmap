@@ -1,0 +1,1172 @@
+{
+  "works": [
+    {
+      "work": "光环",
+      "findings": [
+        {
+          "system_id": "hyg-16496",
+          "body_id": "tribute-halo",
+          "field": "orbit_order",
+          "current": "Tribute a=0.750 AU，位于 Reach a=1.058 AU 内侧；目录因此把第三行星排在第二行星内侧",
+          "proposed": "Tribute 必须位于 Reach 外侧（>1.058 AU，如 1.30 AU），Reach 保持第二行星",
+          "unit": "AU",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Epsilon_Eridani_system",
+          "source_locator": "Planetary system 表：Reach (Epsilon Eridani II)、Tribute (Epsilon Eridani III)；Tribute 条目 position=Third planet",
+          "reasoning": "Halopedia 的 Epsilon Eridani 系统行星表明确标 Reach 为第二、Tribute 为第三，两页条目亦分别 CO 第二/第三。目录把 Tribute 放在 0.75 AU、Reach 放在 1.058 AU，二者次序颠倒，且会改变 Circumstance/Beta Gabriel/Tantalus 的相对排序语义。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-16496",
+          "body_id": "reach-halo",
+          "field": "periodYears",
+          "current": 1.201,
+          "proposed": 1.068,
+          "unit": "yr",
+          "status": "corrected",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Reach",
+          "source_locator": "Planet infobox：yearlength=390 days（引 Bungie.net Halo: Reach intel）",
+          "reasoning": "官方 Reach 数据给出 390 天公转周期，折合 390/365.25=1.068 年；目录在 1.058 AU、0.82 M☉ 下算得 1.201 年（438 天），与官方 390 天不一致。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-16496",
+          "body_id": "reach-halo",
+          "field": "aAU",
+          "current": 1.058,
+          "proposed": 0.977,
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Reach",
+          "source_locator": "Planet infobox：yearlength=390 days；Epsilon Eridani 系统页 spectral type K2 Orange-red dwarf",
+          "reasoning": "若采用官方 390 天周期并取 Epsilon Eridani 质量约 0.82 M☉，开普勒第三定律反推 a=(1.0678^2×0.82)^(1/3)≈0.977 AU。这是从周期推得的估计值，不是官方距离；保留 1.058 AU 则周期应为 1.20 年。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hyg-16496",
+          "body_id": "circumstance-halo",
+          "field": "aAU",
+          "current": 1.3,
+          "proposed": "未知；Halopedia 标注 Unknown orbital position，且可能是 Epsilon Eridani I 或 IV 的俗名",
+          "unit": "AU",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Epsilon_Eridani_system",
+          "source_locator": "Planetary system 表 Circumstance 行：Unknown orbital position；表内注释指出 I/IV 可能正是 Circumstance/Beta Gabriel/Tantalus 之一",
+          "reasoning": "系统页把 Circumstance 的轨道位置列为未知，并把 Epsilon Eridani I 与 IV 的俗名标为未定。目录给出 1.3 AU 的确定轨道，属于无依据的赋值，并与 I/IV 的身份问题冲突。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-16496",
+          "body_id": "beta-gabriel-halo",
+          "field": "aAU",
+          "current": 1.85,
+          "proposed": "未知；Halopedia 标注 Unknown orbital position",
+          "unit": "AU",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Epsilon_Eridani_system",
+          "source_locator": "Planetary system 表 Beta Gabriel 行：Unknown orbital position",
+          "reasoning": "Beta Gabriel 条目信息框 position 为空，系统表明确写 Unknown orbital position。目录的 1.85 AU 是把三个位置未知的殖民地强行排序后得到的结果。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-16496",
+          "body_id": "tantalus-halo",
+          "field": "aAU",
+          "current": 2.4,
+          "proposed": "未知；Halopedia 标注 Unknown orbital position",
+          "unit": "AU",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Epsilon_Eridani_system",
+          "source_locator": "Planetary system 表 Tantalus 行：Unknown orbital position",
+          "reasoning": "Tantalus 信息框 position 为空，系统表列为未知轨道位置。目录把 Tantalus 放在 2.4 AU，超出至少六颗行星的实际可核范围，且会与真实系外行星 AEgir(3.53 AU) 之间形成无依据的间隔。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "urs-system-halo",
+          "body_id": "urs-system-halo",
+          "field": "star_model",
+          "current": "单颗 G 型恒星（spect: G）",
+          "proposed": "三合星：主星 Urs + 伴星 Fied + Joori",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Urs_system",
+          "source_locator": "导言：a trinary star system, housing the primary star Urs, and the orbiting stars Fied and Joori；Sanghelios 条目亦称 triple star system",
+          "reasoning": "Urs 是 Urs–Fied–Joori 三合星，Sanghelios 绕主星 Urs 运行。目录只用一颗 G 星代表系统中心，既缺 Fied、Joori 两个恒星成员，也使 Sanghelios 的 1.366 AU/1.597 年开普勒关系建立在单一 1 M☉ 中心上。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "urs-system-halo",
+          "body_id": "suban-halo",
+          "field": "orbit_order_and_radius",
+          "current": "Suban a=0.0020 AU r=1700 km；Qikost a=0.0040 AU r=1700 km（同半径）",
+          "proposed": "次序确认：Suban 为第一（最近）卫星，Qikost 为第二（更远）卫星；相对大小仍未解，两星均只被描述为 massive，未公布直径",
+          "unit": "km",
+          "status": "unresolved",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Suban",
+          "source_locator": "Infobox position=First moon；Orbital characteristics：Suban is the closer of the two moons；Qikost 条目 position=Second moon 并注 Suban is described as the \"nearest moon\"",
+          "reasoning": "Halopedia 只确认 Suban 更近、Qikost 更远，二者都被称为 massive，没有给出直径或谁更大。目录把两颗卫星半径都设为 1700 km，属于占位值，无法据此判断大小；此前“Suban 更大”的常见说法在本次打开的页面中没有依据。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "urs-system-halo",
+          "body_id": "sanghelios-halo",
+          "field": "periodYears",
+          "current": 1.597,
+          "proposed": 1.597,
+          "unit": "yr",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Sanghelios",
+          "source_locator": "Planet infobox：position=Fourth planet；yearlength=583.3 days；diameter=15038 km",
+          "reasoning": "583.3 天 = 1.597 年，与目录一致；直径 15038 km 对应半径 7519 km，也与目录一致。但 Sanghelios 是 Urs 第四行星，目录缺 I–III（见 coverage/conflicts），且母星模型应为三合星。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-108526",
+          "body_id": "harvest-halo",
+          "field": "moonCount",
+          "current": 0,
+          "proposed": 0,
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Harvest",
+          "source_locator": "Planet infobox：position=Fourth planet；moon(s)=None；diameter=4012 km",
+          "reasoning": "Harvest 为 Epsilon Indi IV，无天然卫星，直径 4012 km（半径 2006 km，与目录一致）。目录缺同系统另外四颗近轨行星（见 missing）。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-108526",
+          "body_id": "harvest-halo",
+          "field": "aAU",
+          "current": 0.75,
+          "proposed": "保留 0.75 可接受，但必须同时存在三颗更内侧行星，才能符合“第四行星”",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Epsilon_Indi_system",
+          "source_locator": "导言：consists of the star Epsilon Indi and five planets in close orbit（引 Contact Harvest 第 5 章）",
+          "reasoning": "系统只有五颗近轨行星、Harvest 为第四颗，因此 0.75 AU 只能作为第四颗的估计位置；目录目前只有 Harvest 一颗，0.75 AU 的“第四”编号没有内侧成员支撑。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hestia-halo",
+          "body_id": "meridian-halo",
+          "field": "radiusKm",
+          "current": 1537,
+          "proposed": 1537,
+          "unit": "km",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Meridian",
+          "source_locator": "Planet infobox：position=Seventh natural satellite；diameter=3073 km；atmosphere=1.2 (N2, O2)；colonized=2431",
+          "reasoning": "直径 3073 km 对应半径 1536.5 km，与目录 1537 km 一致；第七颗卫星、可呼吸大气、人类殖民地（即宜居卫星）均得到确认。目录的 6 颗未命名卫星 + Meridian = 7 颗，次序也与“第七颗”相符。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hestia-halo",
+          "body_id": "hestia-v-halo",
+          "field": "moonCount",
+          "current": 7,
+          "proposed": 7,
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Hestia_V",
+          "source_locator": "Planet infobox：position=Fifth planet；moon(s)=7；G: Meridian；正文 at least seven natural satellites",
+          "reasoning": "Hestia V 为第五行星、至少七颗卫星，Meridian 为第七颗，目录 6 未命名 + Meridian 的结构正确。Hestia V 半径 58232 km（木星半径）无官方直径支持，属估计占位；系统“至少五颗行星”亦与目录 4 未命名 + V 相符。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "sigma-octanus-halo",
+          "body_id": "sigma-octanus-halo",
+          "field": "star_model",
+          "current": "单颗恒星（landmark 中心）",
+          "proposed": "双星系统：Sigma Octanus A/B（目录缺伴星）",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Sigma_Octanus_system",
+          "source_locator": "导言：at least four planets orbiting a binary star",
+          "reasoning": "系统条目明确写双星、至少四颗行星。目录以单中心表示，四颗行星（3 未命名 + IV）数量正确，但缺双星结构；IV 的 2.4 AU 与 3.718 年无原著依据，属估计。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "sigma-octanus-halo",
+          "body_id": "sigma-octanus-iv-halo",
+          "field": "position_and_moon",
+          "current": "第四颗行星、唯一卫星 Highpoint；a=2.4 AU",
+          "proposed": "第四行星与 Highpoint 唯一天然卫星确认；a=2.4 AU 为估计值",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Sigma_Octanus_IV",
+          "source_locator": "Planet infobox：position=Fourth planet；moon(s)=Highpoint；Highpoint 条目：only natural satellite",
+          "reasoning": "Sigma Octanus IV 为第四行星、仅一颗卫星 Highpoint，目录结构正确（Highpoint parent=sigma-octanus-iv）。2.4 AU/3.718 年未见原著给出，只能作为估计。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-16496",
+          "body_id": "eps-eri-b",
+          "field": "aAU",
+          "current": 3.53,
+          "proposed": 3.53,
+          "unit": "AU",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://www.halopedia.org/Epsilon_Eridani_system",
+          "source_locator": "Planetary system：at least six planets, two asteroid belts；Epsilon Eridani b 为真实系外行星（本目录 exoplanets.ts 记录 3.53 AU）",
+          "reasoning": "真实 AEgir 位于 3.53 AU，虚构成员最外为 Tantalus 2.4 AU（且其位置本身无依据），两者没有重叠轨道。Halopedia 只保证“至少六颗行星”；若再把 Epsilon Eridani I、IV 作为独立天体加入，除非先解决它们与 Beta Gabriel/Circumstance/Tantalus 的身份重叠，否则会重复计数。AEgir 本身与虚构名册不冲突。",
+          "confidence": "medium"
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "hyg-16496",
+          "suggested_id": "epsilon-eridani-i-halo",
+          "name": "Epsilon Eridani I",
+          "type": "planet",
+          "parent_id": "hyg-16496",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "最靠恒星的行星，仅有天文编号；Halopedia 注明其俗名可能就是 Beta Gabriel/Circumstance/Tantalus 之一"
+          },
+          "source_url": "https://www.halopedia.org/Epsilon_Eridani_system",
+          "source_locator": "Planetary system 表首行：Epsilon Eridani I — Closest planet to the star",
+          "note": "目录完全没有第一行星；加入前须先解决它与三个俗名殖民地的身份重叠，否则会重复计数。"
+        },
+        {
+          "system_id": "hyg-16496",
+          "suggested_id": "epsilon-eridani-iv-halo",
+          "name": "Epsilon Eridani IV",
+          "type": "planet",
+          "parent_id": "hyg-16496",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "内乱发生地，仅有天文编号"
+          },
+          "source_url": "https://www.halopedia.org/Epsilon_Eridani_system",
+          "source_locator": "Planetary system 表：Epsilon Eridani IV — Known to be the site of an Insurrection",
+          "note": "与 Epsilon Eridani I 同样存在俗名重叠问题。"
+        },
+        {
+          "system_id": "hyg-108526",
+          "suggested_id": "epsilon-indi-i-halo",
+          "name": "Epsilon Indi I",
+          "type": "planet",
+          "parent_id": "hyg-108526",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "五颗近轨行星中最内侧，未命名"
+          },
+          "source_url": "https://www.halopedia.org/Epsilon_Indi_system",
+          "source_locator": "导言：five planets in close orbit（Contact Harvest ch.5）；Harvest 条目 position=Fourth planet",
+          "note": "目录仅 Harvest 一颗，缺 I–III、V 四颗。"
+        },
+        {
+          "system_id": "hyg-108526",
+          "suggested_id": "epsilon-indi-ii-halo",
+          "name": "Epsilon Indi II",
+          "type": "planet",
+          "parent_id": "hyg-108526",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "未命名近轨行星"
+          },
+          "source_url": "https://www.halopedia.org/Epsilon_Indi_system",
+          "source_locator": "同上（five planets in close orbit）",
+          "note": "位于 Harvest（IV）内侧。"
+        },
+        {
+          "system_id": "hyg-108526",
+          "suggested_id": "epsilon-indi-iii-halo",
+          "name": "Epsilon Indi III",
+          "type": "planet",
+          "parent_id": "hyg-108526",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "未命名近轨行星，紧邻 Harvest 内侧"
+          },
+          "source_url": "https://www.halopedia.org/Epsilon_Indi_system",
+          "source_locator": "同上（five planets in close orbit）",
+          "note": "Harvest 为第四颗，故 III 在 0.75 AU 以内。"
+        },
+        {
+          "system_id": "hyg-108526",
+          "suggested_id": "epsilon-indi-v-halo",
+          "name": "Epsilon Indi V",
+          "type": "planet",
+          "parent_id": "hyg-108526",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "五颗近轨行星最外侧，未命名"
+          },
+          "source_url": "https://www.halopedia.org/Epsilon_Indi_system",
+          "source_locator": "同上（five planets in close orbit）",
+          "note": "目录缺第五颗。"
+        },
+        {
+          "system_id": "urs-system-halo",
+          "suggested_id": "fied-halo",
+          "name": "Fied",
+          "type": "star",
+          "parent_id": "urs-system-halo",
+          "params": {
+            "spect": null,
+            "massSolar": null,
+            "note": "绕主星 Urs 运行的伴星，与 Joori 及至少四颗行星同系统"
+          },
+          "source_url": "https://www.halopedia.org/Fied",
+          "source_locator": "导言：Fied is one of three stars in the trinary Urs system. It orbits the primary star Urs along with the star Joori and at least four planets",
+          "note": "目录把 Urs 系统画成单颗 G 星，缺两个恒星成员。"
+        },
+        {
+          "system_id": "urs-system-halo",
+          "suggested_id": "joori-halo",
+          "name": "Joori",
+          "type": "star",
+          "parent_id": "urs-system-halo",
+          "params": {
+            "spect": null,
+            "massSolar": null,
+            "note": "Urs 三合星的第三颗成员"
+          },
+          "source_url": "https://www.halopedia.org/Urs_system",
+          "source_locator": "导言：a trinary star system, housing the primary star Urs, and the orbiting stars Fied and Joori",
+          "note": "与 Fied 一起补足三合星结构。"
+        }
+      ],
+      "conflicts": [
+        {
+          "system_id": "hyg-16496",
+          "body_id": "tribute-halo",
+          "issue": "第二/第三行星次序颠倒",
+          "current": "Tribute 0.75 AU < Reach 1.058 AU",
+          "proposed": "Reach 在内、Tribute 在外",
+          "source_url": "https://www.halopedia.org/Epsilon_Eridani_system",
+          "reasoning": "官方行星编号直接否定目录的轨道排序。"
+        },
+        {
+          "system_id": "hyg-16496",
+          "body_id": "circumstance-halo",
+          "issue": "三个殖民地轨道位置未知，且可能与 Epsilon Eridani I/IV 重合",
+          "current": "Circumstance 1.3 / Beta Gabriel 1.85 / Tantalus 2.4 AU 被当作确定值",
+          "proposed": "标为未知/估计，并先解决与 I、IV 的身份重叠",
+          "source_url": "https://www.halopedia.org/Epsilon_Eridani_system",
+          "reasoning": "系统表对三者均写 Unknown orbital position，并注明 I/IV 可能正是其中某个俗名。"
+        },
+        {
+          "system_id": "urs-system-halo",
+          "body_id": "urs-system-halo",
+          "issue": "三合星被压成单颗 G 星",
+          "current": "单 G 星中心 + Sanghelios",
+          "proposed": "Urs + Fied + Joori 三合星；并补 Urs I–III",
+          "source_url": "https://www.halopedia.org/Urs_system",
+          "reasoning": "Urs 为三合星，Sanghelios 为第四行星；目录既缺伴星也缺内侧三颗行星。"
+        },
+        {
+          "system_id": "sigma-octanus-halo",
+          "body_id": "sigma-octanus-halo",
+          "issue": "双星系统被建成单星",
+          "current": "单中心 + 3 未命名 + IV",
+          "proposed": "双星 + 至少四颗行星",
+          "source_url": "https://www.halopedia.org/Sigma_Octanus_system",
+          "reasoning": "Halopedia 明确双星；行星数量目录已满足。"
+        }
+      ],
+      "inaccessible": [
+        "https://www.halowaypoint.com/en-us/universe/locations/reach — 未直接打开，Reach 数据取自 Halopedia 对其的引用",
+        "https://www.halowaypoint.com/en-us/universe/locations/sanghelios — 未直接打开（页面依赖脚本），Sanghelios 数据取自 Halopedia",
+        "https://www.halopedia.org/Epsilon_Eridani_b — 页面不存在（404 missingtitle），真实 AEgir 参数改用目录 exoplanets.ts"
+      ],
+      "coverage": "已开页：Epsilon Eridani system、Reach、Tribute、Circumstance、Beta Gabriel、Tantalus、Urs system、Sanghelios、Suban、Qikost、Fied、Epsilon Indi system、Harvest、Hestia system、Hestia V、Meridian、Sigma Octanus system、Sigma Octanus IV、Highpoint。确认：Reach II 及其双月 Turul/Csodaszarvas 次序大小、Tribute III + Emese、Suban 内 Qikost 外、Harvest IV 无卫星、Hestia V 七卫星且 Meridian 第七、Sigma Octanus IV + 唯一卫星 Highpoint。未核：Urs 各子星光谱型与质量、Suban/Qikost 实际直径、Hestia V 物理半径、Sigma Octanus 伴星名称。"
+    },
+    {
+      "work": "沙丘",
+      "findings": [
+        {
+          "system_id": "hyg-30365",
+          "body_id": "arrakis-dune",
+          "field": "position",
+          "current": "第三行星（Canopus I/II 在内侧）",
+          "proposed": "第三行星，确认",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/List_of_Dune_terminology",
+          "source_locator": "A 节：Arrakis – the planet known as Dune; the third planet of Canopus（原著 Terminology 词条）",
+          "reasoning": "原著词汇表把厄拉科斯定为老人星（Alpha Carinae/Canopus）第三行星，目录的 Canopus I、II + Arrakis 结构正确。注意 Dune Encyclopedia 的 Canopus 系统另列六颗行星（Seban、Menaris、Arrakis、Extaris、Ven、Revona），目录只建到第三颗，属衍生资料的额外成员，未擅自补入。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-30365",
+          "body_id": "arrakis-dune",
+          "field": "aAU",
+          "current": 118,
+          "proposed": "118 AU 属估计值：原著未给距离；按 Canopus 光度约 1.07e4 L☉，宜居带约 100 AU，118 AU 物理上自洽",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Arrakis",
+          "source_locator": "信息框与正文均未给轨道半长轴；Canopus 数据见 Stars#Alpha Carinae（白超巨星，绝对星等 -5.53）",
+          "reasoning": "打开的 Arrakis 页没有给出 AU 距离，118 AU 不是原著数据；但 Canopus 极亮，宜居带在 ~100 AU 量级，故该值可作为物理估计保留，应标注 estimated。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hyg-30365",
+          "body_id": "arrakis-first-moon-dune",
+          "field": "radiusKm",
+          "current": 1700,
+          "proposed": "1700 km 属估计值（无出版直径）；“较大、有拳头状地貌”的描述确认",
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/First_moon",
+          "source_locator": "导言：the larger of the planet's two moons；darker weathered area vaguely resembling a human hand or clenched human fist（'Hand of God'）",
+          "reasoning": "第一卫星确为较大者、有拳头状暗区（Hand of God），目录描述正确；但页面未给直径，1700 km 只能是估计。Arrakis 正文另述第一卫星较大、有 fist 地貌，第二卫星似袋鼠。Dune Encyclopedia（非原著）给两颗卫星另取名 Krelln 与 Arvon，目录采用原著通称 First Moon / Muad'Dib，来源选择正确。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-30365",
+          "body_id": "arrakis-muaddib-dune",
+          "field": "radiusKm",
+          "current": 920,
+          "proposed": "920 km 属估计值；“较小、形似袋鼠”的描述确认",
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Muad%27dib_(moon)",
+          "source_locator": "导言：the second moon of Arrakis, the smaller of the planet's two moons；named after the kangaroo mouse",
+          "reasoning": "Muad'Dib 为第二、较小卫星并因袋鼠得名，目录描述正确；无直径数据，920 km 为估计，且与第一卫星 1700 km 的比例无来源。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-98924",
+          "body_id": "caladan-dune-world",
+          "field": "position",
+          "current": "第三行星（Delta Pavonis I、II 在内侧）",
+          "proposed": "第三行星，确认",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Caladan",
+          "source_locator": "导言：the third planet orbiting the star Delta Pavonis；引 Dune Terminology 'CALADAN: third planet of Delta Pavonis'；官方称 III Delta Pavonis",
+          "reasoning": "原著词汇表与小说均称卡拉丹为 Delta Pavonis 第三行星，目录 I、II、Caladan 的次序正确。同页还提到 Delta Pavonis 系另有 Harmonthep 行星（见 missing）。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-119135",
+          "body_id": "giedi-prime-dune-world",
+          "field": "planet_number",
+          "current": "目录未编号，单行星 0.75 AU",
+          "proposed": "原著只写 'planet of Ophiuchi B (36)'，未给行星序号；0.75 AU 为估计",
+          "unit": "",
+          "status": "unresolved",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Giedi_Prime",
+          "source_locator": "引 Dune Terminology：GIEDI PRIME: the planet of Ophiuchi B (36), homeworld of House Harkonnen；Stars#Ophiuchi：36 Ophiuchi 双星，Giedi Prime 为其行星",
+          "reasoning": "Frank Herbert 词汇表只给母星 36 Ophiuchi B，没有“第三行星/第几行星”的编号，因此不能像 Ix 那样补内侧行星；目录的 0.75 AU 与单行星结构属于估计，不是冲突。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-75182",
+          "body_id": "ix-dune-world",
+          "field": "planet_number",
+          "current": "单行星 0.75 AU",
+          "proposed": "第九行星；必须补 I–VIII 八颗内侧行星，Ix 应位于系统外侧而非 0.75 AU",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Ix",
+          "source_locator": "导言引 Dune Messiah《Excerpts from the Death Cell Interview with Bronso of IX》：we derived our name from the fact that we are the ninth planet of our sun；Alkalurops 条目：home to planet Ix",
+          "reasoning": "Ix 之名即“第九行星”，目录只有一颗且放在 0.75 AU，既缺八颗内侧行星，也使“第九”失去意义。Alkalurops 页确认 Ix 的母星为 Mu1 Boo，与目录 hyg-75182 对应。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-75182",
+          "body_id": "ix-dune-world",
+          "field": "aAU",
+          "current": 0.75,
+          "proposed": "应大于内侧八颗行星的轨道（具体值无原著数据，需估计）",
+          "unit": "AU",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Ix",
+          "source_locator": "同上（ninth planet of our sun）",
+          "reasoning": "作为第九行星，0.75 AU 只在极端紧凑系统中才可能；更重要的是目录缺 8 颗内侧成员，单独保留 0.75 AU 会与“第九”编号矛盾。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hyg-114609",
+          "body_id": "salusa-dune-world",
+          "field": "position_and_host",
+          "current": "第三行星；母星映射 Gamma Piscium（hyg-114609, 6Gam Psc）",
+          "proposed": "第三行星确认；Gamma Waiping = Gamma Piscium 的对应为社区资料，非同书原文",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Salusa_Secundus",
+          "source_locator": "导言：the third planet in the Gamma Waiping star system；引 Dune Terminology p.341。Stars#Gamma Waiping：Also known as Gamma Piscium ... home to at least seven planets, including Salusa Secundus",
+          "reasoning": "原著词汇表给“Gamma Waiping 第三行星”，Dune Wiki 的 Stars 页把 Gamma Waiping 等同于 Gamma Piscium 并称至少七颗行星；目录用 HYG 的 Gamma Piscium 对应，方向正确。但该等同是社区整理（Daniels gazetteer），应标注来源层级。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hyg-114609",
+          "body_id": "salusa-dune-world",
+          "field": "aAU",
+          "current": 8,
+          "proposed": "8.0 AU 属估计；至少缺 I、II 两颗内侧行星",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Stars",
+          "source_locator": "Gamma Waiping 节：home to at least seven planets, including Salusa Secundus；Salusa 条目：third planet",
+          "reasoning": "第三行星意味着至少两颗内侧行星，系统页更称至少七颗；目录只有 Salusa 一颗，8 AU 无原著依据。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hyg-79640",
+          "body_id": "poritrin-dune",
+          "field": "position_and_host",
+          "current": "第三行星；母星映射 Epsilon Ophiuchi（hyg-79640, Yed Posterior）",
+          "proposed": "第三行星确认（但出自 Dune Encyclopedia，非 Frank Herbert 词汇表）；Epsilon Alangue = Epsilon Ophiuchi 为社区对应",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Poritrin",
+          "source_locator": "导言：the third planet in the star system Epsilon Alangue；页面挂 {{Or-DE,Ex}}（Dune Encyclopedia 来源）。Stars#Epsilon：Also known as Epsilon Alangue and Yed Posterior ... home to the planet Poritrin",
+          "reasoning": "Poritrin 确为 Epsilon Alangue 第三行星，Epsilon Alangue = Epsilon Ophiuchi = Yed Posterior，与目录 hyg-79640 对应。关键区别：该条来自 Dune Encyclopedia（1984 衍生资料），不是弗兰克·赫伯特的小说附录，目录应把证据层级降为衍生资料。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-79640",
+          "body_id": "poritrin-dune",
+          "field": "aAU",
+          "current": 9,
+          "proposed": "9.0 AU 属估计；至少缺 I、II 两颗内侧行星",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Poritrin",
+          "source_locator": "导言：third planet in the star system Epsilon Alangue（无距离数据）",
+          "reasoning": "第三行星隐含两颗内侧行星，目录只有 Poritrin 一颗；9 AU 与 17.08 年周期为按恒星质量估算的结果。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hyg-95799",
+          "body_id": "corrin-dune",
+          "field": "body_status",
+          "current": "作为 Sigma Draconis 的行星，a=0.64 AU",
+          "proposed": "Corrin 只是“Sigma Draconis 附近的地点”，是否为行星未确认；轨道参数无依据",
+          "unit": "",
+          "status": "unresolved",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Corrin",
+          "source_locator": "导言：Corrin was a location near the star Sigma Draconis, from which the Battle of Corrin and House Corrino derived their names",
+          "reasoning": "Dune Wiki 只说 Corrin 是 Sigma Draconis 附近的地点，未称其为行星；同页 Stars#Sigma Draconis 又列 Corrin 与 Ishkal 为该系行星，来源彼此不完全一致。目录把 Corrin 当确定行星并给 0.64 AU，证据不足。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "thalim-dune-system",
+          "body_id": "tleilax-dune-world",
+          "field": "position",
+          "current": "Thalim 唯一行星",
+          "proposed": "确认",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/Tleilax",
+          "source_locator": "导言引 Dune Terminology：TLEILAX: lone planet of Thalim",
+          "reasoning": "Tleilax 是 Thalim 的唯一行星，目录结构（thalim 系统 + 单行星）正确；0.75 AU 与 0.6495 年仍是估计。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-30365",
+          "body_id": "arrakis-dune",
+          "field": "canon_provenance",
+          "current": "Canopus I/II 由“第三行星”推知，无名称",
+          "proposed": "保留为推知成员，但应标注“由原著行星序号反推”，与有名称的 Arrakis 区分",
+          "unit": "",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://dune.fandom.com/wiki/List_of_Dune_terminology",
+          "source_locator": "A 节 Arrakis 词条（third planet of Canopus）；对照 Canopus system/DE，Dune Encyclopedia 另列六颗行星与 Krelln/Arvon 两名",
+          "reasoning": "原著只给第三行星，Canopus I/II 的位置与数量是由序号推得，目录注释已说明；建议在数据层把 evidence 标为 inferred，避免与原著明示天体同级。Dune Encyclopedia 的补充（六行星、卫星别名）不应与原著词条混用。",
+          "confidence": "high"
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "hyg-75182",
+          "suggested_id": "ix-dune-world-i",
+          "name": "Ix I",
+          "type": "planet",
+          "parent_id": "hyg-75182",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "第九行星内侧的未命名行星"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Ix",
+          "source_locator": "Dune Messiah 引文：Ix ... ninth planet of our sun",
+          "note": "补足 I–VIII 的第一颗。"
+        },
+        {
+          "system_id": "hyg-75182",
+          "suggested_id": "ix-dune-world-ii",
+          "name": "Ix II",
+          "type": "planet",
+          "parent_id": "hyg-75182",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "未命名内侧行星"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Ix",
+          "source_locator": "同上",
+          "note": ""
+        },
+        {
+          "system_id": "hyg-75182",
+          "suggested_id": "ix-dune-world-iii",
+          "name": "Ix III",
+          "type": "planet",
+          "parent_id": "hyg-75182",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "未命名内侧行星"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Ix",
+          "source_locator": "同上",
+          "note": ""
+        },
+        {
+          "system_id": "hyg-75182",
+          "suggested_id": "ix-dune-world-iv",
+          "name": "Ix IV",
+          "type": "planet",
+          "parent_id": "hyg-75182",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "未命名内侧行星"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Ix",
+          "source_locator": "同上",
+          "note": ""
+        },
+        {
+          "system_id": "hyg-75182",
+          "suggested_id": "ix-dune-world-v",
+          "name": "Ix V",
+          "type": "planet",
+          "parent_id": "hyg-75182",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "未命名内侧行星"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Ix",
+          "source_locator": "同上",
+          "note": ""
+        },
+        {
+          "system_id": "hyg-75182",
+          "suggested_id": "ix-dune-world-vi",
+          "name": "Ix VI",
+          "type": "planet",
+          "parent_id": "hyg-75182",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "未命名内侧行星"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Ix",
+          "source_locator": "同上",
+          "note": ""
+        },
+        {
+          "system_id": "hyg-75182",
+          "suggested_id": "ix-dune-world-vii",
+          "name": "Ix VII",
+          "type": "planet",
+          "parent_id": "hyg-75182",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "未命名内侧行星"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Ix",
+          "source_locator": "同上",
+          "note": ""
+        },
+        {
+          "system_id": "hyg-75182",
+          "suggested_id": "ix-dune-world-viii",
+          "name": "Ix VIII",
+          "type": "planet",
+          "parent_id": "hyg-75182",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "紧邻 Ix 内侧的未命名行星"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Ix",
+          "source_locator": "同上",
+          "note": "补足后 Ix 方为第九颗。"
+        },
+        {
+          "system_id": "hyg-114609",
+          "suggested_id": "gamma-waiping-i-dune",
+          "name": "Gamma Waiping I",
+          "type": "planet",
+          "parent_id": "hyg-114609",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "Salusa 内侧第一颗，未命名"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Stars",
+          "source_locator": "Gamma Waiping 节：home to at least seven planets；Salusa 为第三行星",
+          "note": "第三行星隐含至少两颗内侧行星。"
+        },
+        {
+          "system_id": "hyg-114609",
+          "suggested_id": "gamma-waiping-ii-dune",
+          "name": "Gamma Waiping II",
+          "type": "planet",
+          "parent_id": "hyg-114609",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "Salusa 内侧第二颗，未命名"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Stars",
+          "source_locator": "同上",
+          "note": "系统页称至少七颗，IV–VII 亦缺但无任何名称/数据。"
+        },
+        {
+          "system_id": "hyg-79640",
+          "suggested_id": "epsilon-alangue-i-dune",
+          "name": "Epsilon Alangue I",
+          "type": "planet",
+          "parent_id": "hyg-79640",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "Poritrin 内侧第一颗，未命名"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Poritrin",
+          "source_locator": "导言：the third planet in the star system Epsilon Alangue",
+          "note": "第三行星隐含两颗内侧行星。"
+        },
+        {
+          "system_id": "hyg-79640",
+          "suggested_id": "epsilon-alangue-ii-dune",
+          "name": "Epsilon Alangue II",
+          "type": "planet",
+          "parent_id": "hyg-79640",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "Poritrin 内侧第二颗，未命名"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Poritrin",
+          "source_locator": "同上",
+          "note": ""
+        },
+        {
+          "system_id": "hyg-98924",
+          "suggested_id": "harmonthep-dune",
+          "name": "Harmonthep",
+          "type": "planet",
+          "parent_id": "hyg-98924",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "Delta Pavonis 系另一颗有名称的行星，行星序号未定"
+          },
+          "source_url": "https://dune.fandom.com/wiki/Stars",
+          "source_locator": "Delta Pavonis 节：home to the planets Caladan and Harmonthep",
+          "note": "目录 Delta Pavonis 仅有 I、II、Caladan，缺 Harmonthep。"
+        }
+      ],
+      "conflicts": [
+        {
+          "system_id": "hyg-75182",
+          "body_id": "ix-dune-world",
+          "issue": "Ix 为第九行星，目录却只有一颗且置于 0.75 AU",
+          "current": "单行星 0.75 AU",
+          "proposed": "补 I–VIII，Ix 移至外侧",
+          "source_url": "https://dune.fandom.com/wiki/Ix",
+          "reasoning": "Dune Messiah 原文直接说明 Ix 得名于第九行星。"
+        },
+        {
+          "system_id": "hyg-119135",
+          "body_id": "giedi-prime-dune-world",
+          "issue": "原著未给 Giedi Prime 行星序号，目录 0.75 AU 无依据",
+          "current": "单行星 0.75 AU",
+          "proposed": "标为位置未知/估计，不补内侧行星",
+          "source_url": "https://dune.fandom.com/wiki/Giedi_Prime",
+          "reasoning": "Dune Terminology 只写 'planet of Ophiuchi B (36)'。"
+        },
+        {
+          "system_id": "hyg-79640",
+          "body_id": "poritrin-dune",
+          "issue": "“Epsilon Alangue 第三行星”来自 Dune Encyclopedia，不是弗兰克·赫伯特附录",
+          "current": "与原著词条同级呈现",
+          "proposed": "标注为 Dune Encyclopedia 衍生设定",
+          "source_url": "https://dune.fandom.com/wiki/Poritrin",
+          "reasoning": "页面挂 {{Or-DE,Ex}}，Epsilon Alangue 页亦挂 {{Encyclopedia}}；任务要求区分原著附录与衍生资料。"
+        },
+        {
+          "system_id": "hyg-95799",
+          "body_id": "corrin-dune",
+          "issue": "Corrin 是否行星不明确",
+          "current": "确定行星，0.64 AU",
+          "proposed": "标为未确认地点/行星",
+          "source_url": "https://dune.fandom.com/wiki/Corrin",
+          "reasoning": "页面称 Corrin 是 Sigma Draconis 附近的地点，未称行星；行星身份只见于 Stars 页。"
+        }
+      ],
+      "inaccessible": [
+        "https://dune.fandom.com/wiki/Gamma_Waiping — 独立页面不存在（404），改用 Stars#Gamma_Waiping",
+        "https://dune.fandom.com/wiki/Epsilon_Ophiuchi — 页面不存在，改用 Stars#Epsilon",
+        "原著《Dune》附录 Terminology of the Imperium 实体书 — 未直接查阅，引文经 dune.fandom 页面转引"
+      ],
+      "coverage": "已开页：Arrakis、First moon、Muad'dib (moon)、Caladan、Giedi Prime、Ix、Salusa Secundus、Poritrin、Tleilax、Corrin、Alkalurops、Epsilon Alangue、Stars（Alpha Carinae/Delta Pavonis/Epsilon/Gamma Waiping/Ophiuchi/Sigma Draconis/Sources）。确认：Arrakis=Canopus III、Caladan=Delta Pavonis III、Giedi Prime=36 Oph B（无行星序号）、Ix=Alkalurops IX、Salusa=Gamma Waiping III 且 Gamma Waiping=Gamma Piscium、Poritrin=Epsilon Alangue III 且=Epsilon Ophiuchi、Tleilax=Thalim 唯一行星。未核：Canopus/Delta Pavonis 各行星实际距离（原著均未给）、Arrakis 两卫星直径、Gamma Waiping IV–VII、Giedi Prime 卫星。"
+    },
+    {
+      "work": "阿凡达",
+      "findings": [
+        {
+          "system_id": "hyg-71456",
+          "body_id": "polyphemus-avatar",
+          "field": "radiusKm",
+          "current": 24622,
+          "proposed": 24622,
+          "unit": "km",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://www.avatar.com/pandorapedia/polyphemus",
+          "source_locator": "正文：Comparable in size to Neptune, Polyphemus exerts strong gravitational and magnetic influence on Pandora",
+          "reasoning": "官方 Pandorapedia 明确说 Polyphemus 大小与海王星相当（半径 24622 km），与目录完全一致。注意：fandom 的 Polyphemus 页写直径 123,900 km（接近木星），与官方“海王星级”矛盾；应以官方 Pandorapedia 为准，并记录该分歧。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "polyphemus-avatar",
+          "field": "moonCount",
+          "current": 5,
+          "proposed": 14,
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://www.avatar.com/pandorapedia/polyphemus",
+          "source_locator": "正文：the gas giant around which Pandora and her 13 lunar sisters orbit（共 14 颗）",
+          "reasoning": "官方与 fandom 均称 14 颗卫星；目录只列 Pandora、Dante、Hades、Cassandra、Chaos 五颗（另有 Poly-L4/L5 被当作 Polyphemus 轨道上的共轨天体，而非卫星）。缺 9 颗未命名卫星。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "pandora-avatar",
+          "field": "radiusKm",
+          "current": 5724,
+          "proposed": 5724,
+          "unit": "km",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Pandora",
+          "source_locator": "Infobox：diameter=11,447 km；mass=0.72 Earth；gravity=0.8 g（引 An Activist Survival Guide p.6）",
+          "reasoning": "直径 11447 km → 半径 5723.5 km，与目录 5724 km 一致；质量 0.72 地球质量也由同一官方手册页给出（目录 fictionCalibration 已用此来源）。注意同页正文另写“质量约半个地球”，与信息框 0.72 矛盾，信息框有页码引用，采信 0.72。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "pandora-avatar",
+          "field": "moon_ordinal",
+          "current": "第 3 颗卫星（Dante 1、Hades 2、Pandora 3、Cassandra 4、Chaos 5）",
+          "proposed": "Pandora 是 Polyphemus 第 5 颗卫星；其内侧应还有两颗未命名卫星",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Pandora",
+          "source_locator": "导言：Pandora is the fifth moon of the gas giant Polyphemus（引 Avatar: The Exhibition 照片）",
+          "reasoning": "Pandora 被明确称为第五颗卫星，而目录把它排在 Hades 之后、Cassandra 之前（第三）。若采信“第五”，则 Dante(1)、Hades(2) 与 Pandora(5) 之间必须插入两颗未命名卫星，Cassandra/Chaos 顺延。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "polyphemus-avatar",
+          "field": "aAU",
+          "current": 1.12,
+          "proposed": "1.12 AU（保留；1.2 AU 之说本轮无法复核）",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Pandora",
+          "source_locator": "导言：orbits Alpha Centauri A at a distance of 1.2 AU (179.5 million kilometers)（引 Empire 2026 年 1 月号）",
+          "reasoning": "代码用 1.12 AU，官方文本只说“与地球轨道相当”；1.2 AU / 179.5M km 的说法在抓取页面中不存在，降为 estimate，保留 1.12 AU。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "dante-avatar",
+          "field": "canon_provenance",
+          "current": "作为既定卫星，描述其潮汐火山",
+          "proposed": "标注为 2009 年游戏数据挖掘内容（非电影正典，是否正典未定）",
+          "unit": "",
+          "status": "corrected",
+          "evidence_level": "game",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Dante",
+          "source_locator": "页首注：Information here comes from data/datamining in the non-canon Avatar: The Game ... unclear if this information is canon",
+          "reasoning": "Dante 是 Polyphemus 最内侧卫星、Hades 为第二，这两点来自游戏文件数据挖掘；同样注记也见于 Hades、Chaos 页。目录把它们当既定正典，应降级为 game continuity（与 Bacchus/Poly-L4/L5 同级）。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "cassandra-avatar",
+          "field": "radiusKm",
+          "current": 3300,
+          "proposed": "3300 km 为下限估计：直径 over 6,500 km；Cassandra 是第二大卫星、Pandora 最大",
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Cassandra",
+          "source_locator": "Infobox：diameter=Over 6,500 km；导言：the second largest moon ... Its sister moon, Pandora, is the largest",
+          "reasoning": "直径“超过 6500 km”只能给半径下限 3250 km，目录 3300 km 略高于下限，属合理占位；同时确认 Pandora 为最大卫星、Cassandra 第二大，目录半径 5724 > 3300 与此一致。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "dionysus-avatar",
+          "field": "radiusKm",
+          "current": 9500,
+          "proposed": 9500,
+          "unit": "km",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System",
+          "source_locator": "ACA 节：Dionysus (19,000 km in diameter)",
+          "reasoning": "直径 19000 km → 半径 9500 km，与目录一致；同段也确认 Coeus 的两颗卫星 Dionysus 与 Bacchus（小于 500 km 直径，目录 200 km 半径合理）。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "poly-l4-avatar",
+          "field": "classification",
+          "current": "Polyphemus 轨道上的独立小天体（parent=hyg-71456, a=1.12 AU）",
+          "proposed": "保留共轨处理，但注明 AC 系统页把 Poly-L4/L5 算作 Polyphemus 的 14 颗“卫星”之一（分类冲突）；来源为 2009 游戏",
+          "unit": "",
+          "status": "unresolved",
+          "evidence_level": "game",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System",
+          "source_locator": "ACA 节：fourteen moons orbiting it, including Dante, Hades, Pandora, Cassandra, Chaos, Poly-L4, and Poly-L5",
+          "reasoning": "L4/L5 是 Polyphemus 与 ACA 的拉格朗日共轨点，物理上不能同时是 Polyphemus 的卫星；目录把它当作与 Polyphemus 同 a 的共轨小天体更合理，但与“14 颗卫星”列表的计数口径冲突，需在数据层说明。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "hyg-71453",
+          "body_id": "alpha-centauri-b-avatar",
+          "field": "roster_provenance",
+          "current": "Vulcan…Poseidon 八行星作为 ACB 星表成员",
+          "proposed": "标注为 2009 年游戏限定成员；现实中 Alpha Cen B 无已知行星（Bb 于 2015 年被否定）",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "game",
+          "source_url": "https://en.wikipedia.org/wiki/Alpha_Centauri",
+          "source_locator": "导言：Toliman has no known planets; the only candidate planet, Alpha Centauri Bb, was disproven in 2015",
+          "reasoning": "ACB 八行星名录来自 2009 年游戏资料（avatar fandom ACB 节），与真实天文学冲突：Alpha Cen B 无确认行星。目录注释已说明来源为游戏，但成员仍以正常行星呈现，应统一标记 game continuity 并避免与真实系外行星目录混排。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "alpha-centauri-a-avatar",
+          "field": "planet_roster",
+          "current": "Odyssey、Ulysses、Oceanus、Polyphemus、Coeus 五颗",
+          "proposed": "确认：2 颗岩质 + 3 颗气态巨行星，次序为 Odyssey、Ulysses、Oceanus、Polyphemus、Coeus",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System",
+          "source_locator": "ACA 节：Two terrestrial planets and three gas giants ... The three gas giants were named Oceanus, Polyphemus, and Coeus",
+          "reasoning": "ACA 五行星的成员与次序与目录完全一致；Pandora 作为 Polyphemus 的卫星也已在目录中（并非缺失的行星）。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-70666",
+          "body_id": "proxima-avatar",
+          "field": "memberCount",
+          "current": 0,
+          "proposed": 3,
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System",
+          "source_locator": "ACC 节：One close-in gas giant and two terrestrial planets orbited around ACC（引 The Science of Avatar, Stephen Baxter, 2012）",
+          "reasoning": "《The Science of Avatar》给 Proxima 一颗近轨巨行星 + 两颗岩质行星，目录 Proxima 系统没有任何成员。三者均无名称与轨道参数，且与真实 Proxima 的 b/d（及争议 c）无法对应，因此只能作为 fictional placeholder 加入，不能与真实行星混同。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "bacchus-avatar",
+          "field": "canon_provenance",
+          "current": "目录注释已写“2009 年游戏资料”",
+          "proposed": "确认 game continuity，建议统一加 game 标签/来源字段",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System",
+          "source_locator": "ACA 节：Bacchus (less than 500 km in diameter) ... unusual 'flower petal' orbit",
+          "reasoning": "Bacchus 与 Poly-L4/L5 均只见于 2009 年游戏资料，目录注释方向正确；Bacchus 半径 200 km 与“直径小于 500 km”一致。建议把“游戏设定”提升为结构化字段，而非仅注释。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "oceanus-avatar",
+          "field": "moonCount",
+          "current": 0,
+          "proposed": "数十颗（未命名，无参数）",
+          "unit": "",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System",
+          "source_locator": "ACA 节：Oceanus ... has a swarm of dozens of moons orbiting it",
+          "reasoning": "Oceanus 有“数十颗”卫星，目录未建任何成员；因全部未命名且无数据，只能作为计数缺口记录，不建议逐颗建条目。",
+          "confidence": "medium"
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "hyg-70666",
+          "suggested_id": "proxima-gas-giant-avatar",
+          "name": "Proxima Unidentified Gas Giant",
+          "type": "planet",
+          "parent_id": "hyg-70666",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "《The Science of Avatar》所述近轨巨行星；无名称/轨道"
+          },
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System",
+          "source_locator": "ACC 节：One close-in gas giant and two terrestrial planets（引 The Science of Avatar, 2012）",
+          "note": "与真实 Proxima b/d 无对应关系；加入时须标 fictional，避免与真实系外行星冲突。"
+        },
+        {
+          "system_id": "hyg-70666",
+          "suggested_id": "proxima-rocky-1-avatar",
+          "name": "Proxima Unidentified Rocky Planet 1",
+          "type": "planet",
+          "parent_id": "hyg-70666",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "未命名岩质行星；无轨道参数"
+          },
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System",
+          "source_locator": "ACC 节：Unidentified Rocky Planet 1",
+          "note": ""
+        },
+        {
+          "system_id": "hyg-70666",
+          "suggested_id": "proxima-rocky-2-avatar",
+          "name": "Proxima Unidentified Rocky Planet 2",
+          "type": "planet",
+          "parent_id": "hyg-70666",
+          "params": {
+            "aAU": null,
+            "radiusKm": null,
+            "note": "未命名岩质行星；无轨道参数"
+          },
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System",
+          "source_locator": "ACC 节：Unidentified Rocky Planet 2",
+          "note": ""
+        },
+        {
+          "system_id": "hyg-71456",
+          "suggested_id": "polyphemus-unnamed-moons-avatar",
+          "name": "Polyphemus Unnamed Moons (9)",
+          "type": "moon",
+          "parent_id": "polyphemus-avatar",
+          "params": {
+            "count": 9,
+            "aAU": null,
+            "radiusKm": null,
+            "note": "14 颗卫星中除 Pandora、Dante、Hades、Cassandra、Chaos 外的 9 颗未命名卫星"
+          },
+          "source_url": "https://www.avatar.com/pandorapedia/polyphemus",
+          "source_locator": "正文：Pandora and her 13 lunar sisters；fandom Polyphemus 信息框：Pandora、Cassandra、Hades、Dante、Chaos + 9 other unnamed moons",
+          "note": "合并为一条计数缺口。若采用“Pandora 为第 5 颗卫星”，则其中至少两颗位于 Hades 与 Pandora 之间；逐颗建条目缺名称与参数，建议以 roster 记录 count=9。"
+        }
+      ],
+      "conflicts": [
+        {
+          "system_id": "hyg-71456",
+          "body_id": "polyphemus-avatar",
+          "issue": "14 颗卫星只建了 5 颗",
+          "current": "Pandora、Dante、Hades、Cassandra、Chaos",
+          "proposed": "5 颗具名 + 9 颗未命名（记录 count）",
+          "source_url": "https://www.avatar.com/pandorapedia/polyphemus",
+          "reasoning": "官方 Pandorapedia 与 fandom 一致给出 14 颗。"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "pandora-avatar",
+          "issue": "Pandora 的卫星序号不一致",
+          "current": "第 3 颗",
+          "proposed": "第 5 颗",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Pandora",
+          "reasoning": "fandom 引 Avatar: The Exhibition 称其为第五颗卫星。"
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "polyphemus-avatar",
+          "issue": "Polyphemus 半径：官方 Neptune 级 vs fandom 123,900 km 直径",
+          "current": 24622,
+          "proposed": "以官方 Pandorapedia 的 Neptune 级为准，记 fandom 分歧",
+          "source_url": "https://www.avatar.com/pandorapedia/polyphemus",
+          "reasoning": "官方称 comparable in size to Neptune；fandom 写 123,900 km 直径（约木星），二者不可同时成立。"
+        },
+        {
+          "system_id": "hyg-71453",
+          "body_id": "alpha-centauri-b-avatar",
+          "issue": "游戏八行星 roster 与真实天文学冲突",
+          "current": "Vulcan…Poseidon 作为 ACB 行星",
+          "proposed": "仅作 2009 游戏连续性呈现；现实 ACB 无已知行星",
+          "source_url": "https://en.wikipedia.org/wiki/Alpha_Centauri",
+          "reasoning": "Wikipedia 明确 Toliman 无已知行星，Bb 已被否定。"
+        },
+        {
+          "system_id": "hyg-70666",
+          "body_id": "proxima-avatar",
+          "issue": "Proxima 虚构三星 vs 真实 b/d(+争议 c)",
+          "current": "0 成员",
+          "proposed": "标注 3 颗虚构行星；不得与真实 Proxima b/d 混同",
+          "source_url": "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System",
+          "reasoning": "The Science of Avatar（2012）的巨行星设定与 2016 年后真实发现不符。"
+        }
+      ],
+      "inaccessible": [
+        "https://www.avatar.com/pandorapedia/pandora — 未直接打开，Pandora 数值取自 fandom 对其与官方手册的转引",
+        "https://james-camerons-avatar.fandom.com/wiki/Alpha_Centauri_System#ACC — 已通过 api.php 取得该节，但官网 Academy 页面无独立 Proxima 条目",
+        "The Science of Avatar（Stephen Baxter, 2012）原书 — 未直接查阅，Proxima 三星经 avatar fandom ACC 节转引"
+      ],
+      "coverage": "已开页：avatar.com/pandorapedia/polyphemus（官方）、fandom Polyphemus、Pandora、Dante、Hades、Cassandra、Chaos、Alpha Centauri System（ACA/ACB/ACC 三节）、Wikipedia Alpha Centauri。确认：ACA 五行星（Odyssey/Ulysses/Oceanus/Polyphemus/Coeus）、Polyphemus 14 卫星（5 具名+9 未命名）、Pandora 直径 11447 km/质量 0.72 地球、Cassandra 第二大、Dionysus 19,000 km 直径、Polyphemus 官方 Neptune 级半径、ACB 八行星为 2009 游戏设定且现实无行星、Proxima 三星仅见 2012 书。未核：Pandora 第五卫星的原始展板、Polyphemus 真实半径（官方与 fandom 冲突未解）、9 颗未命名卫星的任何参数、Oceanus 卫星群。"
+    }
+  ]
+}

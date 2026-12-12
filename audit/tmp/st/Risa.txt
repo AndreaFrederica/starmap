@@ -1,0 +1,22 @@
+{{multiple}}
+{{sidebar planet
+|name        = Risa
+|orbital     = Risa.jpg
+|surface     = Beach on Risa.jpg
+|type        = [[Planet]]
+|class       = [[Class M|M]]
+|satellites  = [[Risa moons 001|Two moons]]<br>A [[ring system]] {{small|([[Mirror universe]])}}
+|species     = [[Risian]]s
+|location    = In [[orbit]] of {{dis|Risa|star| Epsilon Ceti B}}<br>[[Risa system]]<br>[[Unnamed Alpha and Beta Quadrant sectors#Sector containing Risa|Unnamed sector]]<br>[[Beta Quadrant]]<br>~93 [[light year]]s from the [[Sol system]]
+|affiliation = {{Federation}} {{small|([[3196]])}}<br>[[Terran Empire]] {{small|([[Mirror universe]])}}
+|status      = Habitable
+|datestatus  = 3196
+}}
+
+{{aquote|This place is called Risa, and believe me, Captain, it is a paradise. Warm tropical breezes, exotic foods, nothing to do but sit around all day...|William T. Riker|2366|Captain's Holiday}}
+
+Designated as a "[[pleasure planet]]", '''Risa''' was an [[inhabited planets|inhabited]] [[Class M]] [[Federation]] [[planet]] located in a [[Unnamed Alpha and Beta Quadrant sectors#Sector containing Risa|sector]] of the [[Beta Quadrant]]. This planet and its [[Risa moons 001|moons]] [[orbit]]ed the [[star]] [[Epsilon Ceti B]] in the [[Epsilon Ceti]] [[star system]]. The planet was approximately 93 [[light year]]s from the [[Sol system]].
+
+This planet was the [[homeworld]] of the [[humanoid]] [[Risian]]s and its planetary [[government]] was called the [[Risa Hedony]]. ({{TNG|Captain's Holiday}}; {{ENT|Two Days and Two Nights}}; {{film|12}}; {{PIC|Maps and Legends|The Next Generation}}; {{SNW|Strange New Worlds|Children of the Comet}})
+
+{{bginfo|A [[deleted scene]] in {{ENT|Fallen Hero}} mentioned Risa having three moons, and that the planet was [[Minshara class]], with a [[gravity]] approximately equal to [[Earth]] sea level. In the episode's final draft [[script]], though, the detail about the planet's gravity referred to it as instead being "equivalent to point-nine-one of Earth sea level." The planet's three moons were again referred to in the final draft script of {{ENT|Two Days and Two Nights}}.|In the {{Star Trek Minutiae|resources/scripts/167.txt|script}} for {{TNG|Captain's Holiday}}, the planet's [[temperature]] was described as "the equivalent of a balmy eighty-three {{dis|degree|temperature}} [[Fahrenheit]]", and that "a warm breeze prevents the heat from becoming oppressive".}}

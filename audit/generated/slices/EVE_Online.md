@@ -1,0 +1,349 @@
+# EVE Online (324 bodies, 8 systems)
+
+## amarr-eve-system — Amarr (41 bodies) | declared worlds: 1
+note: 艾玛帝国核心系统。
+- eve-40139400 | Amarr VII (Nemantizor) – Moon 1 | Amarr VII (Nemantizor) · 卫星 1 | parent=eve-40139398 | a=0.0006589AU | r=120km | P=0.006615y | 0.019347 | 3.31271445057653
+- eve-40139396 | Amarr VI (Zorast) – Moon 1 | Amarr VI (Zorast) · 卫星 1 | parent=eve-40139394 | a=0.0007521AU | r=290km | P=0.004927y | 0.007614 | 1.7419586071825444
+- eve-40139427 | Amarr IX (Derdainys) – Moon 1 | Amarr IX (Derdainys) · 卫星 1 | parent=eve-40139424 | a=0.0007560AU | r=150km | P=0.002869y | 0.00052 | 1.4993876341308434
+- eve-40139428 | Amarr IX (Derdainys) – Moon 2 | Amarr IX (Derdainys) · 卫星 2 | parent=eve-40139424 | a=0.0009893AU | r=160km | P=0.004295y | 0.018595 | 2.9523232080224013
+- eve-40139429 | Amarr IX (Derdainys) – Moon 3 | Amarr IX (Derdainys) · 卫星 3 | parent=eve-40139424 | a=0.001509AU | r=270km | P=0.008090y | 0.030259 | 3.312888850176302
+- eve-40139405 | Amarr VIII (Oris) – Moon 1 | Amarr VIII (Oris) · 卫星 1 | parent=eve-40139403 | a=0.001551AU | r=180km | P=0.001943y | 0.09337 | 2.089161925494149
+- eve-40139406 | Amarr VIII (Oris) – Moon 2 | Amarr VIII (Oris) · 卫星 2 | parent=eve-40139403 | a=0.002061AU | r=240km | P=0.002978y | 0.081813 | 2.3547048954716656
+- eve-40139430 | Amarr IX (Derdainys) – Moon 4 | Amarr IX (Derdainys) · 卫星 4 | parent=eve-40139424 | a=0.002293AU | r=380km | P=0.01516y | 0.0124 | 3.3374858526448272
+- eve-40139393 | Amarr V (Sek) – Moon 1 | Amarr V (Sek) · 卫星 1 | parent=eve-40139391 | a=0.003172AU | r=720km | P=0.1142y | 0 | 1.8266731883286125
+- eve-40139401 | Amarr VII (Nemantizor) – Moon 2 | Amarr VII (Nemantizor) · 卫星 2 | parent=eve-40139398 | a=0.003275AU | r=1000km | P=0.07333y | 0 | 1.1333873062566902
+- eve-40139408 | Amarr VIII (Oris) – Moon 3 | Amarr VIII (Oris) · 卫星 3 | parent=eve-40139403 | a=0.003393AU | r=180km | P=0.006288y | 0.045171 | 3.1772619391415984
+- eve-40139397 | Amarr VI (Zorast) – Moon 2 | Amarr VI (Zorast) · 卫星 2 | parent=eve-40139394 | a=0.004145AU | r=1100km | P=0.06374y | 0 | 3.336946995164366
+- eve-40139409 | Amarr VIII (Oris) – Moon 4 | Amarr VIII (Oris) · 卫星 4 | parent=eve-40139403 | a=0.004212AU | r=480km | P=0.008699y | 0.000843 | 2.472133390591778
+- eve-40139431 | Amarr IX (Derdainys) – Moon 5 | Amarr IX (Derdainys) · 卫星 5 | parent=eve-40139424 | a=0.005195AU | r=780km | P=0.05168y | 0.002252 | 2.7706747416067836
+- eve-40139410 | Amarr VIII (Oris) – Moon 5 | Amarr VIII (Oris) · 卫星 5 | parent=eve-40139403 | a=0.006517AU | r=600km | P=0.01674y | 0.000014 | 0.04662701967606401
+- eve-40139432 | Amarr IX (Derdainys) – Moon 6 | Amarr IX (Derdainys) · 卫星 6 | parent=eve-40139424 | a=0.009027AU | r=1230km | P=0.1184y | 0.000055 | 3.161641977584558
+- eve-40139411 | Amarr VIII (Oris) – Moon 6 | Amarr VIII (Oris) · 卫星 6 | parent=eve-40139403 | a=0.009272AU | r=800km | P=0.02840y | 0.01553 | 2.46369126337404
+- eve-40139433 | Amarr IX (Derdainys) – Moon 7 | Amarr IX (Derdainys) · 卫星 7 | parent=eve-40139424 | a=0.01054AU | r=440km | P=0.1494y | 0.004948 | 0.9103456038121795
+- eve-40139434 | Amarr IX (Derdainys) – Moon 8 | Amarr IX (Derdainys) · 卫星 8 | parent=eve-40139424 | a=0.01190AU | r=790km | P=0.1791y | 0.0034 | 2.5669739890324914
+- eve-40139412 | Amarr VIII (Oris) – Moon 7 | Amarr VIII (Oris) · 卫星 7 | parent=eve-40139403 | a=0.01238AU | r=360km | P=0.04382y | 0.021444 | 2.8647927768786072
+- eve-40139413 | Amarr VIII (Oris) – Moon 8 | Amarr VIII (Oris) · 卫星 8 | parent=eve-40139403 | a=0.01481AU | r=1080km | P=0.05733y | 0.018103 | 0.34012101288134977
+- eve-40139402 | Amarr VII (Nemantizor) – Moon 3 | Amarr VII (Nemantizor) · 卫星 3 | parent=eve-40139398 | a=0.01594AU | r=1210km | P=0.7871y | 0.005161 | 3.095493719498551
+- eve-40139414 | Amarr VIII (Oris) – Moon 9 | Amarr VIII (Oris) · 卫星 9 | parent=eve-40139403 | a=0.02063AU | r=290km | P=0.09429y | 0.000849 | 0.9343216893119501
+- eve-40139435 | Amarr IX (Derdainys) – Moon 9 | Amarr IX (Derdainys) · 卫星 9 | parent=eve-40139424 | a=0.02085AU | r=1270km | P=0.4155y | 0.028854 | 0.1355714256296387
+- eve-40139436 | Amarr IX (Derdainys) – Moon 10 | Amarr IX (Derdainys) · 卫星 10 | parent=eve-40139424 | a=0.02445AU | r=1410km | P=0.5278y | 0.000751 | 1.8156581763111703
+- eve-40139415 | Amarr VIII (Oris) – Moon 10 | Amarr VIII (Oris) · 卫星 10 | parent=eve-40139403 | a=0.02544AU | r=1530km | P=0.1291y | 0.006087 | 2.581460968327289
+- eve-40139437 | Amarr IX (Derdainys) – Moon 11 | Amarr IX (Derdainys) · 卫星 11 | parent=eve-40139424 | a=0.02989AU | r=3030km | P=0.7133y | 0.000015 | 3.334705515466851
+- eve-40139417 | Amarr VIII (Oris) – Moon 11 | Amarr VIII (Oris) · 卫星 11 | parent=eve-40139403 | a=0.03746AU | r=910km | P=0.2307y | 0.000003 | 3.10211701601978
+- eve-40139419 | Amarr VIII (Oris) – Moon 12 | Amarr VIII (Oris) · 卫星 12 | parent=eve-40139403 | a=0.05024AU | r=2070km | P=0.3583y | 0.000002 | 2.1641668447804334
+- eve-40139438 | Amarr IX (Derdainys) – Moon 12 | Amarr IX (Derdainys) · 卫星 12 | parent=eve-40139424 | a=0.06358AU | r=2740km | P=2.213y | 0.000017 | 2.1168501572849623
+- eve-40139421 | Amarr VIII (Oris) – Moon 13 | Amarr VIII (Oris) · 卫星 13 | parent=eve-40139403 | a=0.08460AU | r=360km | P=0.7829y | 0.00007 | 0.036399586008498325
+- eve-40139439 | Amarr IX (Derdainys) – Moon 13 | Amarr IX (Derdainys) · 卫星 13 | parent=eve-40139424 | a=0.1180AU | r=720km | P=5.595y | 0.000001 | 3.1539556835210405
+- eve-40139384 | Amarr I (Mikew) | Amarr I (Mikew) | parent=amarr-eve-system | a=0.2666AU | r=2080km | P=0.3071y | 0.016628 | 3.0509251643652755
+- eve-40139385 | Amarr II (Mikeb) | Amarr II (Mikeb) | parent=amarr-eve-system | a=0.3880AU | r=1840km | P=0.5391y | 0.00769 | 2.768941423020815
+- amarr-prime-eve | Amarr Prime | 艾玛主星 | parent=amarr-eve-system | a=0.4650AU | r=3750km | P=0.7073y | 0.039124 | 2.2822234605281673
+- eve-40139389 | Amarr IV (Tamiroth) | Amarr IV (Tamiroth) | parent=amarr-eve-system | a=0.7287AU | r=4030km | P=1.387y | 0.099338 | 2.580412176879527
+- eve-40139391 | Amarr V (Sek) | Amarr V (Sek) | parent=amarr-eve-system | a=1.241AU | r=6290km | P=3.084y | 0.132445 | 2.128374194177436
+- eve-40139394 | Amarr VI (Zorast) | Amarr VI (Zorast) | parent=amarr-eve-system | a=2.017AU | r=14300km | P=6.389y | 0.074742 | 1.5248875884938622
+- eve-40139398 | Amarr VII (Nemantizor) | Amarr VII (Nemantizor) | parent=amarr-eve-system | a=3.565AU | r=9990km | P=15.02y | 0.01033 | 2.3231445674911755
+- eve-40139403 | Amarr VIII (Oris) | Amarr VIII (Oris) | parent=amarr-eve-system | a=7.789AU | r=47770km | P=48.49y | 0.002074 | 1.4882474275954698
+- eve-40139424 | Amarr IX (Derdainys) | Amarr IX (Derdainys) | parent=amarr-eve-system | a=19.90AU | r=18260km | P=198.0y | 0.000392 | 0.9530821797762761
+
+## luminaire-eve-system — Luminaire (46 bodies) | declared worlds: 2
+note: 盖伦特和加达里文明均发源于这个系统。
+- eve-40314547 | Luminaire V (Tanet) – Moon 1 | Luminaire V (Tanet) · 卫星 1 | parent=eve-40314546 | a=0.0005689AU | r=300km | P=0.003825y | 0.021628 | 0.814043724226583
+- eve-40314550 | Luminaire VI (Gallente Prime) – Moon 1 | Luminaire VI (Gallente Prime) · 卫星 1 | parent=gallente-prime-eve | a=0.0005850AU | r=250km | P=0.001095y | 0.014028 | 0.8430180376925622
+- eve-40314574 | Luminaire VII (Caldari Prime) – Moon 1 | Luminaire VII (Caldari Prime) · 卫星 1 | parent=caldari-prime-eve | a=0.0007004AU | r=190km | P=0.001424y | 0.029522 | 0.7592988252712727
+- eve-40314575 | Luminaire VII (Caldari Prime) – Moon 2 | Luminaire VII (Caldari Prime) · 卫星 2 | parent=caldari-prime-eve | a=0.0008266AU | r=170km | P=0.001826y | 0.032323 | 0.6100260403411408
+- eve-40314552 | Luminaire VI (Gallente Prime) – Moon 2 | Luminaire VI (Gallente Prime) · 卫星 2 | parent=gallente-prime-eve | a=0.0008407AU | r=260km | P=0.001887y | 0.01815 | 0.3744118655724086
+- eve-40314553 | Luminaire VI (Gallente Prime) – Moon 3 | Luminaire VI (Gallente Prime) · 卫星 3 | parent=gallente-prime-eve | a=0.0009161AU | r=190km | P=0.002146y | 0.007937 | 0.4389335698365625
+- eve-40314554 | Luminaire VI (Gallente Prime) – Moon 4 | Luminaire VI (Gallente Prime) · 卫星 4 | parent=gallente-prime-eve | a=0.001029AU | r=310km | P=0.002554y | 0.018637 | 0.6414518428794789
+- eve-40314576 | Luminaire VII (Caldari Prime) – Moon 3 | Luminaire VII (Caldari Prime) · 卫星 3 | parent=caldari-prime-eve | a=0.001198AU | r=280km | P=0.003184y | 0.014678 | 0.9346291426088894
+- eve-40314539 | Luminaire II (Corufeu) – Moon 1 | Luminaire II (Corufeu) · 卫星 1 | parent=eve-40314537 | a=0.001241AU | r=200km | P=0.05349y | 0 | 0.7659670131296865
+- eve-40314555 | Luminaire VI (Gallente Prime) – Moon 5 | Luminaire VI (Gallente Prime) · 卫星 5 | parent=gallente-prime-eve | a=0.001473AU | r=390km | P=0.004374y | 0.02497 | 0.9468469084823798
+- eve-40314545 | Luminaire IV (Malloc) – Moon 1 | Luminaire IV (Malloc) · 卫星 1 | parent=eve-40314543 | a=0.001575AU | r=330km | P=0.06583y | 0 | 0.7673009489271037
+- eve-40314577 | Luminaire VII (Caldari Prime) – Moon 4 | Luminaire VII (Caldari Prime) · 卫星 4 | parent=caldari-prime-eve | a=0.001589AU | r=340km | P=0.004865y | 0.00058 | 0.10196104704137107
+- eve-40314556 | Luminaire VI (Gallente Prime) – Moon 6 | Luminaire VI (Gallente Prime) · 卫星 6 | parent=gallente-prime-eve | a=0.001611AU | r=400km | P=0.005004y | 0.012284 | 0.12814510766878606
+- eve-40314542 | Luminaire III (Astrin) – Moon 1 | Luminaire III (Astrin) · 卫星 1 | parent=eve-40314540 | a=0.001795AU | r=120km | P=0.09550y | 0 | 0.00573138603090846
+- eve-40314558 | Luminaire VI (Gallente Prime) – Moon 7 | Luminaire VI (Gallente Prime) · 卫星 7 | parent=gallente-prime-eve | a=0.002912AU | r=960km | P=0.01216y | 0.030615 | 0.4822555973179107
+- eve-40314579 | Luminaire VII (Caldari Prime) – Moon 5 | Luminaire VII (Caldari Prime) · 卫星 5 | parent=caldari-prime-eve | a=0.002932AU | r=590km | P=0.01220y | 0.114705 | 0.7901757138690768
+- eve-40314560 | Luminaire VI (Gallente Prime) – Moon 8 | Luminaire VI (Gallente Prime) · 卫星 8 | parent=gallente-prime-eve | a=0.004008AU | r=890km | P=0.01964y | 0 | 0.13729962795702555
+- eve-40314580 | Luminaire VII (Caldari Prime) – Moon 6 | Luminaire VII (Caldari Prime) · 卫星 6 | parent=caldari-prime-eve | a=0.004092AU | r=590km | P=0.02011y | 0.024794 | 0.3749817652936334
+- eve-40314561 | Luminaire VI (Gallente Prime) – Moon 9 | Luminaire VI (Gallente Prime) · 卫星 9 | parent=gallente-prime-eve | a=0.005019AU | r=950km | P=0.02752y | 0.002083 | 0.2747740930260866
+- eve-40314581 | Luminaire VII (Caldari Prime) – Moon 7 | Luminaire VII (Caldari Prime) · 卫星 7 | parent=caldari-prime-eve | a=0.006306AU | r=1190km | P=0.03847y | 0.00953 | 0.6657606489172999
+- eve-40314562 | Luminaire VI (Gallente Prime) – Moon 10 | Luminaire VI (Gallente Prime) · 卫星 10 | parent=gallente-prime-eve | a=0.006350AU | r=1330km | P=0.03916y | 0.000497 | 0.06997683454452022
+- eve-40314548 | Luminaire V (Tanet) – Moon 2 | Luminaire V (Tanet) · 卫星 2 | parent=eve-40314546 | a=0.007125AU | r=1300km | P=0.1696y | 0.000479 | 0.8307666880523328
+- eve-40314563 | Luminaire VI (Gallente Prime) – Moon 11 | Luminaire VI (Gallente Prime) · 卫星 11 | parent=gallente-prime-eve | a=0.009035AU | r=1700km | P=0.06646y | 0.003921 | 0.5029952802210047
+- eve-40314582 | Luminaire VII (Caldari Prime) – Moon 8 | Luminaire VII (Caldari Prime) · 卫星 8 | parent=caldari-prime-eve | a=0.009036AU | r=1010km | P=0.06599y | 0.090016 | 0.9698095990734796
+- eve-40314564 | Luminaire VI (Gallente Prime) – Moon 12 | Luminaire VI (Gallente Prime) · 卫星 12 | parent=gallente-prime-eve | a=0.01068AU | r=1320km | P=0.08546y | 0.00851 | 0.348628004726375
+- eve-40314565 | Luminaire VI (Gallente Prime) – Moon 13 | Luminaire VI (Gallente Prime) · 卫星 13 | parent=gallente-prime-eve | a=0.01276AU | r=1860km | P=0.1115y | 0.005225 | 0.9112468949860961
+- eve-40314583 | Luminaire VII (Caldari Prime) – Moon 9 | Luminaire VII (Caldari Prime) · 卫星 9 | parent=caldari-prime-eve | a=0.01385AU | r=2120km | P=0.1252y | 0.011134 | 0.9407477447949358
+- eve-40314595 | Luminaire VIII (Ortange) – Moon 1 | Luminaire VIII (Ortange) · 卫星 1 | parent=eve-40314592 | a=0.01460AU | r=940km | P=0.7578y | 0 | 0.48539663019268686
+- eve-40314566 | Luminaire VI (Gallente Prime) – Moon 14 | Luminaire VI (Gallente Prime) · 卫星 14 | parent=gallente-prime-eve | a=0.01644AU | r=2570km | P=0.1631y | 0.00063 | 0.2359979621167639
+- eve-40314584 | Luminaire VII (Caldari Prime) – Moon 10 | Luminaire VII (Caldari Prime) · 卫星 10 | parent=caldari-prime-eve | a=0.02095AU | r=1290km | P=0.2330y | 0.000134 | 0.07695402326342038
+- eve-40314569 | Luminaire VI (Gallente Prime) – Moon 15 | Luminaire VI (Gallente Prime) · 卫星 15 | parent=gallente-prime-eve | a=0.02861AU | r=1920km | P=0.3745y | 0.00021 | 0.3823711315490455
+- eve-40314585 | Luminaire VII (Caldari Prime) – Moon 11 | Luminaire VII (Caldari Prime) · 卫星 11 | parent=caldari-prime-eve | a=0.03132AU | r=3600km | P=0.4259y | 0.000553 | 0.5247421329036986
+- eve-40314571 | Luminaire VI (Gallente Prime) – Moon 16 | Luminaire VI (Gallente Prime) · 卫星 16 | parent=gallente-prime-eve | a=0.03787AU | r=200km | P=0.5704y | 0.027568 | 0.9482659209975753
+- eve-40314572 | Luminaire VI (Gallente Prime) – Moon 17 | Luminaire VI (Gallente Prime) · 卫星 17 | parent=gallente-prime-eve | a=0.04542AU | r=640km | P=0.7491y | 0.051512 | 0.6758343192145584
+- eve-40314587 | Luminaire VII (Caldari Prime) – Moon 12 | Luminaire VII (Caldari Prime) · 卫星 12 | parent=caldari-prime-eve | a=0.05160AU | r=3970km | P=0.9003y | 0.017819 | 0.2940220194252
+- eve-40314588 | Luminaire VII (Caldari Prime) – Moon 13 | Luminaire VII (Caldari Prime) · 卫星 13 | parent=caldari-prime-eve | a=0.07256AU | r=2590km | P=1.502y | 0.008923 | 0.07697896940073017
+- eve-40314589 | Luminaire VII (Caldari Prime) – Moon 14 | Luminaire VII (Caldari Prime) · 卫星 14 | parent=caldari-prime-eve | a=0.1008AU | r=2260km | P=2.459y | 0.005113 | 0.185039011105163
+- eve-40314590 | Luminaire VII (Caldari Prime) – Moon 15 | Luminaire VII (Caldari Prime) · 卫星 15 | parent=caldari-prime-eve | a=0.1274AU | r=2160km | P=3.495y | 0.003746 | 0.9261619029281675
+- eve-40314535 | Luminaire I (Noya) | Luminaire I (Noya) | parent=luminaire-eve-system | a=0.5069AU | r=3800km | P=1.017y | 0.008838 | 0.4044775846847549
+- eve-40314537 | Luminaire II (Corufeu) | Luminaire II (Corufeu) | parent=luminaire-eve-system | a=0.7154AU | r=4080km | P=1.705y | 0.05263 | 0.9682805703398085
+- eve-40314540 | Luminaire III (Astrin) | Luminaire III (Astrin) | parent=luminaire-eve-system | a=1.065AU | r=4080km | P=3.097y | 0.084695 | 0.15182853931301646
+- eve-40314543 | Luminaire IV (Malloc) | Luminaire IV (Malloc) | parent=luminaire-eve-system | a=1.416AU | r=5050km | P=4.750y | 0.013958 | 0.9132196402934456
+- eve-40314546 | Luminaire V (Tanet) | Luminaire V (Tanet) | parent=luminaire-eve-system | a=2.191AU | r=10960km | P=9.137y | 0.020736 | 0.8379738456843819
+- gallente-prime-eve | Gallente Prime | 盖伦特主星 | parent=luminaire-eve-system | a=4.497AU | r=37750km | P=26.87y | 0.129242 | 0.9183377594590677
+- caldari-prime-eve | Caldari Prime | 加达里主星 | parent=luminaire-eve-system | a=14.14AU | r=30210km | P=149.8y | 0.003355 | 0.3741401500597944
+- eve-40314592 | Luminaire VIII (Ortange) | Luminaire VIII (Ortange) | parent=luminaire-eve-system | a=24.54AU | r=7710km | P=342.4y | 0.056562 | 0.8685080401364619
+
+## new-caldari-eve-system — New Caldari (13 bodies) | declared worlds: 1
+note: 加达里政治与企业力量的重要中心。
+- eve-40009261 | New Caldari Prime – Moon 1 | New Caldari Prime · 卫星 1 | parent=new-caldari-eve-world | a=0.0003299AU | r=130km | P=0.002169y | 0.000086 | 1.4528758107000217
+- eve-40009265 | New Caldari V (Oniteseru) – Moon 1 | New Caldari V (Oniteseru) · 卫星 1 | parent=eve-40009264 | a=0.0008203AU | r=180km | P=0.02320y | 0 | 0.6413008636636138
+- eve-40009254 | New Caldari I (Matigu) – Moon 1 | New Caldari I (Matigu) · 卫星 1 | parent=eve-40009253 | a=0.001418AU | r=120km | P=0.09527y | 0 | 1.5958187509172188
+- eve-40009266 | New Caldari V (Oniteseru) – Moon 2 | New Caldari V (Oniteseru) · 卫星 2 | parent=eve-40009264 | a=0.001723AU | r=330km | P=0.07065y | 0 | 0.9530670092123168
+- eve-40009262 | New Caldari Prime – Moon 2 | New Caldari Prime · 卫星 2 | parent=new-caldari-eve-world | a=0.002150AU | r=820km | P=0.03609y | 0.022095 | 0.9074776121175465
+- eve-40009259 | New Caldari III (Orieku) – Moon 1 | New Caldari III (Orieku) · 卫星 1 | parent=eve-40009257 | a=0.007306AU | r=430km | P=0.6157y | 0 | 0.9619817902574355
+- eve-40009263 | New Caldari Prime – Moon 3 | New Caldari Prime · 卫星 3 | parent=new-caldari-eve-world | a=0.007891AU | r=1460km | P=0.2537y | 0 | 0.7035383110431673
+- eve-40009267 | New Caldari V (Oniteseru) – Moon 3 | New Caldari V (Oniteseru) · 卫星 3 | parent=eve-40009264 | a=0.01685AU | r=1130km | P=2.159y | 0.001702 | 1.261277062715185
+- eve-40009253 | New Caldari I (Matigu) | New Caldari I (Matigu) | parent=new-caldari-eve-system | a=0.7302AU | r=2980km | P=5.483y | 0.005016 | 1.1376137533037485
+- eve-40009255 | New Caldari II (Matias) | New Caldari II (Matias) | parent=new-caldari-eve-system | a=1.539AU | r=4350km | P=16.77y | 0.018748 | 1.6224036916859097
+- eve-40009257 | New Caldari III (Orieku) | New Caldari III (Orieku) | parent=new-caldari-eve-system | a=2.440AU | r=5490km | P=33.49y | 0.015567 | 1.5962400487765995
+- new-caldari-eve-world | New Caldari Prime | 新加达里主星 | parent=new-caldari-eve-system | a=5.181AU | r=13500km | P=103.6y | 0.014203 | 1.1941249221828663
+- eve-40009264 | New Caldari V (Oniteseru) | New Caldari V (Oniteseru) | parent=new-caldari-eve-system | a=10.19AU | r=6010km | P=285.7y | 0.011879 | 1.5605491749516855
+
+## pator-eve-system — Pator (15 bodies) | declared worlds: 1
+note: 米玛塔尔人的历史和共和国政治中心。
+- eve-40161835 | Pator III (Huggar) – Moon 1 | Pator III (Huggar) · 卫星 1 | parent=eve-40161834 | a=0.001593AU | r=120km | P=0.04113y | 0 | 5.282685625075251
+- eve-40161839 | Pator IV (Matar) – Moon 1 | Pator IV (Matar) · 卫星 1 | parent=matar-eve-world | a=0.003003AU | r=130km | P=0.3034y | 0 | 3.768445532583282
+- eve-40161836 | Pator III (Huggar) – Moon 2 | Pator III (Huggar) · 卫星 2 | parent=eve-40161834 | a=0.003793AU | r=160km | P=0.1510y | 0 | 4.791413257972561
+- eve-40161842 | Pator V (Vakir) – Moon 1 | Pator V (Vakir) · 卫星 1 | parent=eve-40161840 | a=0.004482AU | r=300km | P=0.1058y | 0 | 3.8410261092439093
+- eve-40161849 | Pator VIII (Orinn) – Moon 1 | Pator VIII (Orinn) · 卫星 1 | parent=eve-40161848 | a=0.005085AU | r=1180km | P=0.2169y | 0 | 6.5605372650457205
+- eve-40161847 | Pator VII (Kulheim) – Moon 1 | Pator VII (Kulheim) · 卫星 1 | parent=eve-40161845 | a=0.005315AU | r=500km | P=0.1459y | 0.000723 | 6.952374452359235
+- eve-40161832 | Pator I (Istinn) | Pator I (Istinn) | parent=pator-eve-system | a=0.4202AU | r=1860km | P=2.329y | 0.026602 | 8.15658369649068
+- eve-40161833 | Pator II (Belogor) | Pator II (Belogor) | parent=pator-eve-system | a=0.7825AU | r=3350km | P=5.919y | 0.002428 | 6.1754913995768765
+- eve-40161834 | Pator III (Huggar) | Pator III (Huggar) | parent=pator-eve-system | a=1.723AU | r=5760km | P=19.34y | 0.031014 | 6.20993579066016
+- matar-eve-world | Matar | 玛塔尔 | parent=pator-eve-system | a=2.663AU | r=3250km | P=37.18y | 0.008818 | 8.491901207703874
+- eve-40161840 | Pator V (Vakir) | Pator V (Vakir) | parent=pator-eve-system | a=3.674AU | r=9910km | P=60.22y | 0.002976 | 3.4632010152085275
+- eve-40161843 | Pator VI (Varkal) | Pator VI (Varkal) | parent=pator-eve-system | a=4.629AU | r=3320km | P=85.17y | 0.032285 | 8.28796003844833
+- eve-40161845 | Pator VII (Kulheim) | Pator VII (Kulheim) | parent=pator-eve-system | a=5.910AU | r=8200km | P=122.9y | 0.00069 | 3.89518423804187
+- eve-40161848 | Pator VIII (Orinn) | Pator VIII (Orinn) | parent=pator-eve-system | a=9.421AU | r=7890km | P=247.3y | 0.098041 | 8.571960763233218
+- eve-40161850 | Pator IX (Syld) | Pator IX (Syld) | parent=pator-eve-system | a=11.74AU | r=2560km | P=344.2y | 0.000908 | 8.51000961210375
+
+## jita-eve-system — Jita (41 bodies) | declared worlds: 1
+note: 新伊甸交易最活跃的恒星系统之一。
+- eve-40009083 | Jita IV – Moon 1 | Jita IV · 卫星 1 | parent=jita-iv-eve | a=0.0004585AU | r=150km | P=0.001952y | 0.002272 | 6.13080606091338
+- eve-40009084 | Jita IV – Moon 2 | Jita IV · 卫星 2 | parent=jita-iv-eve | a=0.0005295AU | r=140km | P=0.002423y | 0.021803 | 5.9049573903848
+- eve-40009085 | Jita IV – Moon 3 | Jita IV · 卫星 3 | parent=jita-iv-eve | a=0.0008552AU | r=270km | P=0.004973y | 0.000087 | 8.648243370612809
+- eve-40009099 | Jita V – Moon 1 | Jita V · 卫星 1 | parent=eve-40009098 | a=0.0009119AU | r=150km | P=0.0008000y | 0.013034 | 3.1322459536359086
+- eve-40009100 | Jita V – Moon 2 | Jita V · 卫星 2 | parent=eve-40009098 | a=0.001068AU | r=260km | P=0.001014y | 0.007013 | 9.350992119461262
+- eve-40009101 | Jita V – Moon 3 | Jita V · 卫星 3 | parent=eve-40009098 | a=0.001387AU | r=310km | P=0.001500y | 0.023596 | 9.67248092956309
+- eve-40009102 | Jita V – Moon 4 | Jita V · 卫星 4 | parent=eve-40009098 | a=0.001917AU | r=410km | P=0.002438y | 0.039154 | 9.890996385242891
+- eve-40009087 | Jita IV – Moon 4 | Jita IV · 卫星 4 | parent=jita-iv-eve | a=0.002066AU | r=1620km | P=0.01867y | 0.021659 | 1.6400844898394276
+- eve-40009081 | Jita III – Moon 1 | Jita III · 卫星 1 | parent=eve-40009080 | a=0.002341AU | r=560km | P=0.09927y | 0.005299 | 8.910733546886993
+- eve-40009088 | Jita IV – Moon 5 | Jita IV · 卫星 5 | parent=jita-iv-eve | a=0.002588AU | r=530km | P=0.02618y | 0.018451 | 8.549882297393907
+- eve-40009103 | Jita V – Moon 5 | Jita V · 卫星 5 | parent=eve-40009098 | a=0.002613AU | r=470km | P=0.003880y | 0.072012 | 9.89499192550229
+- eve-40009104 | Jita V – Moon 6 | Jita V · 卫星 6 | parent=eve-40009098 | a=0.003240AU | r=630km | P=0.005358y | 0.029835 | 7.84283559115337
+- eve-40009089 | Jita IV – Moon 6 | Jita IV · 卫星 6 | parent=jita-iv-eve | a=0.003584AU | r=820km | P=0.04266y | 0.003835 | 5.250180864109498
+- eve-40009105 | Jita V – Moon 7 | Jita V · 卫星 7 | parent=eve-40009098 | a=0.003709AU | r=320km | P=0.006563y | 0.005141 | 8.519348274851536
+- eve-40009106 | Jita V – Moon 8 | Jita V · 卫星 8 | parent=eve-40009098 | a=0.004189AU | r=570km | P=0.007876y | 0.009644 | 6.7050228157797855
+- eve-40009090 | Jita IV – Moon 7 | Jita IV · 卫星 7 | parent=jita-iv-eve | a=0.004915AU | r=450km | P=0.06851y | 0.016901 | 9.899109888018515
+- eve-40009107 | Jita V – Moon 9 | Jita V · 卫星 9 | parent=eve-40009098 | a=0.005655AU | r=1060km | P=0.01235y | 0.000005 | 8.671135059715937
+- eve-40009118 | Jita VI – Moon 1 | Jita VI · 卫星 1 | parent=eve-40009116 | a=0.006378AU | r=180km | P=1.252y | 0 | 4.829293871255456
+- eve-40009091 | Jita IV – Moon 8 | Jita IV · 卫星 8 | parent=jita-iv-eve | a=0.006782AU | r=940km | P=0.1111y | 0.001806 | 0.6832141490557686
+- eve-40009121 | Jita VII – Moon 1 | Jita VII · 卫星 1 | parent=eve-40009119 | a=0.007324AU | r=320km | P=0.2606y | 0 | 9.381273787661671
+- eve-40009092 | Jita IV – Moon 9 | Jita IV · 卫星 9 | parent=jita-iv-eve | a=0.008348AU | r=1260km | P=0.1516y | 0.002379 | 2.1432319068615584
+- eve-40009108 | Jita V – Moon 10 | Jita V · 卫星 10 | parent=eve-40009098 | a=0.009553AU | r=590km | P=0.02712y | 0.030625 | 8.854705774469585
+- eve-40009109 | Jita V – Moon 11 | Jita V · 卫星 11 | parent=eve-40009098 | a=0.01053AU | r=1810km | P=0.03139y | 0.004549 | 6.125102102909974
+- eve-40009093 | Jita IV – Moon 10 | Jita IV · 卫星 10 | parent=jita-iv-eve | a=0.01081AU | r=600km | P=0.2236y | 0.003419 | 8.419123970796475
+- eve-40009094 | Jita IV – Moon 11 | Jita IV · 卫星 11 | parent=jita-iv-eve | a=0.01394AU | r=990km | P=0.3273y | 0.000008 | 4.4163505129281235
+- eve-40009097 | Jita IV – Moon 12 | Jita IV · 卫星 12 | parent=jita-iv-eve | a=0.01966AU | r=210km | P=0.5480y | 0.001996 | 3.061964028647383
+- eve-40009110 | Jita V – Moon 12 | Jita V · 卫星 12 | parent=eve-40009098 | a=0.02134AU | r=2680km | P=0.09053y | 0.000025 | 2.6487531153572856
+- eve-40009122 | Jita VII – Moon 2 | Jita VII · 卫星 2 | parent=eve-40009119 | a=0.03109AU | r=1130km | P=2.279y | 0.000002 | 6.3945724085728495
+- eve-40009111 | Jita V – Moon 13 | Jita V · 卫星 13 | parent=eve-40009098 | a=0.03200AU | r=3240km | P=0.1663y | 0.000011 | 0.3417885538254819
+- eve-40009112 | Jita V – Moon 14 | Jita V · 卫星 14 | parent=eve-40009098 | a=0.04485AU | r=2450km | P=0.2759y | 0.004677 | 9.50452646603124
+- eve-40009113 | Jita V – Moon 15 | Jita V · 卫星 15 | parent=eve-40009098 | a=0.06072AU | r=2840km | P=0.4347y | 0.003745 | 3.337660388449793
+- eve-40009114 | Jita V – Moon 16 | Jita V · 卫星 16 | parent=eve-40009098 | a=0.07739AU | r=1100km | P=0.6254y | 0.000218 | 6.7948275920967
+- eve-40009115 | Jita V – Moon 17 | Jita V · 卫星 17 | parent=eve-40009098 | a=0.09867AU | r=1300km | P=0.9003y | 0.001044 | 9.908035305738238
+- eve-40009077 | Jita I | Jita I | parent=jita-eve-system | a=0.2781AU | r=2060km | P=0.1888y | 0.103307 | 8.60537096791798
+- eve-40009078 | Jita II | Jita II | parent=jita-eve-system | a=0.3692AU | r=2660km | P=0.2887y | 0.030523 | 5.349991277165388
+- eve-40009080 | Jita III | Jita III | parent=jita-eve-system | a=0.8488AU | r=4810km | P=1.006y | 0.143479 | 9.826872286832561
+- jita-iv-eve | Jita IV | 吉他 IV | parent=jita-eve-system | a=3.009AU | r=18890km | P=6.718y | 0.040522 | 2.3875051090538695
+- eve-40009098 | Jita V | Jita V | parent=jita-eve-system | a=8.646AU | r=57970km | P=32.71y | 0.002303 | 4.95845094102661
+- eve-40009116 | Jita VI | Jita VI | parent=jita-eve-system | a=20.73AU | r=2830km | P=121.5y | 0.072993 | 9.427241839025372
+- eve-40009119 | Jita VII | Jita VII | parent=jita-eve-system | a=26.51AU | r=7480km | P=175.6y | 0.000087 | 5.751659877596731
+- eve-40009123 | Jita VIII | Jita VIII | parent=jita-eve-system | a=38.23AU | r=5110km | P=304.2y | 0.035589 | 7.137547159527515
+
+## dodixie-eve-system — Dodixie (60 bodies) | declared worlds: 1
+note: 盖伦特空间的地区交易系统。
+- eve-40169305 | Dodixie IX – Moon 1 | Dodixie IX · 卫星 1 | parent=dodixie-ix-eve | a=0.0007075AU | r=240km | P=0.002130y | 0.065555 | 0.7908652182000872
+- eve-40169285 | Dodixie VIII – Moon 1 | Dodixie VIII · 卫星 1 | parent=eve-40169284 | a=0.0007345AU | r=230km | P=0.001293y | 0.017311 | 2.949484652430484
+- eve-40169269 | Dodixie III – Moon 1 | Dodixie III · 卫星 1 | parent=eve-40169268 | a=0.0007634AU | r=350km | P=0.03318y | 0 | 3.3472316203737327
+- eve-40169280 | Dodixie VII – Moon 1 | Dodixie VII · 卫星 1 | parent=eve-40169279 | a=0.0007814AU | r=360km | P=0.005311y | 0.026887 | 0.2696219670067922
+- eve-40169331 | Dodixie X – Moon 1 | Dodixie X · 卫星 1 | parent=eve-40169330 | a=0.0008699AU | r=220km | P=0.005344y | 0.000002 | 2.701194381805652
+- eve-40169306 | Dodixie IX – Moon 2 | Dodixie IX · 卫星 2 | parent=dodixie-ix-eve | a=0.0008957AU | r=190km | P=0.003034y | 0.00877 | 2.81994003750183
+- eve-40169287 | Dodixie VIII – Moon 2 | Dodixie VIII · 卫星 2 | parent=eve-40169284 | a=0.0009779AU | r=300km | P=0.001986y | 0.029461 | 0.8418694209371403
+- eve-40169307 | Dodixie IX – Moon 3 | Dodixie IX · 卫星 3 | parent=dodixie-ix-eve | a=0.001149AU | r=250km | P=0.004411y | 0.032162 | 2.118953496318443
+- eve-40169308 | Dodixie IX – Moon 4 | Dodixie IX · 卫星 4 | parent=dodixie-ix-eve | a=0.001378AU | r=260km | P=0.005792y | 0.005361 | 1.328349463891657
+- eve-40169273 | Dodixie V – Moon 1 | Dodixie V · 卫星 1 | parent=eve-40169271 | a=0.001392AU | r=460km | P=0.01341y | 0.000007 | 3.0536444107175953
+- eve-40169309 | Dodixie IX – Moon 5 | Dodixie IX · 卫星 5 | parent=dodixie-ix-eve | a=0.001584AU | r=360km | P=0.007133y | 0.006899 | 0.5680574091738526
+- eve-40169310 | Dodixie IX – Moon 6 | Dodixie IX · 卫星 6 | parent=dodixie-ix-eve | a=0.001742AU | r=210km | P=0.008230y | 0.000221 | 3.291586840813705
+- eve-40169332 | Dodixie X – Moon 2 | Dodixie X · 卫星 2 | parent=eve-40169330 | a=0.001771AU | r=250km | P=0.01553y | 0.000036 | 3.211442709750165
+- eve-40169288 | Dodixie VIII – Moon 3 | Dodixie VIII · 卫星 3 | parent=eve-40169284 | a=0.001810AU | r=230km | P=0.004999y | 0.053423 | 3.320500836044445
+- eve-40169281 | Dodixie VII – Moon 2 | Dodixie VII · 卫星 2 | parent=eve-40169279 | a=0.002089AU | r=410km | P=0.02322y | 0.020729 | 3.1962332609928854
+- eve-40169311 | Dodixie IX – Moon 7 | Dodixie IX · 卫星 7 | parent=dodixie-ix-eve | a=0.002096AU | r=310km | P=0.01086y | 0.028649 | 2.0500472150710567
+- eve-40169312 | Dodixie IX – Moon 8 | Dodixie IX · 卫星 8 | parent=dodixie-ix-eve | a=0.002490AU | r=220km | P=0.01406y | 0.016121 | 0.41032457378787474
+- eve-40169313 | Dodixie IX – Moon 9 | Dodixie IX · 卫星 9 | parent=dodixie-ix-eve | a=0.002828AU | r=550km | P=0.01702y | 0.002615 | 2.025742309692972
+- eve-40169289 | Dodixie VIII – Moon 4 | Dodixie VIII · 卫星 4 | parent=eve-40169284 | a=0.002833AU | r=850km | P=0.009792y | 0.061583 | 3.2061910422479
+- eve-40169333 | Dodixie X – Moon 3 | Dodixie X · 卫星 3 | parent=eve-40169330 | a=0.003597AU | r=490km | P=0.04493y | 0.00003 | 2.762977808477527
+- eve-40169290 | Dodixie VIII – Moon 5 | Dodixie VIII · 卫星 5 | parent=eve-40169284 | a=0.003941AU | r=200km | P=0.01606y | 0.009237 | 2.997224738226934
+- eve-40169314 | Dodixie IX – Moon 10 | Dodixie IX · 卫星 10 | parent=dodixie-ix-eve | a=0.004270AU | r=980km | P=0.03159y | 0.037859 | 1.2248878717956364
+- eve-40169291 | Dodixie VIII – Moon 6 | Dodixie VIII · 卫星 6 | parent=eve-40169284 | a=0.004549AU | r=970km | P=0.01992y | 0.006745 | 1.0656950787116135
+- eve-40169292 | Dodixie VIII – Moon 7 | Dodixie VIII · 卫星 7 | parent=eve-40169284 | a=0.005295AU | r=590km | P=0.02501y | 0.034611 | 0.22133174575043577
+- eve-40169274 | Dodixie V – Moon 2 | Dodixie V · 卫星 2 | parent=eve-40169271 | a=0.005397AU | r=1070km | P=0.1024y | 0.000114 | 1.8171452832681951
+- eve-40169282 | Dodixie VII – Moon 3 | Dodixie VII · 卫星 3 | parent=eve-40169279 | a=0.005585AU | r=1590km | P=0.1015y | 0.019559 | 2.417398073245339
+- eve-40169315 | Dodixie IX – Moon 11 | Dodixie IX · 卫星 11 | parent=dodixie-ix-eve | a=0.005665AU | r=450km | P=0.04826y | 0.000792 | 0.4272450313864137
+- eve-40169316 | Dodixie IX – Moon 12 | Dodixie IX · 卫星 12 | parent=dodixie-ix-eve | a=0.006139AU | r=920km | P=0.05444y | 0.000441 | 3.2170442842454414
+- eve-40169334 | Dodixie X – Moon 4 | Dodixie X · 卫星 4 | parent=eve-40169330 | a=0.006493AU | r=400km | P=0.1090y | 0.000001 | 3.290479176015539
+- eve-40169293 | Dodixie VIII – Moon 8 | Dodixie VIII · 卫星 8 | parent=eve-40169284 | a=0.006563AU | r=290km | P=0.03452y | 0.050578 | 1.9916387905339923
+- eve-40169294 | Dodixie VIII – Moon 9 | Dodixie VIII · 卫星 9 | parent=eve-40169284 | a=0.007597AU | r=350km | P=0.04299y | 0.020147 | 1.5068399437936602
+- eve-40169317 | Dodixie IX – Moon 13 | Dodixie IX · 卫星 13 | parent=dodixie-ix-eve | a=0.008049AU | r=630km | P=0.08173y | 0.000014 | 3.301376901472879
+- eve-40169295 | Dodixie VIII – Moon 10 | Dodixie VIII · 卫星 10 | parent=eve-40169284 | a=0.009407AU | r=2290km | P=0.05924y | 0.000219 | 1.31642792971848
+- eve-40169296 | Dodixie VIII – Moon 11 | Dodixie VIII · 卫星 11 | parent=eve-40169284 | a=0.01212AU | r=1190km | P=0.08659y | 0.007346 | 1.9389207502292154
+- eve-40169318 | Dodixie IX – Moon 14 | Dodixie IX · 卫星 14 | parent=dodixie-ix-eve | a=0.01234AU | r=1650km | P=0.1552y | 0.010733 | 0.7139873287748411
+- eve-40169335 | Dodixie X – Moon 5 | Dodixie X · 卫星 5 | parent=eve-40169330 | a=0.01334AU | r=1390km | P=0.3211y | 0.000008 | 2.0141701611090768
+- eve-40169283 | Dodixie VII – Moon 4 | Dodixie VII · 卫星 4 | parent=eve-40169279 | a=0.01364AU | r=420km | P=0.3875y | 0.005503 | 0.9421916378687527
+- eve-40169297 | Dodixie VIII – Moon 12 | Dodixie VIII · 卫星 12 | parent=eve-40169284 | a=0.01396AU | r=1740km | P=0.1071y | 0.000022 | 2.9799320186691642
+- eve-40169319 | Dodixie IX – Moon 15 | Dodixie IX · 卫星 15 | parent=dodixie-ix-eve | a=0.01816AU | r=2380km | P=0.2771y | 0.00271 | 1.3128280430760588
+- eve-40169298 | Dodixie VIII – Moon 13 | Dodixie VIII · 卫星 13 | parent=eve-40169284 | a=0.02050AU | r=2690km | P=0.1906y | 0.015939 | 0.8683311584205299
+- eve-40169320 | Dodixie IX – Moon 16 | Dodixie IX · 卫星 16 | parent=dodixie-ix-eve | a=0.02183AU | r=2180km | P=0.3650y | 0.004433 | 1.5424936023714673
+- eve-40169321 | Dodixie IX – Moon 17 | Dodixie IX · 卫星 17 | parent=dodixie-ix-eve | a=0.02585AU | r=2370km | P=0.4705y | 0.027335 | 3.1799931744992422
+- eve-40169322 | Dodixie IX – Moon 18 | Dodixie IX · 卫星 18 | parent=dodixie-ix-eve | a=0.02920AU | r=1620km | P=0.5647y | 0.001072 | 2.870162014821191
+- eve-40169299 | Dodixie VIII – Moon 14 | Dodixie VIII · 卫星 14 | parent=eve-40169284 | a=0.03074AU | r=2080km | P=0.3499y | 0.002081 | 3.2222062210872897
+- eve-40169323 | Dodixie IX – Moon 19 | Dodixie IX · 卫星 19 | parent=dodixie-ix-eve | a=0.03200AU | r=2140km | P=0.6480y | 0.00307 | 3.3468383074452466
+- eve-40169336 | Dodixie X – Moon 6 | Dodixie X · 卫星 6 | parent=eve-40169330 | a=0.03624AU | r=2820km | P=1.437y | 0.000768 | 2.7821977972646788
+- eve-40169325 | Dodixie IX – Moon 20 | Dodixie IX · 卫星 20 | parent=dodixie-ix-eve | a=0.04621AU | r=3270km | P=1.124y | 0.003865 | 1.9174071846822067
+- eve-40169302 | Dodixie VIII – Moon 15 | Dodixie VIII · 卫星 15 | parent=eve-40169284 | a=0.04996AU | r=750km | P=0.7249y | 0.008222 | 1.806493934863738
+- eve-40169327 | Dodixie IX – Moon 21 | Dodixie IX · 卫星 21 | parent=dodixie-ix-eve | a=0.07576AU | r=530km | P=2.360y | 0 | 3.011810385207138
+- eve-40169329 | Dodixie IX – Moon 22 | Dodixie IX · 卫星 22 | parent=dodixie-ix-eve | a=0.08825AU | r=160km | P=2.967y | 0.000575 | 0.7036247703056926
+- eve-40169266 | Dodixie I | Dodixie I | parent=dodixie-eve-system | a=0.2074AU | r=1960km | P=0.1973y | 0.004059 | 0.4679277107152232
+- eve-40169267 | Dodixie II | Dodixie II | parent=dodixie-eve-system | a=0.3093AU | r=2360km | P=0.3595y | 0.001209 | 3.346511580131792
+- eve-40169268 | Dodixie III | Dodixie III | parent=dodixie-eve-system | a=0.4996AU | r=3740km | P=0.7379y | 0.050051 | 2.8718924337039344
+- eve-40169270 | Dodixie IV | Dodixie IV | parent=dodixie-eve-system | a=0.8411AU | r=3200km | P=1.612y | 0.014056 | 2.772264031599308
+- eve-40169271 | Dodixie V | Dodixie V | parent=dodixie-eve-system | a=1.346AU | r=13870km | P=3.261y | 0.140173 | 1.8215760174999265
+- eve-40169275 | Dodixie VI | Dodixie VI | parent=dodixie-eve-system | a=1.957AU | r=4670km | P=5.719y | 0.011932 | 2.442350696665521
+- eve-40169279 | Dodixie VII | Dodixie VII | parent=dodixie-eve-system | a=2.588AU | r=14280km | P=8.697y | 0.04856 | 2.544842876420119
+- eve-40169284 | Dodixie VIII | Dodixie VIII | parent=dodixie-eve-system | a=5.784AU | r=35760km | P=29.06y | 0.01054 | 1.6300433115626
+- dodixie-ix-eve | Dodixie IX | 多迪谢 IX | parent=dodixie-eve-system | a=11.98AU | r=21520km | P=86.60y | 0.008674 | 2.299922136830875
+- eve-40169330 | Dodixie X | Dodixie X | parent=dodixie-eve-system | a=24.15AU | r=14660km | P=247.9y | 0.002849 | 3.1044763639878634
+
+## rens-eve-system — Rens (57 bodies) | declared worlds: 1
+note: 米玛塔尔空间的传统贸易枢纽。
+- eve-40159631 | Rens I – Moon 1 | Rens I · 卫星 1 | parent=eve-40159630 | a=0.0006439AU | r=210km | P=0.01769y | 0 | 5.264296716868354
+- eve-40159656 | Rens VII – Moon 1 | Rens VII · 卫星 1 | parent=eve-40159655 | a=0.0007377AU | r=230km | P=0.001035y | 0.002987 | 4.93289904987522
+- eve-40159639 | Rens V – Moon 1 | Rens V · 卫星 1 | parent=eve-40159638 | a=0.0007686AU | r=180km | P=0.007271y | 0.000018 | 5.08376864664921
+- eve-40159686 | Rens IX – Moon 1 | Rens IX · 卫星 1 | parent=eve-40159685 | a=0.0008123AU | r=180km | P=0.005680y | 0.004135 | 0.17844498462219363
+- eve-40159657 | Rens VII – Moon 2 | Rens VII · 卫星 2 | parent=eve-40159655 | a=0.0008572AU | r=170km | P=0.001296y | 0.00283 | 0.10404605153222346
+- eve-40159643 | Rens VI – Moon 1 | Rens VI · 卫星 1 | parent=rens-vi-eve | a=0.0008915AU | r=370km | P=0.001423y | 0.009387 | 5.819963673757079
+- eve-40159659 | Rens VII – Moon 3 | Rens VII · 卫星 3 | parent=eve-40159655 | a=0.0009290AU | r=200km | P=0.001462y | 0.027553 | 5.765878984610593
+- eve-40159682 | Rens VIII – Moon 1 | Rens VIII · 卫星 1 | parent=eve-40159681 | a=0.0009453AU | r=200km | P=0.008374y | 0.043414 | 1.557421490151439
+- eve-40159661 | Rens VII – Moon 4 | Rens VII · 卫星 4 | parent=eve-40159655 | a=0.001236AU | r=170km | P=0.002243y | 0.022447 | 3.1216799000713578
+- eve-40159644 | Rens VI – Moon 2 | Rens VI · 卫星 2 | parent=rens-vi-eve | a=0.001298AU | r=400km | P=0.002499y | 0.030094 | 0.7906082171905707
+- eve-40159662 | Rens VII – Moon 5 | Rens VII · 卫星 5 | parent=eve-40159655 | a=0.001379AU | r=160km | P=0.002644y | 0.028091 | 0.604091394356762
+- eve-40159633 | Rens II – Moon 1 | Rens II · 卫星 1 | parent=eve-40159632 | a=0.001715AU | r=190km | P=0.04165y | 0.002421 | 3.566595701339405
+- eve-40159687 | Rens IX – Moon 2 | Rens IX · 卫星 2 | parent=eve-40159685 | a=0.001875AU | r=220km | P=0.01992y | 0.002352 | 3.2186737268030803
+- eve-40159663 | Rens VII – Moon 6 | Rens VII · 卫星 6 | parent=eve-40159655 | a=0.001956AU | r=540km | P=0.004467y | 0.060376 | 5.7296858044583745
+- eve-40159645 | Rens VI – Moon 3 | Rens VI · 卫星 3 | parent=rens-vi-eve | a=0.002187AU | r=700km | P=0.005467y | 0.076431 | 4.30064850789987
+- eve-40159646 | Rens VI – Moon 4 | Rens VI · 卫星 4 | parent=rens-vi-eve | a=0.002747AU | r=340km | P=0.007698y | 0.059185 | 4.859837350950532
+- eve-40159635 | Rens III – Moon 1 | Rens III · 卫星 1 | parent=eve-40159634 | a=0.002878AU | r=1020km | P=0.1254y | 0.017412 | 1.3426903868436861
+- eve-40159664 | Rens VII – Moon 7 | Rens VII · 卫星 7 | parent=eve-40159655 | a=0.002980AU | r=670km | P=0.008399y | 0.017673 | 3.1917073153640745
+- eve-40159688 | Rens IX – Moon 3 | Rens IX · 卫星 3 | parent=eve-40159685 | a=0.003844AU | r=270km | P=0.05848y | 0.002448 | 5.811705875533574
+- eve-40159647 | Rens VI – Moon 5 | Rens VI · 卫星 5 | parent=rens-vi-eve | a=0.003954AU | r=1160km | P=0.01329y | 0.010999 | 5.753474712519481
+- eve-40159665 | Rens VII – Moon 8 | Rens VII · 卫星 8 | parent=eve-40159655 | a=0.004010AU | r=770km | P=0.01311y | 0.019831 | 4.637429327938429
+- eve-40159640 | Rens V – Moon 2 | Rens V · 卫星 2 | parent=eve-40159638 | a=0.004240AU | r=970km | P=0.09422y | 0.025175 | 5.497962568843297
+- eve-40159637 | Rens IV – Moon 1 | Rens IV · 卫星 1 | parent=eve-40159636 | a=0.004362AU | r=120km | P=0.1969y | 0 | 3.2080105256215616
+- eve-40159648 | Rens VI – Moon 6 | Rens VI · 卫星 6 | parent=rens-vi-eve | a=0.005250AU | r=920km | P=0.02034y | 0.026521 | 5.350691957135446
+- eve-40159649 | Rens VI – Moon 7 | Rens VI · 卫星 7 | parent=rens-vi-eve | a=0.005765AU | r=1270km | P=0.02340y | 0.000272 | 1.3948319020629099
+- eve-40159666 | Rens VII – Moon 9 | Rens VII · 卫星 9 | parent=eve-40159655 | a=0.006511AU | r=1130km | P=0.02713y | 0.000227 | 0.46066216379286284
+- eve-40159689 | Rens IX – Moon 4 | Rens IX · 卫星 4 | parent=eve-40159685 | a=0.006825AU | r=860km | P=0.1383y | 0.003935 | 3.6077598378432767
+- eve-40159683 | Rens VIII – Moon 2 | Rens VIII · 卫星 2 | parent=eve-40159681 | a=0.007562AU | r=790km | P=0.1895y | 0.000056 | 5.793478519442047
+- eve-40159650 | Rens VI – Moon 8 | Rens VI · 卫星 8 | parent=rens-vi-eve | a=0.008171AU | r=1730km | P=0.03949y | 0.008045 | 5.370062621754752
+- eve-40159667 | Rens VII – Moon 10 | Rens VII · 卫星 10 | parent=eve-40159655 | a=0.008243AU | r=1260km | P=0.03864y | 0.037702 | 2.540439218703395
+- eve-40159651 | Rens VI – Moon 9 | Rens VI · 卫星 9 | parent=rens-vi-eve | a=0.01114AU | r=2120km | P=0.06287y | 0.006165 | 4.690952937821345
+- eve-40159669 | Rens VII – Moon 11 | Rens VII · 卫星 11 | parent=eve-40159655 | a=0.01123AU | r=1680km | P=0.06150y | 0.02164 | 3.565104689951662
+- eve-40159670 | Rens VII – Moon 12 | Rens VII · 卫星 12 | parent=eve-40159655 | a=0.01409AU | r=2130km | P=0.08637y | 0.000012 | 5.560150747025341
+- eve-40159652 | Rens VI – Moon 10 | Rens VI · 卫星 10 | parent=rens-vi-eve | a=0.01431AU | r=1360km | P=0.09150y | 0.013378 | 0.660564970083724
+- eve-40159671 | Rens VII – Moon 13 | Rens VII · 卫星 13 | parent=eve-40159655 | a=0.01706AU | r=1310km | P=0.1151y | 0.023448 | 5.166841225258976
+- eve-40159653 | Rens VI – Moon 11 | Rens VI · 卫星 11 | parent=rens-vi-eve | a=0.01889AU | r=2100km | P=0.1388y | 0.043402 | 5.798081457991464
+- eve-40159672 | Rens VII – Moon 14 | Rens VII · 卫星 14 | parent=eve-40159655 | a=0.01980AU | r=1580km | P=0.1438y | 0.000011 | 0.484564156329633
+- eve-40159673 | Rens VII – Moon 15 | Rens VII · 卫星 15 | parent=eve-40159655 | a=0.02275AU | r=2210km | P=0.1772y | 0.002832 | 1.732590414644054
+- eve-40159690 | Rens IX – Moon 5 | Rens IX · 卫星 5 | parent=eve-40159685 | a=0.02724AU | r=2310km | P=1.103y | 0.000091 | 0.6409603507762469
+- eve-40159684 | Rens VIII – Moon 3 | Rens VIII · 卫星 3 | parent=eve-40159681 | a=0.02891AU | r=1880km | P=1.416y | 0.000067 | 5.3698732303660925
+- eve-40159654 | Rens VI – Moon 12 | Rens VI · 卫星 12 | parent=rens-vi-eve | a=0.03091AU | r=1800km | P=0.2905y | 0.001635 | 5.347137126469283
+- eve-40159674 | Rens VII – Moon 16 | Rens VII · 卫星 16 | parent=eve-40159655 | a=0.03156AU | r=3520km | P=0.2895y | 0.000169 | 1.606182660851067
+- eve-40159675 | Rens VII – Moon 17 | Rens VII · 卫星 17 | parent=eve-40159655 | a=0.03824AU | r=2850km | P=0.3862y | 0.003276 | 3.2838727251114506
+- eve-40159676 | Rens VII – Moon 18 | Rens VII · 卫星 18 | parent=eve-40159655 | a=0.04788AU | r=1860km | P=0.5411y | 0.00112 | 3.5269454893137966
+- eve-40159678 | Rens VII – Moon 19 | Rens VII · 卫星 19 | parent=eve-40159655 | a=0.07456AU | r=2790km | P=1.051y | 0.000002 | 1.3384458280060876
+- eve-40159679 | Rens VII – Moon 20 | Rens VII · 卫星 20 | parent=eve-40159655 | a=0.09618AU | r=870km | P=1.540y | 0.029995 | 1.1806356446615942
+- eve-40159691 | Rens IX – Moon 6 | Rens IX · 卫星 6 | parent=eve-40159685 | a=0.1033AU | r=1350km | P=8.146y | 0.004493 | 5.7718005414634606
+- eve-40159680 | Rens VII – Moon 21 | Rens VII · 卫星 21 | parent=eve-40159655 | a=0.1117AU | r=550km | P=1.929y | 0.000189 | 0.5110291262069965
+- eve-40159630 | Rens I | Rens I | parent=rens-eve-system | a=0.3947AU | r=4060km | P=0.4167y | 0.012689 | 2.1131840328374394
+- eve-40159632 | Rens II | Rens II | parent=rens-eve-system | a=0.7616AU | r=6220km | P=1.117y | 0.327005 | 5.842240782337148
+- eve-40159634 | Rens III | Rens III | parent=rens-eve-system | a=1.116AU | r=5950km | P=1.982y | 0.008565 | 1.8653833287631003
+- eve-40159636 | Rens IV | Rens IV | parent=rens-eve-system | a=1.418AU | r=5370km | P=2.837y | 0.039525 | 5.7657606802797225
+- eve-40159638 | Rens V | Rens V | parent=rens-eve-system | a=2.102AU | r=10380km | P=5.123y | 0.056089 | 5.700897683439752
+- rens-vi-eve | Rens VI | 伦斯 VI | parent=rens-eve-system | a=3.594AU | r=38460km | P=11.45y | 0.062511 | 1.9620507672047827
+- eve-40159655 | Rens VII | Rens VII | parent=rens-eve-system | a=9.430AU | r=39130km | P=48.66y | 0.023496 | 3.394541500036155
+- eve-40159681 | Rens VIII | Rens VIII | parent=rens-eve-system | a=16.36AU | r=12900km | P=111.2y | 0.02807 | 4.6972793924016445
+- eve-40159685 | Rens IX | Rens IX | parent=rens-eve-system | a=26.37AU | r=14710km | P=227.5y | 0.031464 | 3.7994740382269168
+
+## hek-eve-system — Hek (51 bodies) | declared worlds: 1
+note: 新伊甸米玛塔尔区域的贸易和航行系统。
+- eve-40131026 | Hek V – Moon 1 | Hek V · 卫星 1 | parent=eve-40131025 | a=0.0003742AU | r=130km | P=0.004031y | 0.027312 | 4.311531218539686
+- eve-40131031 | Hek VII – Moon 1 | Hek VII · 卫星 1 | parent=eve-40131030 | a=0.0003792AU | r=180km | P=0.0009980y | 0.012461 | 8.809855646858175
+- eve-40131063 | Hek IX – Moon 1 | Hek IX · 卫星 1 | parent=eve-40131061 | a=0.0006355AU | r=140km | P=0.001994y | 0.000724 | 9.312478310933953
+- eve-40131019 | Hek II – Moon 1 | Hek II · 卫星 1 | parent=eve-40131018 | a=0.0006572AU | r=110km | P=0.03365y | 0 | 3.0401654598463432
+- eve-40131032 | Hek VII – Moon 2 | Hek VII · 卫星 2 | parent=eve-40131030 | a=0.0008601AU | r=170km | P=0.003409y | 0.001035 | 0.2052944715384868
+- eve-40131064 | Hek IX – Moon 2 | Hek IX · 卫星 2 | parent=eve-40131061 | a=0.0008879AU | r=170km | P=0.003293y | 0.016782 | 7.456736783689971
+- eve-40131033 | Hek VII – Moon 3 | Hek VII · 卫星 3 | parent=eve-40131030 | a=0.001304AU | r=340km | P=0.006365y | 0.021994 | 1.5409898364745847
+- eve-40131042 | Hek VIII – Moon 1 | Hek VIII · 卫星 1 | parent=hek-viii-eve | a=0.001723AU | r=130km | P=0.003552y | 0.010229 | 3.9419129270156215
+- eve-40131024 | Hek IV – Moon 1 | Hek IV · 卫星 1 | parent=eve-40131022 | a=0.001764AU | r=560km | P=0.08462y | 0 | 7.322922626641088
+- eve-40131043 | Hek VIII – Moon 2 | Hek VIII · 卫星 2 | parent=hek-viii-eve | a=0.001934AU | r=160km | P=0.004225y | 0.01102 | 10.900132092984984
+- eve-40131034 | Hek VII – Moon 4 | Hek VII · 卫星 4 | parent=eve-40131030 | a=0.002112AU | r=540km | P=0.01311y | 0.040517 | 7.777132916819415
+- eve-40131067 | Hek IX – Moon 3 | Hek IX · 卫星 3 | parent=eve-40131061 | a=0.002253AU | r=460km | P=0.01331y | 0.015518 | 7.410882867163379
+- eve-40131029 | Hek VI – Moon 1 | Hek VI · 卫星 1 | parent=eve-40131028 | a=0.002679AU | r=800km | P=0.07964y | 0.042735 | 3.6032413393444274
+- eve-40131045 | Hek VIII – Moon 3 | Hek VIII · 卫星 3 | parent=hek-viii-eve | a=0.003354AU | r=250km | P=0.009650y | 0.013535 | 5.475586950971277
+- eve-40131068 | Hek IX – Moon 4 | Hek IX · 卫星 4 | parent=eve-40131061 | a=0.003650AU | r=590km | P=0.02744y | 0.01248 | 11.26160332126434
+- eve-40131027 | Hek V – Moon 2 | Hek V · 卫星 2 | parent=eve-40131025 | a=0.003783AU | r=960km | P=0.1296y | 0.052981 | 4.554887917854584
+- eve-40131035 | Hek VII – Moon 5 | Hek VII · 卫星 5 | parent=eve-40131030 | a=0.003862AU | r=830km | P=0.03244y | 0.051542 | 6.233824858836486
+- eve-40131046 | Hek VIII – Moon 4 | Hek VIII · 卫星 4 | parent=hek-viii-eve | a=0.005355AU | r=380km | P=0.01946y | 0.039997 | 1.5808205320818327
+- eve-40131069 | Hek IX – Moon 5 | Hek IX · 卫星 5 | parent=eve-40131061 | a=0.005427AU | r=590km | P=0.04976y | 0.017094 | 4.593942540955528
+- eve-40131070 | Hek IX – Moon 6 | Hek IX · 卫星 6 | parent=eve-40131061 | a=0.006337AU | r=200km | P=0.06280y | 0.000757 | 2.988042122646915
+- eve-40131047 | Hek VIII – Moon 5 | Hek VIII · 卫星 5 | parent=hek-viii-eve | a=0.006638AU | r=130km | P=0.02687y | 0.014578 | 9.888728217550442
+- eve-40131036 | Hek VII – Moon 6 | Hek VII · 卫星 6 | parent=eve-40131030 | a=0.007589AU | r=1140km | P=0.08936y | 0.002182 | 8.759157828196809
+- eve-40131048 | Hek VIII – Moon 6 | Hek VIII · 卫星 6 | parent=hek-viii-eve | a=0.007617AU | r=420km | P=0.03302y | 0.001776 | 0.546157553596547
+- eve-40131071 | Hek IX – Moon 7 | Hek IX · 卫星 7 | parent=eve-40131061 | a=0.008622AU | r=1370km | P=0.09965y | 0.006459 | 10.61620898612107
+- eve-40131049 | Hek VIII – Moon 7 | Hek VIII · 卫星 7 | parent=hek-viii-eve | a=0.008991AU | r=280km | P=0.04235y | 0.000009 | 8.798233675875975
+- eve-40131037 | Hek VII – Moon 7 | Hek VII · 卫星 7 | parent=eve-40131030 | a=0.01180AU | r=1110km | P=0.1732y | 0.035594 | 3.371602196130981
+- eve-40131050 | Hek VIII – Moon 8 | Hek VIII · 卫星 8 | parent=hek-viii-eve | a=0.01194AU | r=690km | P=0.06479y | 0.004596 | 10.314878768014301
+- eve-40131051 | Hek VIII – Moon 9 | Hek VIII · 卫星 9 | parent=hek-viii-eve | a=0.01489AU | r=720km | P=0.09028y | 0.010136 | 10.832471765588009
+- eve-40131072 | Hek IX – Moon 8 | Hek IX · 卫星 8 | parent=eve-40131061 | a=0.01739AU | r=1990km | P=0.2854y | 0.032776 | 10.992010152192222
+- eve-40131038 | Hek VII – Moon 8 | Hek VII · 卫星 8 | parent=eve-40131030 | a=0.01957AU | r=280km | P=0.3700y | 0.005272 | 11.259299527500492
+- eve-40131052 | Hek VIII – Moon 10 | Hek VIII · 卫星 10 | parent=hek-viii-eve | a=0.01980AU | r=760km | P=0.1384y | 0.000057 | 11.17776893111761
+- eve-40131053 | Hek VIII – Moon 11 | Hek VIII · 卫星 11 | parent=hek-viii-eve | a=0.02815AU | r=970km | P=0.2345y | 0.020667 | 2.755426236789421
+- eve-40131054 | Hek VIII – Moon 12 | Hek VIII · 卫星 12 | parent=hek-viii-eve | a=0.03564AU | r=710km | P=0.3342y | 0.042133 | 11.267254778925466
+- eve-40131073 | Hek IX – Moon 9 | Hek IX · 卫星 9 | parent=eve-40131061 | a=0.03565AU | r=3570km | P=0.8378y | 0.01532 | 6.229763607471615
+- eve-40131055 | Hek VIII – Moon 13 | Hek VIII · 卫星 13 | parent=hek-viii-eve | a=0.04407AU | r=300km | P=0.4595y | 0.050851 | 1.0915589460083612
+- eve-40131074 | Hek IX – Moon 10 | Hek IX · 卫星 10 | parent=eve-40131061 | a=0.05170AU | r=2130km | P=1.463y | 0.003698 | 11.26412196089673
+- eve-40131056 | Hek VIII – Moon 14 | Hek VIII · 卫星 14 | parent=hek-viii-eve | a=0.05407AU | r=400km | P=0.6246y | 0.050916 | 10.706228703805964
+- eve-40131057 | Hek VIII – Moon 15 | Hek VIII · 卫星 15 | parent=hek-viii-eve | a=0.06265AU | r=180km | P=0.7789y | 0.002987 | 8.267831786250717
+- eve-40131058 | Hek VIII – Moon 16 | Hek VIII · 卫星 16 | parent=hek-viii-eve | a=0.07259AU | r=190km | P=0.9715y | 0.038528 | 11.196156187326535
+- eve-40131075 | Hek IX – Moon 11 | Hek IX · 卫星 11 | parent=eve-40131061 | a=0.07503AU | r=1180km | P=2.558y | 0.024576 | 2.525025091666932
+- eve-40131059 | Hek VIII – Moon 17 | Hek VIII · 卫星 17 | parent=hek-viii-eve | a=0.08223AU | r=250km | P=1.171y | 0.017489 | 9.304546880915218
+- eve-40131076 | Hek IX – Moon 12 | Hek IX · 卫星 12 | parent=eve-40131061 | a=0.1079AU | r=2700km | P=4.414y | 0.018897 | 10.330307583008747
+- eve-40131015 | Hek I | Hek I | parent=hek-eve-system | a=0.2915AU | r=2600km | P=0.3537y | 0.09077 | 11.212733152008074
+- eve-40131018 | Hek II | Hek II | parent=hek-eve-system | a=0.5008AU | r=3080km | P=0.7964y | 0.101921 | 3.8345683169537494
+- eve-40131020 | Hek III | Hek III | parent=hek-eve-system | a=0.6548AU | r=3750km | P=1.190y | 0.012117 | 0.49063683008744374
+- eve-40131022 | Hek IV | Hek IV | parent=hek-eve-system | a=0.9990AU | r=4530km | P=2.244y | 0.00001 | 7.118180990297185
+- eve-40131025 | Hek V | Hek V | parent=hek-eve-system | a=1.429AU | r=6670km | P=3.838y | 0.133168 | 11.260223710527539
+- eve-40131028 | Hek VI | Hek VI | parent=hek-eve-system | a=2.255AU | r=6150km | P=7.606y | 0.019403 | 11.001228577257912
+- eve-40131030 | Hek VII | Hek VII | parent=hek-eve-system | a=3.383AU | r=20500km | P=13.98y | 0.1011 | 1.338175502236796
+- hek-viii-eve | Hek VIII | 赫克 VIII | parent=hek-eve-system | a=8.209AU | r=41600km | P=52.85y | 0.063332 | 1.6999214155995812
+- eve-40131061 | Hek IX | Hek IX | parent=hek-eve-system | a=21.48AU | r=19470km | P=223.7y | 0.011686 | 10.970628137421775

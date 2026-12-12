@@ -1,0 +1,61 @@
+{
+  "work": "崩坏：星穹铁道",
+  "additions": [
+    {
+      "system_id": "jarilo-system-hsr",
+      "suggested_id": "jarilo-vi-moon-1",
+      "name": "Jarilo-VI's natural satellite",
+      "zh": "雅利洛-Ⅵ 天然卫星",
+      "type": "moon",
+      "parent_id": "jarilo-vi-hsr",
+      "radius_km": 1737,
+      "a_au": 0.0025696,
+      "e": 0.0549,
+      "i_deg": 5.145,
+      "period_days": 27.45,
+      "basis": "estimate",
+      "source_url": "https://honkai-star-rail.fandom.com/wiki/Jarilo-VI",
+      "source_locator": "§Trivia 第二条（整页 wikitext 第 77 行，section=0 取不到）：'According to concept art from the first Honkai: Star Rail Official Artbook, Jarilo-VI has one natural satellite and a sparse asteroid belt.'；对照页首 {{Location Infobox|type=World}} 无任何半径/轨道字段",
+      "note": "只确认“恰好一颗天然卫星”，名称、尺寸、轨道全无出处（游戏文本从未提到它）。因无任何可依据的数值，参数整套取月球为模板：半径 1,737 km、a=0.0025696 AU（384,400 km=60.3 个行星半径）、e=0.0549、i=5.145°，周期 27.45 d 按目录母体 GM 398,642.8 km³/s² 复算（比月球实测 27.32 d 长 0.5%，因未计卫星自身质量）。用目录 a=0.75 AU、合成恒星 1 M☉ 反推 Hill 半径 0.00750 AU，0.45 Hill 上限 0.00338 AU，本值占 34%，表面净空 384,400 km ≫ 6,371 km，两项校验均过。概念图里的视直径无从测量，故不按“图上多大”倒推尺寸。系统注记：jarilo-system-hsr 是按行星名反推的地点标签，wiki 的 Jarilo 词条是雅利洛-Ⅵ 万神殿神祇（Character Infobox type=NPC），既无 Jarilo 星系页；本作品 8 个 system 中只有 Asdana 在信息框标 type=Star System，其余 7 个都是地点，故本卫星只是挂在点位上的虚构成员。"
+    },
+    {
+      "system_id": "jarilo-system-hsr",
+      "suggested_id": "jarilo-asteroid-belt",
+      "name": "Jarilo-VI asteroid belt",
+      "zh": "雅利洛-Ⅵ 小行星带",
+      "type": "ring",
+      "parent_id": "jarilo-system-hsr",
+      "radius_km": 1,
+      "a_au": 1.1,
+      "e": 0.08,
+      "i_deg": 5.0,
+      "period_days": 421.393,
+      "inner_au": 1.0,
+      "outer_au": 1.24,
+      "basis": "estimate",
+      "source_url": "https://honkai-star-rail.fandom.com/wiki/Jarilo-VI",
+      "source_locator": "§Trivia 第二条：'one natural satellite and a sparse asteroid belt'（与上一行同一句，概念图来源，出自第一本官方设定集）",
+      "note": "资料只给“有、且稀疏”，无距离、无宽度、无成员。按小行星带的通行形态放在行星（0.75 AU）外侧且在目录内无其他成员的空档：a=1.10 AU（1.47 倍行星轨道），环带 inner 1.00–outer 1.24 AU（宽 0.24 AU≈3,590 万 km，对应周期 365–504 d），e=0.08、i=5° 为“代表成员”取值而非全带厚度（稀疏带成员分布远宽于此）。类型由原行 asteroid 改为 ring：本条代表整条带而非一颗 1 km 天体，inner_au/outer_au 才是实尺度；radius_km=1 仅占位（ring 密度按 0 计，质量 0）。系统注记同卫星条：jarilo-system-hsr 是地点标签，不是 wiki 认定的恒星系。"
+    },
+    {
+      "system_id": "penacony-system-hsr",
+      "suggested_id": "penacony-alderson-disks",
+      "name": "Penacony Alderson disks",
+      "zh": "匹诺康尼 奥尔德森盘",
+      "type": "ring",
+      "parent_id": "penacony-hsr",
+      "radius_km": 1,
+      "a_au": 0.00016183,
+      "e": 0.0,
+      "i_deg": 0.0,
+      "period_days": 0.43387,
+      "inner_au": 0.00006814,
+      "outer_au": 0.00025553,
+      "basis": "estimate",
+      "source_url": "https://honkai-star-rail.fandom.com/wiki/Penacony",
+      "source_locator": "§Overview/Reality（section=0 取不到）：'the actual physical structure of Penacony in reality is that of a colossal artificial space station-like megastructure which houses The Reverie Hotel, surrounded by two small Alderson disks orbiting it. The alderson disks have several landmasses and bodies of water … once barren deserts'（引 Relic「Penacony's Grand Hotel」与任务 Long Day's Journey Into Night / Small Town Grotesque）；同段：'City buildings can be seen jutting out on both from the \"top\" and \"underside\" of the alderson disks'",
+      "note": "匹诺康尼在现实中不是行星而是巨型人造站体（Reverie 酒店所在），外绕两个“小的”奥尔德森盘；盘两面皆有城市、盘上有大陆与水体，故按 type=ring 挂在站体下，而非把盘当成独立行星（用户提示同此）。奥尔德森盘本名指绕恒星展开的 AU 级巨构，这里的小盘绕站体公转，属同名缩尺变体，参数只能自定：以目录 penacony-hsr 的 6,371 km 球半径 R 为尺度代理，两个盘分别取 1.6–3.4 R（10,194–21,661 km）与 4.2–6.0 R（26,758–38,226 km），合计 inner 0.00006814 AU / outer 0.00025553 AU，代表轨道 a=0.00016183 AU=24,210 km（3.8 R），周期 0.43387 d 按目录 GM 398,642.8 km³/s² 开普勒复算；盘面积合计约 6.8 个地球总表面积。站体真实尺寸未知，故此组数只能按 R 缩放——若将来把 penacony-hsr 改成 station 并给出真实半径，两个盘按同比例换算即可，不必改结构。系统注记：penacony-system-hsr 即 Asdana，是本作品 8 个 system 中唯一在 wiki 信息框标为 type=Star System 的（Asdana 页），其余 7 个（Jarilo、Pier Point、Talia、Salsotto、Vonwacq、Sigonia、Punklorde）都是地点标签。"
+    }
+  ],
+  "resolutions": []
+}

@@ -1,0 +1,102 @@
+{
+ "short": [
+  {
+   "systemId": "sigma-octanus-halo",
+   "stars": 2,
+   "planets": 4,
+   "periods": 2,
+   "energyDrift": 5.715377182245644e-9,
+   "minSeparationAU": 0.11999999993103146
+  },
+  {
+   "systemId": "urs-system-halo",
+   "stars": 3,
+   "planets": 1,
+   "periods": 2,
+   "energyDrift": 0.0000013983359590305052,
+   "minSeparationAU": 3.800136402664901
+  },
+  {
+   "systemId": "romulus-system-st",
+   "stars": 2,
+   "planets": 4,
+   "periods": 2,
+   "energyDrift": 5.7150469539576865e-9,
+   "minSeparationAU": 0.1787499963187298
+  },
+  {
+   "systemId": "mon-cala-sw-system",
+   "stars": 2,
+   "planets": 1,
+   "periods": 2,
+   "energyDrift": 5.66979468826972e-9,
+   "minSeparationAU": 0.12000053432693564
+  },
+  {
+   "systemId": "endor-sw-system",
+   "stars": 2,
+   "planets": 1,
+   "periods": 2,
+   "energyDrift": 5.7357667898123635e-9,
+   "minSeparationAU": 0.10000044272574728
+  },
+  {
+   "systemId": "tatoo-sw",
+   "stars": 2,
+   "planets": 2,
+   "periods": 2,
+   "energyDrift": 5.673508306741386e-9,
+   "minSeparationAU": 0.18439109139575965
+  }
+ ],
+ "long": [
+  {
+   "systemId": "sigma-octanus-halo",
+   "stars": 2,
+   "planets": 4,
+   "periods": 128,
+   "energyDrift": 0.0000014469966584603228,
+   "minSeparationAU": 0.11999999993109244
+  },
+  {
+   "systemId": "urs-system-halo",
+   "stars": 3,
+   "planets": 1,
+   "periods": 128,
+   "energyDrift": 0.000022377720329131405,
+   "minSeparationAU": 4.180561821464472
+  },
+  {
+   "systemId": "romulus-system-st",
+   "stars": 2,
+   "planets": 4,
+   "periods": 128,
+   "energyDrift": 0.0000014471261461048378,
+   "minSeparationAU": 0.17874999633840963
+  },
+  {
+   "systemId": "mon-cala-sw-system",
+   "stars": 2,
+   "planets": 1,
+   "periods": 128,
+   "energyDrift": 0.0000014462500091686545,
+   "minSeparationAU": 0.12000053434916848
+  },
+  {
+   "systemId": "endor-sw-system",
+   "stars": 2,
+   "planets": 1,
+   "periods": 128,
+   "energyDrift": 0.000001448006940323968,
+   "minSeparationAU": 0.10000044279413586
+  },
+  {
+   "systemId": "tatoo-sw",
+   "stars": 2,
+   "planets": 2,
+   "periods": 128,
+   "energyDrift": 0.000001446302852353997,
+   "minSeparationAU": 0.18439109139880766
+  }
+ ]
+}

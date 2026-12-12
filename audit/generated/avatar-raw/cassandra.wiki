@@ -1,0 +1,45 @@
+{{Era|Locations}}
+{{Youmay|the moon|character [[Cassandra Slate]]}}
+:''Note: Information here comes from data/datamining in the non-canon [[James Cameron's Avatar: The Game|Avatar: The Game]], including its French files. It is unclear if this information is canon to the Avatar universe.''
+----
+{{Infobox planet 
+|name      = Cassandra
+|image     = 
+|galaxy    = [[wikipedia:Milky Way|Milky Way]]
+|star      = [[Alpha Centauri A]]
+|moon      =
+|diameter  = Over 6,500 km
+|mass      = 
+|gravity   = 
+|atmosphere=
+*[[Wikipedia:Nitrogen|Nitrogen]]
+*[[Wikipedia:Hydrogen|Hydrogen]]
+*[[Wikipedia:Carbon dioxide|Carbon dioxide]] <small>(small components) 
+|species   =Unknown 
+|residents =Unknown 
+|first     = 
+|3dredcyan=|3dcrosseye=}}
+'''Cassandra''' is the second largest moon orbiting the [https://en.wikipedia.org/wiki/Gas_giant gas giant] [[Polyphemus]] in the [[Alpha Centauri System]]. Its sister moon, [[Pandora]], is the largest of Polyphemus' moons.<ref name="izzopanel">[[User:Faern./Josh_Izzo_Panel_at_OmatiCon_2024#Cassandra|Joshua Izzo panel at OmatiCon 2024 talking about Cassandra]]</ref>
+
+It's suggested that Cassandra, like Pandora, has clouds and oceans and is larger than 6,500 km (4,039 mi) in diameter. Remote sensors revealed a nitrogen-hydrogen atmosphere (with a few percent carbon dioxide) on this moon. This atmosphere could only have been produced by a carbon-based life cycle, which suggest that Cassandra possible has life similar to Pandora. This moon likely doesn't have intelligent life like the [[Na'vi]] on Pandora or any valuable resources, so it is possible the [[Resources Development Administration|RDA]] ignores this moon.
+
+==Trivia==
+*The name of this moon is reference to [[wikipedia:Cassandra|Cassandra]], a Trojan priestess dedicated to the god [https://en.wikipedia.org/wiki/Apollo Apollo] in [https://en.wikipedia.org/wiki/Greek_mythology Greek mythology].<ref name="izzopanel" /> She was the daughter of King [https://en.wikipedia.org/wiki/Priam Priam] and Queen [https://en.wikipedia.org/wiki/Hecuba Hecuba] of Troy and was fated by ''Apollo'' to utter true [https://en.wikipedia.org/wiki/Prophecy prophecies] that no one would believe.
+
+==Gallery==
+<gallery>
+Expo 3261.jpg|Cassandra is one of the moons here
+</gallery>
+
+==References==
+<references />
+
+{{PlanetsMoons}}
+
+<!--Interwiki links-->
+[[pl:Kasandra]]
+[[ru:Кассандра]]
+
+<!--Categories-->
+[[Category:Moons]]
+[[Category:Locations]]

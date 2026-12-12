@@ -1,0 +1,15 @@
+{{Spoiler SNW}}
+{{multiple}}
+{{Sidebar star system
+| name        = Vulcan system
+| aka         = 40 Eridani system<br>Omicron<sup>2</sup> Eridani system
+| type        = [[Trinary star system|Trinary]] [[star system]]
+| affiliation = [[Vulcan High Command]]<br>[[Coalition of Planets]]<br>{{Federation}} {{Small|([[3196]])}}<br>[[Ni'Var Government]]
+| star        = {{Unbulleted list|Keid {{Small|([[40 Eridani A]])}}|[[40 Eridani B]]|[[40 Eridani C]]}}
+| planets     = {{Unbulleted list|[[40 Eridani A I]]|[[Ni'Var]]/[[Vulcan (alternate reality)]]|[[T'Khut]]|{{Dis|Delta Vega|Vulcan system}}| [[Kerkhov]]}}
+| species     = {{Unbulleted list|[[Vulcan]]s|[[Kerkhovian]]s|[[Romulan]]s}}
+| location    = [[Vulcan space]]<br>[[Vulcan sector|Vulcan]] [[sector]]<br>[[Beta Quadrant]]<br>~16 [[light year]]s from [[Sol]]
+| image       = Vulcan system diagram.jpg
+}}
+
+The '''Vulcan system''', also known as the '''40 Eridani system''' or '''Omicron<sup>2</sup> Eridani system''', was an inhabited [[planetary system]] in the [[Vulcan sector|Vulcan]] [[sector]], [[Beta Quadrant]].

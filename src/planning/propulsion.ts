@@ -19,7 +19,8 @@ import {
 } from '@/data/solarSystem';
 import { C_KM_S, computeShipDeltaVKmS, G0_KM_S2, HAIL_MARY_CONSTANT_ACCEL } from '@/data/ships';
 import { formatSpeed } from '@/physics/format';
-import { catalogStateAt, solarStateAt } from '@/physics/ephemeris';
+import { estimateStellarMassSolar } from '@/data/stellarParameters';
+import { catalogStateAt, catalogStateRelativeToAncestor, solarStateAt } from '@/physics/ephemeris';
 import { GALACTIC_CENTER_LY, GALACTIC_CENTRAL_EXCLUSION_KM, GALACTIC_MU, galacticGuidingCenterAt } from '@/physics/galacticEphemeris';
 import { add, cross, dot, norm, propagateKepler, scale, subtract, type OrbitalState } from '@/physics/orbits';
 import { sampleTransferArc, transferCandidates, type TransferArc } from '@/physics/transfer';
@@ -164,6 +165,10 @@ export function warpFactorToSpeedC(warp: number): number {
 
 const GAS_GIANT_IDS = new Set(['jupiter', 'saturn', 'uranus', 'neptune']);
 
+function minimumParkingAltitudeKm(body: CelestialBody) {
+  return body.fiction?.work === '星际拓荒' ? 0.001 : 5;
+}
+
 /**
  * Helper: exact orbital radius r(ν), speed v_park(ν), and cos(flight-path angle γ) at true anomaly ν on an elliptical parking orbit.
  */
@@ -200,7 +205,7 @@ function computeOberthDepartureBurnKmS(
       : orb.parkingAltKm;
   const ecc = Math.max(0, Math.min(0.88, options?.originOrbitEcc ?? 0));
   const nuRad = ((options?.originBurnAnomalyDeg ?? 0) * Math.PI) / 180;
-  const rPeri = orb.radiusKm + Math.max(5, altKm);
+  const rPeri = orb.radiusKm + Math.max(minimumParkingAltitudeKm(body), altKm);
   const { rKm, vParkKmS, cosGamma } = getParkingOrbitStateAtAnomaly(orb.muKm3S2, rPeri, ecc, nuRad);
   const vHyp = Math.sqrt(vInfKmS * vInfKmS + (2 * orb.muKm3S2) / rKm);
   return Math.sqrt(Math.max(0, vParkKmS * vParkKmS + vHyp * vHyp - 2 * vParkKmS * vHyp * cosGamma));
@@ -220,7 +225,7 @@ function computeOberthCaptureBurnKmS(
     options?.targetOrbitAltKm !== undefined && options.targetOrbitAltKm > 0
       ? options.targetOrbitAltKm
       : orb.parkingAltKm;
-  const rPark = orb.radiusKm + Math.max(5, altKm);
+  const rPark = orb.radiusKm + Math.max(minimumParkingAltitudeKm(body), altKm);
   const vHyp = Math.sqrt(vInfKmS * vInfKmS + (2 * orb.muKm3S2) / rPark);
 
   let targetEcc = 0;
@@ -239,11 +244,10 @@ function endpointOrbit(body: CelestialBody, departure: boolean, options: PlanOpt
   const orbit = body.orbit;
   const isSun = body.id === 'sol';
   const stellar = ['nearby_star', 'bright_star', 'exoplanet_host'].includes(body.category);
-  const knownStar = body.id === 'trappist-1' ? [0.0898, 0.1192] :
-    body.id === 'hyg-70666' ? [0.1221, 0.1542] : undefined;
-  const massSolar = knownStar?.[0] ?? (stellar ? ({ O: 16, B: 6, A: 2, F: 1.3, G: 1, K: 0.75, M: 0.3 }[body.spect?.[0]?.toUpperCase() ?? ''] ?? 1) : 0);
-  const muKm3S2 = orbit?.muKm3S2 ?? MU_SUN_KM3_S2 * (isSun ? 1 : massSolar);
-  const bodyRadiusKm = orbit?.radiusKm ?? 696340 * (isSun ? 1 : knownStar?.[1] ?? massSolar ** 0.8);
+  const massSolar = body.massSolar ??
+    (stellar ? estimateStellarMassSolar(body.spect, body.ci) : 0);
+  const muKm3S2 = body.muKm3S2 ?? orbit?.muKm3S2 ?? MU_SUN_KM3_S2 * (isSun ? 1 : massSolar);
+  const bodyRadiusKm = body.radiusKm ?? orbit?.radiusKm ?? 696340 * (isSun ? 1 : massSolar ** 0.8);
   if (muKm3S2 <= 0 || bodyRadiusKm <= 0) return;
   if (departure && options.waypointOrbit?.bodyId === body.id) {
     const { bodyId, bodyZh, bodyRadiusKm, muKm3S2, periAltKm, ecc, periAngleRad, basis, burnAnomalyDeg } = options.waypointOrbit;
@@ -254,7 +258,8 @@ function endpointOrbit(body: CelestialBody, departure: boolean, options: PlanOpt
   const alt = departure ? options.originOrbitAltKm : options.targetOrbitAltKm;
   return {
     bodyId: body.id, bodyZh: body.zh, bodyRadiusKm, muKm3S2,
-    periAltKm: Math.max(5, alt && alt > 0 ? alt : orbit?.parkingAltKm ?? bodyRadiusKm * 0.5),
+    periAltKm: Math.max(minimumParkingAltitudeKm(body),
+      alt && alt > 0 ? alt : orbit?.parkingAltKm ?? bodyRadiusKm * 0.5),
     ecc: departure ? Math.max(0, Math.min(0.88, options.originOrbitEcc ?? 0)) :
       mode === 'elliptical' ? Math.max(0, Math.min(0.95, options.targetOrbitEcc ?? 0.65)) :
         mode === 'auto' && GAS_GIANT_IDS.has(body.id) ? 0.85 : 0,
@@ -390,6 +395,9 @@ export function computeHohmannRoute(
     pointTimesSec: [],
     steps: [],
   });
+  if (origin.orbit?.fixed || destination.orbit?.fixed) {
+    return unavailable('该目标采用固定地标位置，缺少可供霍曼转移的轨道状态。');
+  }
   const lookup = options.bodyLookup ?? new Map([...allBodies, origin, destination].map((body) => [body.id, body]));
   const ancestors = (body: CelestialBody) => {
     const chain = [body];
@@ -419,13 +427,17 @@ export function computeHohmannRoute(
   }
   const centerId = center?.id ?? 'sgr-a';
   const centerGravity = center && endpointOrbit(center, true, {});
-  const mu = galactic ? GALACTIC_MU : centerGravity?.muKm3S2;
-  const centerRadiusKm = galactic ? GALACTIC_CENTRAL_EXCLUSION_KM : centerGravity?.bodyRadiusKm;
-  if (!mu || !centerRadiusKm) return unavailable('缺少中心天体质量或半径。');
+  const mu = galactic ? GALACTIC_MU : center?.isBarycenter ? center.orbit?.muKm3S2 : centerGravity?.muKm3S2;
+  const centerRadiusKm = galactic ? GALACTIC_CENTRAL_EXCLUSION_KM : center?.isBarycenter ? 0 : centerGravity?.bodyRadiusKm;
+  if (!mu || centerRadiusKm === undefined) return unavailable('缺少中心天体质量或半径。');
   const referenceMs = options.ephemerisReferenceMs ?? launchMs;
   const centerAt = (epoch: number): OrbitalState => center ? catalogStateAt(center, epoch, referenceMs, lookup) :
     { positionKm: scale(GALACTIC_CENTER_LY, LY_IN_KM), velocityKmS: [0, 0, 0] };
   const relativeAt = (body: CelestialBody, epoch: number): OrbitalState => {
+    if (center && !isSolarSystemEphemerisBody(center.id)) {
+      const local = catalogStateRelativeToAncestor(body, center.id, epoch, lookup);
+      if (local) return local;
+    }
     const state = catalogStateAt(body, epoch, galactic ? epoch : referenceMs, lookup);
     if (!galactic) {
       const parent = centerAt(epoch);
@@ -619,6 +631,7 @@ export function computeHohmannRoute(
   let secondCoastTime = selectedAssist?.outgoing.durationSec ?? 0;
   let flybyExitTime = 0;
   let encounterIndex: number | undefined;
+  const patchToleranceKmS = center?.fiction?.work === '星际拓荒' ? 0.0001 : 0.002;
   if (patchDeparture || patchArrival) {
     const escapePark = patchDeparture?.basis ? parkingStateOnBasis(patchDeparture) : undefined;
     const approachPark = patchArrival?.basis ? parkingStateOnBasis(patchArrival) : undefined;
@@ -664,7 +677,7 @@ export function computeHohmannRoute(
       if (!first || !last) break;
       const depError = depPatch ? subtract(subtract(first.start.velocityKmS, depCenter.velocityKmS), depPatch.velocityKmS) : [0, 0, 0] as Vec3;
       const arrError = arrPatch ? subtract(subtract(last.end.velocityKmS, arrCenter.velocityKmS), arrPatch.velocityKmS) : [0, 0, 0] as Vec3;
-      if (Math.max(norm(depError), norm(arrError)) > 0.002) {
+      if (Math.max(norm(depError), norm(arrError)) > patchToleranceKmS) {
         guessStart = add(guessStart, scale(depError, 0.55));
         guessEnd = add(guessEnd, scale(arrError, 0.55));
         continue;
@@ -786,10 +799,12 @@ export function computeHohmannRoute(
     mu / norm(best.arc.start.positionKm);
   const axisAU = Math.abs(energy) > 1e-12 ? -mu / (2 * energy * AU_IN_KM) : Infinity;
   notes.push(
-    '局部起降与 Lambert 航段在有限半径交接，交接速度容差为 2 m/s。',
+    `局部起降与 Lambert 航段在有限半径交接，交接速度容差为 ${patchToleranceKmS * 1000} m/s。`,
   );
   if (galactic) notes.push('跨恒星系采用银河盘圆轨粗略星历和银心等效点质量。1× 以当地银河公转速度的四分之一估算短弧航时，上限为 20 万年。');
-  else if (centerId !== 'sol' && !isSolarSystemEphemerisBody(centerId)) notes.push('使用总星表的开普勒根数和恒星参数估算。');
+  else if (center?.massSource === 'game-catalog' || (origin.massSource === 'game-catalog' && destination.massSource === 'game-catalog')) {
+    notes.push('采用 KSP 1 原版天体参数。计算以停泊轨道为起终点，游戏的 0 秒轨道相位对应星图的 J2000 历元。');
+  } else if (centerId !== 'sol' && !isSolarSystemEphemerisBody(centerId)) notes.push('使用总星表的开普勒根数和恒星参数估算。');
   for (const [spec, body, epoch] of [[departure, origin, launchMs], [arrival, destination, arrivalMs]] as const) {
     if (!isSolarSystemEphemerisBody(body.id) || galactic) spec.centerLy = scale(add(centerAt(epoch).positionKm, relativeAt(body, epoch).positionKm), 1 / LY_IN_KM);
   }

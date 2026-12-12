@@ -1,0 +1,88 @@
+{
+  "work": "异形",
+  "additions": [
+    {
+      "system_id": "hyg-15293",
+      "suggested_id": "kg-348-alien-unnamed-moon-1",
+      "name": "KG-348 Unnamed Moon 1",
+      "zh": "KG-348 未命名卫星 1",
+      "type": "moon",
+      "parent_id": "kg-348-alien",
+      "radius_km": 350,
+      "a_au": 0.00129586,
+      "e": 0,
+      "i_deg": 0,
+      "period_days": 0.551511,
+      "basis": "estimate",
+      "source_url": "https://avp.fandom.com/wiki/KG-348",
+      "source_locator": "§Description 末句：“KG-348 also had several unnamed moons.”（ref = Alien: Isolation）；信息框 |Moons= 为空，全页无卫星数量、名称、半径或轨道数值",
+      "note": "存在性有据（《Alien: Isolation》，经 Xenopedia §Description 转述），数目只说 “several”，尺寸与轨道全无数据，故按占位补 1 号。半径 350 km 取土卫一/土卫二量级，密度 3344 kg/m³（同类岩质卫星）得约 1.01e-4 M⊕。轨道取 2.773 R_KG-348（193,858 km）：母体按木星替身（R=69,911 km、ρ=1326 kg/m³、GM=317.83 M⊕），对 ρ=3344 卫星的流体洛希极限约 1.79 R，该位置在潮汐稳定区之内侧但远离剥离区；母体自转周期无资料，未判定是否在同步轨道外。e=0、i=0 表示母体赤道面圆轨道；0.551511 天由上述 GM 开普勒求解，与半长轴自洽。ID 按 unnamedFictionMoonId() 约定写作 <母体>-unnamed-moon-<n>。"
+    },
+    {
+      "system_id": "hyg-15293",
+      "suggested_id": "kg-348-alien-unnamed-moon-2",
+      "name": "KG-348 Unnamed Moon 2",
+      "zh": "KG-348 未命名卫星 2",
+      "type": "moon",
+      "parent_id": "kg-348-alien",
+      "radius_km": 350,
+      "a_au": 0.00204358,
+      "e": 0,
+      "i_deg": 0,
+      "period_days": 1.092206,
+      "basis": "estimate",
+      "source_url": "https://avp.fandom.com/wiki/KG-348",
+      "source_locator": "§Description 末句：“KG-348 also had several unnamed moons.”（ref = Alien: Isolation）；信息框 |Moons= 为空",
+      "note": "第二颗占位：半径 350 km、密度 3344 kg/m³ 与 1 号一致，轨道 4.373 R_KG-348（305,715 km），与 1 号的半长轴比 1.577，避开 3:2 等低阶共振，也远在 1.79 R 流体洛希极限之外。e=0、i=0 为母体赤道面圆轨道；1.092206 天由 KG-348 的 GM（317.83 M⊕）开普勒求解。资料只说 “several”，不臆造第 3 颗以上，星图保留 2 颗即可表达“有卫星但无名录”，其余为 roster gap。"
+    },
+    {
+      "system_id": "hyg-15333",
+      "suggested_id": "calpamos-ring",
+      "name": "Calpamos Ring System",
+      "zh": "卡尔帕莫斯环系",
+      "type": "ring",
+      "parent_id": "calpamos-alien",
+      "radius_km": 0,
+      "a_au": 0.00066758,
+      "e": 0,
+      "i_deg": 2,
+      "period_days": 0.37266,
+      "inner_au": 0.00043208,
+      "outer_au": 0.00090308,
+      "basis": "estimate",
+      "source_url": "https://avp.fandom.com/wiki/Calpamos",
+      "source_locator": "§Overview：“It possessed rings, much like the planet Saturn; these rings were thought to be the remains of a disintegrated moon that was broken apart by the gravitational shift induced when Acheron (LV-426) was captured”（引 Aliens: Colonial Marines Technical Manual p.137）；信息框 |Atmosphere= Hydrogen, Helium, trace gasses",
+      "note": "存在性确认（有环气态巨行星，环为约 4000 万年前一颗被撕裂卫星的残骸），星图原来完全没有环的表现；全站无环内外径数值。按母体半径缩放土星环系：环系自 D 环内缘 1.110 R 到 F 环 2.320 R（NASA Saturnian Rings Fact Sheet 的 66,900 km 与 139,826 km ÷ 赤道半径 60,268 km），换算到本星图 R=58,232 km（土星体积平均半径）得 64,638–135,098 km，即 inner_au 0.00043208、outer_au 0.00090308。环无实体半径，radius_km 记 0，几何只由 inner_au/outer_au 表达；a_au 取内外径中点 1.715 R = 0.00066758 AU，便于按开普勒公式报环粒子的参考公转周期 0.372657 天（95.16 M⊕ 母体）。i_deg=2 沿用同系统 LV-426/LV-223 的示意轨道面，环本身应位于母体赤道面；e=0 为圆环假设。环整体位于 LV-426（0.002 AU）以内，不与任何已建模卫星相交。"
+    }
+  ],
+  "resolutions": [
+    {
+      "system_id": "hyg-15293",
+      "body_id": "sevastopol-alien",
+      "field": "semi_major_axis",
+      "current_value": "0.0005481 AU（82,000 km，= 1.173 R_KG-348；CSV 另提议 0.0010155 AU）",
+      "proposed_value": "0.00054677 AU（= 1.17 R_KG-348 = 81,796 km）",
+      "unit": "AU",
+      "status": "estimated",
+      "evidence_level": "estimate",
+      "source_url": "https://avp.fandom.com/wiki/Sevastopol_Station",
+      "source_locator": "信息框 |location=[[KG-348]] orbit（引 Alien: The Roleplaying Game 银河图）；正文 “a space station orbiting the gas giant KG-348”“in orbit of the planet”“orbit above KG-348”；全页无高度、半长轴或轨道周期；站内检索 insource:\"82,000\" 无结果",
+      "reasoning": "可访问资料只能证明“绕 KG-348”，没有任何高度数值，82,000 km 无出处。该值与星图自用的母体半径 69,911 km 之比恰为 1.1729，说明它本来就是“1.17 R”这一显示轨道的四舍五入结果；因此保留这条显示轨道，只是改从半径推导：1.17 × 69,911 km = 81,796 km = 0.00054677 AU，并把 basis 明确标为 estimate/显示近似，不再暗示 82,000 km 有来源。与现值 82,000 km / 0.00054814 AU 相差 0.25%，画面上无法区分；若维护者更愿意保留字面 82,000 km 亦可，但必须同时保留 estimate 标签。CSV 曾提议把空间站推到 0.0010155 AU（约 2.17 R），那同样没有出处，且会把站挪出“坠毁前低轨”的叙事位置，故不采用。站体 1 km 为显示半径、引力忽略，此轨道只用于可视排布与 2137 年坠毁前的场景。",
+      "confidence": "high"
+    },
+    {
+      "system_id": "hyg-15293",
+      "body_id": "sevastopol-alien",
+      "field": "period",
+      "current_value": "0.151722 d（与 82,000 km 自洽）",
+      "proposed_value": "0.151156 d",
+      "unit": "d",
+      "status": "estimated",
+      "evidence_level": "estimate",
+      "source_url": "https://avp.fandom.com/wiki/Sevastopol_Station",
+      "source_locator": "同 semi_major_axis 行：全页无轨道周期，仅有“orbit of KG-348”“orbit above KG-348”",
+      "reasoning": "周期是半长轴的因变量：改按 1.17 R（81,796 km）后，用 KG-348 的 GM（317.83 M⊕，由 R=69,911 km 与 ρ=1326 kg/m³ 推得）开普勒求解得 0.151156 天（3.63 小时）。原 0.151722 天同样是 82,000 km 的开普勒解，两者相差 0.37%，同样是显示近似；本条与上一条必须同步修改，否则 a 与 P 不再自洽。资料未给任何周期，故仍为 estimate。",
+      "confidence": "high"
+    }
+  ]
+}

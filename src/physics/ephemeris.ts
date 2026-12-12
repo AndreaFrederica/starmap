@@ -19,6 +19,29 @@ export function isSolarEphemerisBody(body: CelestialBody): boolean {
   return isSolarSystemEphemerisBody(body.id);
 }
 
+/** Accumulate local Kepler offsets without subtracting interstellar coordinates. */
+export function catalogStateRelativeToAncestor(
+  body: CelestialBody,
+  ancestorId: string,
+  epochMs: number,
+  lookup: ReadonlyMap<string, CelestialBody>,
+): OrbitalState | undefined {
+  const offsets: OrbitalState = { positionKm: [0, 0, 0], velocityKmS: [0, 0, 0] };
+  const visited = new Set<string>();
+  const date = new Date(epochMs);
+  while (body.id !== ancestorId) {
+    if (!body.orbit || visited.has(body.id)) return;
+    const parent = lookup.get(body.orbit.parentId);
+    if (!parent) return;
+    visited.add(body.id);
+    const relative = computeOrbitPositionLy(body.orbit, date);
+    offsets.positionKm = add(offsets.positionKm, scale(relative.posLy, LY_IN_KM));
+    offsets.velocityKmS = add(offsets.velocityKmS, relative.velKmS);
+    body = parent;
+  }
+  return offsets;
+}
+
 export function catalogStateAt(body: CelestialBody, epochMs: number, referenceMs: number, lookup: ReadonlyMap<string, CelestialBody>): OrbitalState {
   if (isSolarEphemerisBody(body)) return solarStateAt(body.id, epochMs);
   const offsets: OrbitalState = { positionKm: [0, 0, 0], velocityKmS: [0, 0, 0] };

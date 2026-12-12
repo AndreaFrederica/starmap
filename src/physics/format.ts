@@ -49,6 +49,7 @@ export function formatDistanceLy(ly: number): string {
   const au = ly / AU_IN_LY;
   if (au >= 0.05) return `${au.toFixed(3)} AU`;
   const km = ly * LY_IN_KM;
+  if (km > 0 && km < 1) return `${Math.round(km * 1000).toLocaleString()} 米`;
   if (km >= 1e6) return `${(km / 1e6).toFixed(2)} 百万公里`;
   return `${Math.round(km).toLocaleString()} 公里`;
 }

@@ -1,0 +1,19 @@
+{{multiple}}
+{{sidebar planet
+|name         = Qo'noS
+|orbital      = Qo'noS (star).jpg
+|surface      = Alpha Beta Quadrant Overview star chart.jpg
+|type         = Single [[star system]]
+|star         = [[Unnamed Alpha and Beta Quadrant stars#Qo'noS system primary|Qo'NoS sun]]
+|satellites   = {{Unbulleted list|[[Qo'noS III]]|and at least 2 other [[planet]]s}}
+|location     = [[Sector 70|Qo'noS]] [[sector]]<br>[[Block 27|Omega Leonis sector block]] {{Small|({{NIR}})}}<br>[[Klingon Zone]] {{Small|([[32nd century]])}}<br>[[Beta Quadrant]]
+|affiliation  = [[Klingon Empire]]
+|status       = Destroyed
+|datestatus   = 3196
+}}
+
+The '''Qo'noS system''' was an inhabited [[planetary system]] in the [[Sector 70|Qo'noS]] [[sector]], [[Beta Quadrant]]. In the [[32nd century]], the system was located in the [[Klingon Zone]].
+
+''In the {{NIR}}, the system was located in the [[Block 27|Omega Leonis sector block]].''
+
+This was the home system of the [[Klingon]]s and the capital system of their [[Klingon Empire]].  ({{TNG|Sins of The Father}}; {{Film|12}} ''display graphic'' {{EL|http://vimeo.com/72019454}}; {{DIS|Magic to Make the Sanest Man Go Mad|Scavengers}})

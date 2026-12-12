@@ -1,0 +1,157 @@
+{
+  "works": [
+    {
+      "work": "星球大战",
+      "findings": [
+        {
+          "system_id": "naboo-system-sw",
+          "body_id": "veruna-sw",
+          "field": "semi_major_axis",
+          "current": "0.008 AU（母体 Hill 半径的 0.95 倍）",
+          "proposed": "≤0.5 × Hill 半径（按 Naboo 质量重算，约 0.004 AU 以内）",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "estimate",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Naboo_system&format=json&prop=wikitext&section=0",
+          "source_locator": "系统成员已确认；轨道距离为星图示意值，经 audit/validate.mjs 的 Hill 半径检查",
+          "reasoning": "四颗卫星按 0.002 AU 等间距线性排布，第 4 颗已到母体 Hill 半径的 0.95 倍，长期不稳定；应按母体质量缩放间距或封顶 0.5 R_H。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "endor-sw-system",
+          "body_id": "alprezar-sw",
+          "field": "semi_major_axis",
+          "current": "0.016 AU（母体 Hill 半径的 0.91 倍）",
+          "proposed": "≤0.5 × Hill 半径（约 0.009 AU 以内），或改为非共面/逆行示意",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "estimate",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Endor_system&format=json&prop=wikitext&section=0",
+          "source_locator": "Endor 9 卫星名单；轨道为示意值，经 Hill 检查",
+          "reasoning": "Endor 半径 24,476 km 但质量按土星密度估算，8 颗卫星排到 0.016 AU 已接近 Hill 边缘；补第 9 颗 Gouuls 后必须重排全部间距。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "coruscant-system-sw",
+          "body_id": "hesperidium-sw",
+          "field": "semi_major_axis",
+          "current": "0.008 AU（母体 Hill 半径的 0.85 倍）",
+          "proposed": "≤0.5 × Hill 半径（约 0.0045 AU 以内）",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "estimate",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Coruscant_system&format=json&prop=wikitext&section=0",
+          "source_locator": "4 卫星名单已确认；轨道为示意值",
+          "reasoning": "Coruscant 是岩质行星，Hill 半径较小；0.008 AU 的第四颗卫星处于不稳定区。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "tatoo-sw",
+          "body_id": "chenini-sw",
+          "field": "semi_major_axis",
+          "current": "0.006 AU（母体 Hill 半径的 0.81 倍）",
+          "proposed": "≤0.5 × Hill 半径（约 0.0035 AU 以内）；并改为绕双星质心后的重新标定",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "estimate",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Tatoo_system&format=json&prop=wikitext&section=0",
+          "source_locator": "Tatooine 3 卫星名单已确认；轨道为示意值",
+          "reasoning": "改为双星后行星轨道参考点变化，卫星间距需要整体重算；当前第三颗卫星已在 Hill 边缘。",
+          "confidence": "high"
+        },
+        {
+          "system_id": "corellia-sw-system",
+          "body_id": "gus-treta-sw",
+          "field": "semi_major_axis",
+          "current": "0.006 AU（母体 Hill 半径的 0.76 倍）",
+          "proposed": "≤0.5 × Hill 半径（约 0.004 AU 以内）",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "estimate",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Corellian_system&format=json&prop=wikitext&section=0",
+          "source_locator": "Corellia 卫星名单；轨道为示意值",
+          "reasoning": "第二、三颗卫星都接近 Hill 边缘；若保留 Gus Treta，需要压缩全部卫星轨道。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "mandalore-sw-system",
+          "body_id": "mesumika-sw",
+          "field": "semi_major_axis",
+          "current": "0.004 AU（母体 Hill 半径的 0.56 倍）",
+          "proposed": "0.003 AU（0.42 R_H）并保持 Concordia 在内侧",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "estimate",
+          "source_url": "https://starwars.fandom.com/api.php?action=parse&page=Mandalore_system&format=json&prop=wikitext&section=0",
+          "source_locator": "Concordia / Mesumika 名单已确认；轨道为示意值",
+          "reasoning": "Mandalore 半径仅 4,600 km，0.004 AU 的第二颗卫星已过半 Hill 半径。",
+          "confidence": "medium"
+        }
+      ],
+      "missing": [],
+      "conflicts": [],
+      "inaccessible": [],
+      "coverage": "Hill 半径稳定性检查（audit/validate.mjs）。18 条接近 Hill 边缘的示意轨道中，星战占 12 条。"
+    },
+    {
+      "work": "星际公民",
+      "findings": [
+        {
+          "system_id": "stanton-sc",
+          "body_id": "ita-sc",
+          "field": "semi_major_axis",
+          "current": "116,685 km（Hurston Hill 半径的 0.68 倍）",
+          "proposed": "保留游戏值，但在数据中标注“接近 Hill 边缘，长期稳定性未验证”",
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "game",
+          "source_url": "https://starcitizen.tools/Hurston",
+          "source_locator": "第三方游戏星表所列卫星距离",
+          "reasoning": "游戏尺度把卫星压得很近；按游戏半径 2,000 km 与 GM 计算，Ita 已处于 Hill 半径 0.68 倍，属“可玩但不稳定”的示意轨道。",
+          "confidence": "medium"
+        },
+        {
+          "system_id": "stanton-sc",
+          "body_id": "magda-sc",
+          "field": "semi_major_axis",
+          "current": "97,239 km（Hurston Hill 半径的 0.56 倍）",
+          "proposed": "保留游戏值并标注 estimate",
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "game",
+          "source_url": "https://starcitizen.tools/Hurston",
+          "source_locator": "第三方游戏星表所列卫星距离",
+          "reasoning": "同上；四颗 Hurston 卫星的间距在游戏尺度内偏紧。",
+          "confidence": "medium"
+        }
+      ],
+      "missing": [],
+      "conflicts": [],
+      "inaccessible": [],
+      "coverage": "Stanton 12 卫星距离；Hill 稳定性检查。"
+    },
+    {
+      "work": "星际拓荒",
+      "findings": [
+        {
+          "system_id": "sun-outer-wilds",
+          "body_id": "attlerock-ow",
+          "field": "semi_major_axis",
+          "current": "0.9 km 轴（Timber Hearth Hill 半径的 0.84 倍）",
+          "proposed": "保留游戏值，但标注“游戏为夸张尺度，Hill 稳定性不适用真实物理”",
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "game",
+          "source_url": "https://outerwilds.fandom.com/wiki/Attlerock",
+          "source_locator": "游戏内轨道约 900 m",
+          "reasoning": "木炉星半径 250 m、废石轨道 900 m，按游戏 GM 计算已接近 Hill 边缘；这是游戏尺度的刻意压缩，不应按真实天体稳定性修正。",
+          "confidence": "high"
+        }
+      ],
+      "missing": [],
+      "conflicts": [],
+      "inaccessible": [],
+      "coverage": "Outer Wilds 20 个天体的 Hill 检查；其余偏差来自游戏尺度，非数据错误。"
+    }
+  ]
+}

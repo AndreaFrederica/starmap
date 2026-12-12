@@ -1,6 +1,7 @@
 import {
   windowMinimaIndices,
   windowSampleDays,
+  windowStepMs,
   type DepartureWindow,
   type WindowJob,
   type WindowRoute,
@@ -16,6 +17,7 @@ export async function searchHohmannWindows(
   onProgress: (fraction: number) => void,
   onPreview: (windows: DepartureWindow[]) => void,
 ): Promise<DepartureWindow[]> {
+  const stepMs = windowStepMs(route);
   const { stepDays, sampledDays } = windowSampleDays(days);
   const batchSize = 4;
   const sampleJobs: WindowJob[] = [];
@@ -65,7 +67,7 @@ export async function searchHohmannWindows(
 
   async function runPass(passRoute: WindowRoute, reportProgress: (fraction: number) => void) {
     signal.throwIfAborted();
-    const init: WindowWorkerRequest = { kind: 'init', route: passRoute, startMs };
+    const init: WindowWorkerRequest = { kind: 'init', route: passRoute, startMs, stepMs };
     for (const worker of workers) worker.postMessage(init);
     const samples = await runJobs(sampleJobs, (fraction) => reportProgress(0.8 * fraction));
     const refineJobs = windowMinimaIndices(samples).map((index): WindowJob => ({

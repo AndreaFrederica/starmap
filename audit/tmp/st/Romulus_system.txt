@@ -1,0 +1,16 @@
+{{Spoiler SNW}}
+{{Sidebar star system
+| type        = [[Binary star system|Binary]] [[star system|system]]
+| location    = [[Romulan space]]<br> [[Sector Z-6]]<br>[[Beta Quadrant]]
+| image       = Romulan system map.jpg
+| star        = {{Unbulleted list|{{dis|Romulus|star}}|Companion Star}}
+| planets     = {{Unbulleted list|One inner [[planet]]|[[Romulus]]|[[Remus]]|At least one outer planet}}
+| affiliation = [[Romulan Star Empire]]
+| species     = {{Unbulleted list|[[Reman]]|[[Romulan]]}}
+| status      = Destroyed by [[Romulan supernova]]
+| datestatus  = 3196
+}}
+
+The '''Romulus system''' was an inhabited [[planetary system]] in [[Sector Z-6]], [[Beta Quadrant]].
+
+This was the home system of the [[Romulan]]s and the [[Reman]]s and was the capital system of the [[Romulan Star Empire]].

@@ -1,0 +1,18 @@
+{{sidebar planet
+| name        = Talos I
+| orbital     = Talos star group map.jpg
+| ocaption    = The location of Talos II
+| type        = [[Planet]]
+| location    = [[Talos system]]<br>[[Talos star group]]<br>[[Alpha Quadrant]]<br>~2 [[light year]]s from [[Starbase 11]]
+| status      = Intact
+| datestatus  = 2254
+}}
+
+'''Talos I''' was the [[First planets|first]] [[planet]] in the [[Talos system|Talos]] [[star system|system]]. This planet was located in the [[Talos star group]], a [[stellar cluster]] of the [[Alpha Quadrant]]. The planet was approximately 2 [[light year]]s from [[Starbase 11]].
+
+In [[2254]], the position and [[orbit]]al path of Talos I in a map of the inner system was displayed on the [[bridge]] of the {{USS|Enterprise|NCC-1701}}. This planet was located over one [[astronomical unit]] from the stars at the system's center. ({{TOS|The Cage|The Menagerie, Part I}}, ''production art'')
+
+{{bginfo|{{omiw|planet}}|This planet's quadrant of origin was inferred based on the location of its sister planet [[Talos IV]] from the {{s|DIS}} episode {{e|If Memory Serves}}.|The ''[[Star Trek: Star Charts]]'' (pp. 37 & 41) classified Talos I as a [[Star Trek: Star Charts#Spectral classification|B-class planet]].}}
+
+{{Talos system}}
+[[Category:Planets|Talos 01]]

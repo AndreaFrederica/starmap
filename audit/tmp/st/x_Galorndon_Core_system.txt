@@ -1,0 +1,13 @@
+{{Spoiler SNW}}
+{{sidebar star system
+|name           = Galorndon Core
+|image          = Romulan Neutral Zone star chart, 2259.png
+|location       = [[Unnamed Alpha and Beta Quadrant sectors#Sector containing Galorndon Core|Unnamed sector]]<br>[[Beta Quadrant]]<br>~0.5 [[light year]]s from the [[Federation-Romulan border]]
+|planets        = [[Galorndon Core]]
+|affiliation    = {{Federation}} {{small|([[3196]])}}<br>[[Klingon Empire]] {{small|([[2257]])}}
+|type           = Single [[star system]]
+|status         = Intact
+|datestatus     = 2401
+}}
+
+The '''Galorndon Core system''' was an uninhabited [[planetary system]] located inside a [[Federation]] [[Unnamed Alpha and Beta Quadrant sectors#Sector containing Galorndon Core|sector]] in the [[Beta Quadrant]].

@@ -1,0 +1,22 @@
+{{multiple}}
+{{sidebar planet
+| name            = Ceti Alpha V
+| orbital         = Ceti Alpha V, 2156.jpg
+| ocaption        = Ceti Alpha V in 2156
+| surface         = Ceti Alpha V surface, 2156.jpg
+| scaption        = A Human colony on Ceti Alpha V in an alternate timeline in 2156
+| class           = [[Class M|M]] ([[2156]])
+| type            = [[Planet]]
+| species         = [[Ceti eel]]
+| location        = [[Ceti Alpha star system|Ceti Alpha]] [[star system|system]]<br>[[Sector 25712]]<br>[[Alpha Quadrant]]
+| status          = Intact
+| datestatus      = 3196
+}}
+
+{{aquote|...Admiral Kirk sent seventy of us into exile on this... barren sand heap, with only the contents of these cargo bays to sustain us."<br>"You lie! On Ceti Alpha V, there was life! A fair chance &ndash;"<br>"''THIS'' IS CETI ALPHA V!!!|Khan Noonien Singh''' and '''Pavel Chekov|2285|2}}
+
+'''Ceti Alpha V''' was the [[fifth planets|fifth]] [[planet]] in the [[Ceti Alpha star system|Ceti Alpha]] [[star system|system]], [[Sector 25712]], [[Alpha Quadrant]]. This planet was home to the non-sentient [[Ceti eel]]s, and hosted a [[colony]] made up by the crew of the {{SS|Botany Bay}} for nearly two decades.
+
+The planet was described as "barely [[Class M|Minshara-class]]" in [[2156]] and "habitable, although a bit savage, somewhat inhospitable" in [[2267]]. However, shortly thereafter its [[orbit]] shifted and it became decidedly more hostile. ({{TOS|Space Seed}}; {{ENT|Twilight}}; {{film|2}})
+
+Ceti Alpha V was located a considerable [[distance]] from the [[Delphic Expanse]] and the planet [[Denobula]] as well as three [[day]]s away from [[Regula I]] at an unspecified [[warp speed]]. The nearest [[starbase]] was [[Starbase 12]]. ({{ENT|Twilight}}; {{TOS|Space Seed}}; {{film|2}})

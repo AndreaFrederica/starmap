@@ -1,0 +1,46 @@
+{{Era|Avagame|Locations}}
+:''Note: Information here comes from data/datamining in the non-canon [[James Cameron's Avatar: The Game|Avatar: The Game]], including its French files. It is unclear if this information is canon to the Avatar universe.''
+----
+{{Infobox planet
+|title=Chaos
+|image=
+|name=
+|galaxy=[[wikipedia:Milky_Way|Milky Way]]
+|star=[[Alpha Centauri A]]
+|moon=
+|diameter=
+|mass=
+|gravity=
+|atmosphere=
+|species=None
+|residents=None
+|first=
+|last=
+}}
+'''Chaos''' is a [https://en.wikipedia.org/wiki/Exomoon extrasolar moon] that orbits the [https://en.wikipedia.org/wiki/Gas_giant gas giant] [[Polyphemus]] (previously named Crius), which in turn orbits [[Alpha Centauri A]] in the [[Alpha Centauri System]], the closest star system to [[Human|humanity’s]] own home [https://en.wikipedia.org/wiki/Solar_System Solar System].
+
+Chaos occupied an orbital position somewhere beyond the orbit of [[Cassandra]]. A fractured moon similar to [https://en.wikipedia.org/wiki/Miranda_(moon) Miranda] in our Solar System, Chaos had a rugged surface, with cliffs going as high as 15 to 30 km (9.32 to 18.64 mi). Like Miranda, these cliffs were likely formed by past events where its interior, likely heated by past [https://en.wikipedia.org/wiki/Tidal_force tidal forces] from Polyphemus (or some other planetary body), became active and caused the [https://en.wikipedia.org/wiki/Crust_(geology) crust] to crack and rebound.
+
+== Etymology ==
+* The name "[https://en.wikipedia.org/wiki/Chaos_(cosmogony) Chaos]" refers to a formless void or abyss that existed before creation according to [https://en.wikipedia.org/wiki/Greek_mythology Greek mythology]. Chaos is described as the very first entity to come into existence, existing before [https://en.wikipedia.org/wiki/Gaia Gaia] (Earth) and [https://en.wikipedia.org/wiki/Tartarus Tartarus] (the deep underworld abyss). This entity also represented the primordial, gaping void or endless abyss from which the universe emerged. 
+
+* In other texts, Chaos is treated as a location—a vast, gloomy chasm located somewhere beneath the earth and separate from the realm of the [https://en.wikipedia.org/wiki/Twelve_Olympians Olympian gods]. 
+
+* From this dark void directly emerged [https://en.wikipedia.org/wiki/Erebus Erebus] (personification of deep darkness) and [https://en.wikipedia.org/wiki/Nyx Nyx] (goddess of the night). Through them and other early interactions, the foundational pillars of the sky, sea, earth, and light eventually branched out.
+
+* [https://en.wikipedia.org/wiki/Polyphemus Polyphemus] refers to a cyclops in Greek mythology, the son of [https://en.wikipedia.org/wiki/Poseidon Poseidon] who was later blinded by [https://en.wikipedia.org/wiki/Odysseus Odysseus].
+
+==Gallery==
+<gallery>
+Expo 3261.jpg|Chaos is a moon here
+</gallery>
+
+== Sources ==
+* [[James Cameron's Avatar: The Game]] - In game [[Pandorapedia]] (including French "Planetary Bodies" article from Pandorapedia)
+
+{{PlanetsMoons}}
+
+<!--Interwiki links-->
+
+<!--Categories-->
+[[Category:Moons]]

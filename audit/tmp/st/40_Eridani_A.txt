@@ -1,0 +1,19 @@
+{{sidebar planet
+|              name = 40 Eridani A
+|               aka = Keid
+|           orbital = HMS Bounty leaves Vulcan.jpg
+|              type = [[Star]]
+|             class = [[K-type star|K-type]] [[dwarf star|dwarf]]
+|        satellites = {{Unbulleted list|{{Dis|Delta Vega|Vulcan system}}|[[Ni'Var]]|[[T'Khut]]|[[Vulcan (alternate reality)]]}}
+|          location = [[Vulcan system|Vulcan]] [[star system|system]]<br>[[Vulcan space]]<br>[[Vulcan sector]]<br>[[Beta Quadrant]]<br>~16 [[light year]]s from [[Sol]]
+|            status = Intact
+|        datestatus = 3196
+}}
+
+'''40 Eridani A''', also known by the proper name '''Keid''', was a [[K-type star|K-type]] [[dwarf star|dwarf]], 
+
+It was one of three stars in this [[trinary star system|trinary]] [[star system|system]] and was the sole star in a [[single star]] system. This star was [[orbit]]ed by the [[binary star system|binary]] system of [[40 Eridani B]] and [[40 Eridani C]]. 
+
+In this star's [[planetary system]], there were three [[planet]]s &ndash; the [[binary planet]]s [[Ni'Var]] and [[T'Khut]] and [[40 Eridani A I]] &ndash; and a [[dwarf planet]] &ndash; {{Dis|Delta Vega|Vulcan system}}. On the outer reaches of the star's system, there was an [[asteroid belt]] that acted as a boundary between this system and 40 Eridani B/C.  ({{ENT|Cold Front}}, ''set decoration''; {{SNW|Charades}}, ''display graphic'')
+
+The star was sufficiently bright, as seen from Vulcan's [[surface]], that it caused the [[evolution]] of the [[Vulcan]] [[inner eyelid]]. ({{ENT|The Forge}}; {{TOS|Operation -- Annihilate!}})

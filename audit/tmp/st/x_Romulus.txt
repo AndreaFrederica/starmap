@@ -1,0 +1,21 @@
+{{Spoiler SNW}}
+{{multiple}}
+{{sidebar planet
+|name= Romulus
+|orbital      = Romulus, The Aenar.jpg
+|surface      = RomulanCapital2154.jpg
+|type         = [[Planet]]
+|status       = Destroyed
+|datestatus   = 2387 <!-- do not remove this -->
+|satellites   = 2 moons
+|location     = [[Romulus system]]<br>[[Romulan space]]<br>[[Sector Z-6]]<br>[[Beta Quadrant]]
+|affiliation  = [[Romulan Star Empire]]
+}}
+
+{{disambiguation|the founders of Rome|Romulus and Remus}}
+{{article quote|I have been to over a hundred different worlds, and none possess the awesome beauty of Romulus.|Alidar Jarok|2366|The Defector}}
+'''Romulus''' was the [[inhabited planets|inhabited]] [[second planets|second]] [[planet]] of the [[Romulus system]]. This planet was located in [[Romulan space]] within [[Sector Z-6]] of the [[Beta Quadrant]] and was the adopted [[homeworld]] of the [[Romulan]]s following their exodus from {{dis|Vulcan|planet}}. In addition, Romulus was the [[capital planet]] of the [[Romulan Star Empire]].
+
+Romulus had at least two unnamed moons. ({{TNG|The Defector}})
+
+Romulus was destroyed in [[2387]] when [[Romulus (star)|its sun]] exploded in a [[supernova]]. ({{film|11}}; {{PIC|Remembrance}})

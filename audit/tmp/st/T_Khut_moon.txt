@@ -1,0 +1,11 @@
+{{sidebar planet
+| name            = T'Khut moon
+| orbital         = Vulcan and sister planet.jpg
+| type            = [[Moon]]
+| class           = [[Class D|D]]
+| location        = In [[orbit]] of [[T'Khut]]<br>[[Vulcan system]]<br>[[Vulcan space]]<br>[[Vulcan sector]]<br>[[Beta Quadrant]]<br>~16 [[light year]]s from [[Sol]]
+| status          = Intact
+| datestatus      = 3196
+}}
+
+'''T'Khut moon''' was the [[class D]] [[moon]] of the [[planet]] [[T'Khut]]. This moon was located inside [[Vulcan space]] in the [[Vulcan sector]], [[Beta Quadrant]], and was approximately 16 [[light year]]s from [[Sol]].

@@ -1,0 +1,20 @@
+{{sidebar planet
+| name            = Talos IV
+| orbital         = Talos_IV,_2257.jpg
+| surface         = Surface_of_Talos_IV,_2257.jpg
+| class           = [[Class M|M]]
+| type            = [[Planet]]
+| satellites      = None
+| species         = [[Talosian]]s<br>[[Talosian singing plant]]
+| location        = [[Talos system]]<br>[[Talos star group]]<br>[[Alpha Quadrant]]<br>~2 [[light year]]s from [[Starbase 11]]
+| affiliation     = Non-aligned
+|status           = Habitable
+|datestatus       = 2328
+}}
+
+{{Mirror disambiguation|Talos IV (mirror)}}
+{{aquote|No vessel under any condition, emergency or otherwise, is to visit Talos IV.|[[Starfleet]] [[General Order 7]]|2267|The Menagerie, Part I}}
+
+'''Talos IV''' was the [[inhabited planets|inhabited]] [[class M|M-class]] [[fourth planets|fourth]] [[planet]] of the [[Talos system]]. The planet was located in the [[Talos star group]], a [[stellar cluster]] of the [[Alpha Quadrant]], and was approximately 2 [[light year]]s away from [[Starbase 11]]. ({{DIS|If Memory Serves}})
+
+The planet was the [[homeworld]] of the [[Talosian]]s, a [[telepathic]] [[humanoid]] [[species]], as well as of the [[Talosian singing plant]]. The planet had an atmosphere of [[oxygen]]-[[nitrogen]] and a [[gravity]] that was 0.9 of [[Earth]] standard. ({{TOS|The Cage|The Menagerie, Part I}})

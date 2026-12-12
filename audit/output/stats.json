@@ -1,0 +1,520 @@
+{
+ "generatedAt": "2026-12-11T20:31:40.990Z",
+ "counts": {
+  "works": 18,
+  "declaredSystems": 102,
+  "bodies": 932,
+  "fictionalBodies": 932,
+  "systemsCovered": 157,
+  "planet": 337,
+  "giant": 60,
+  "moon": 532,
+  "station/artifact": 20
+ },
+ "systemsWithBodies": 126,
+ "fieldRows": 5793,
+ "findingRows": 294,
+ "missingRows": 115,
+ "byStatus": {
+  "confirmed": 2649,
+  "estimated": 3040,
+  "conflict": 38,
+  "corrected": 66
+ },
+ "perWork": {
+  "挽救计划": {
+   "work": "挽救计划",
+   "systems": 2,
+   "bodies": 2,
+   "verifiedBodies": 2,
+   "corrected": 1,
+   "missing": 0,
+   "conflicts": 2,
+   "unresolved": 0,
+   "findings": 3,
+   "rowStatus": {
+    "confirmed": 3,
+    "estimated": 9,
+    "corrected": 1,
+    "conflict": 1
+   }
+  },
+  "星际迷航": {
+   "work": "星际迷航",
+   "systems": 16,
+   "bodies": 45,
+   "verifiedBodies": 40,
+   "corrected": 16,
+   "missing": 19,
+   "conflicts": 3,
+   "unresolved": 0,
+   "findings": 26,
+   "rowStatus": {
+    "confirmed": 53,
+    "estimated": 224,
+    "corrected": 16,
+    "conflict": 1
+   }
+  },
+  "三体": {
+   "work": "三体",
+   "systems": 1,
+   "bodies": 1,
+   "verifiedBodies": 1,
+   "corrected": 0,
+   "missing": 2,
+   "conflicts": 2,
+   "unresolved": 0,
+   "findings": 2,
+   "rowStatus": {
+    "confirmed": 1,
+    "estimated": 5,
+    "conflict": 2
+   }
+  },
+  "阿凡达": {
+   "work": "阿凡达",
+   "systems": 2,
+   "bodies": 31,
+   "verifiedBodies": 31,
+   "corrected": 3,
+   "missing": 6,
+   "conflicts": 6,
+   "unresolved": 2,
+   "findings": 16,
+   "rowStatus": {
+    "confirmed": 38,
+    "estimated": 154,
+    "corrected": 2,
+    "conflict": 3
+   }
+  },
+  "星际穿越": {
+   "work": "星际穿越",
+   "systems": 1,
+   "bodies": 3,
+   "verifiedBodies": 3,
+   "corrected": 0,
+   "missing": 0,
+   "conflicts": 3,
+   "unresolved": 0,
+   "findings": 4,
+   "rowStatus": {
+    "confirmed": 4,
+    "estimated": 12,
+    "conflict": 3
+   }
+  },
+  "光环": {
+   "work": "光环",
+   "systems": 5,
+   "bodies": 30,
+   "verifiedBodies": 30,
+   "corrected": 4,
+   "missing": 10,
+   "conflicts": 4,
+   "unresolved": 2,
+   "findings": 18,
+   "rowStatus": {
+    "confirmed": 27,
+    "estimated": 154,
+    "corrected": 5,
+    "conflict": 4
+   }
+  },
+  "星球大战": {
+   "work": "星球大战",
+   "systems": 27,
+   "bodies": 168,
+   "verifiedBodies": 167,
+   "corrected": 23,
+   "missing": 33,
+   "conflicts": 5,
+   "unresolved": 0,
+   "findings": 62,
+   "rowStatus": {
+    "confirmed": 138,
+    "estimated": 888,
+    "corrected": 23,
+    "conflict": 1
+   }
+  },
+  "坎巴拉太空计划": {
+   "work": "坎巴拉太空计划",
+   "systems": 1,
+   "bodies": 16,
+   "verifiedBodies": 16,
+   "corrected": 0,
+   "missing": 0,
+   "conflicts": 1,
+   "unresolved": 0,
+   "findings": 5,
+   "rowStatus": {
+    "confirmed": 20,
+    "estimated": 81
+   }
+  },
+  "群星": {
+   "work": "群星",
+   "systems": 8,
+   "bodies": 17,
+   "verifiedBodies": 10,
+   "corrected": 1,
+   "missing": 1,
+   "conflicts": 3,
+   "unresolved": 0,
+   "findings": 2,
+   "rowStatus": {
+    "confirmed": 14,
+    "estimated": 88,
+    "corrected": 1,
+    "conflict": 1
+   }
+  },
+  "沙丘": {
+   "work": "沙丘",
+   "systems": 8,
+   "bodies": 14,
+   "verifiedBodies": 13,
+   "corrected": 4,
+   "missing": 13,
+   "conflicts": 5,
+   "unresolved": 2,
+   "findings": 18,
+   "rowStatus": {
+    "confirmed": 18,
+    "estimated": 72,
+    "corrected": 5,
+    "conflict": 1
+   }
+  },
+  "星际之门：亚特兰蒂斯": {
+   "work": "星际之门：亚特兰蒂斯",
+   "systems": 2,
+   "bodies": 2,
+   "verifiedBodies": 2,
+   "corrected": 3,
+   "missing": 3,
+   "conflicts": 1,
+   "unresolved": 2,
+   "findings": 5,
+   "rowStatus": {
+    "confirmed": 2,
+    "estimated": 11,
+    "corrected": 4
+   }
+  },
+  "基地": {
+   "work": "基地",
+   "systems": 8,
+   "bodies": 8,
+   "verifiedBodies": 4,
+   "corrected": 0,
+   "missing": 2,
+   "conflicts": 1,
+   "unresolved": 4,
+   "findings": 8,
+   "rowStatus": {
+    "confirmed": 11,
+    "estimated": 39,
+    "corrected": 2
+   }
+  },
+  "质量效应": {
+   "work": "质量效应",
+   "systems": 9,
+   "bodies": 51,
+   "verifiedBodies": 45,
+   "corrected": 3,
+   "missing": 4,
+   "conflicts": 4,
+   "unresolved": 2,
+   "findings": 19,
+   "rowStatus": {
+    "confirmed": 110,
+    "estimated": 206,
+    "conflict": 2,
+    "corrected": 3
+   }
+  },
+  "苍穹浩瀚": {
+   "work": "苍穹浩瀚",
+   "systems": 4,
+   "bodies": 44,
+   "verifiedBodies": 44,
+   "corrected": 1,
+   "missing": 7,
+   "conflicts": 3,
+   "unresolved": 0,
+   "findings": 19,
+   "rowStatus": {
+    "confirmed": 56,
+    "estimated": 220,
+    "corrected": 1,
+    "conflict": 1
+   }
+  },
+  "星际拓荒": {
+   "work": "星际拓荒",
+   "systems": 1,
+   "bodies": 20,
+   "verifiedBodies": 20,
+   "corrected": 0,
+   "missing": 1,
+   "conflicts": 3,
+   "unresolved": 0,
+   "findings": 9,
+   "rowStatus": {
+    "confirmed": 26,
+    "estimated": 95,
+    "conflict": 2
+   }
+  },
+  "奥特曼": {
+   "work": "奥特曼",
+   "systems": 4,
+   "bodies": 4,
+   "verifiedBodies": 2,
+   "corrected": 1,
+   "missing": 1,
+   "conflicts": 3,
+   "unresolved": 2,
+   "findings": 7,
+   "rowStatus": {
+    "confirmed": 4,
+    "estimated": 21,
+    "corrected": 1,
+    "conflict": 3
+   }
+  },
+  "崩坏：星穹铁道": {
+   "work": "崩坏：星穹铁道",
+   "systems": 8,
+   "bodies": 8,
+   "verifiedBodies": 8,
+   "corrected": 0,
+   "missing": 3,
+   "conflicts": 3,
+   "unresolved": 0,
+   "findings": 8,
+   "rowStatus": {
+    "confirmed": 8,
+    "estimated": 41,
+    "conflict": 4
+   }
+  },
+  "明日方舟：终末地": {
+   "work": "明日方舟：终末地",
+   "systems": 1,
+   "bodies": 2,
+   "verifiedBodies": 2,
+   "corrected": 0,
+   "missing": 1,
+   "conflicts": 1,
+   "unresolved": 0,
+   "findings": 4,
+   "rowStatus": {
+    "confirmed": 3,
+    "estimated": 10
+   }
+  },
+  "来自星尘": {
+   "work": "来自星尘",
+   "systems": 1,
+   "bodies": 1,
+   "verifiedBodies": 0,
+   "corrected": 0,
+   "missing": 0,
+   "conflicts": 1,
+   "unresolved": 0,
+   "findings": 0,
+   "rowStatus": {
+    "confirmed": 1,
+    "estimated": 5
+   }
+  },
+  "鸣潮": {
+   "work": "鸣潮",
+   "systems": 1,
+   "bodies": 1,
+   "verifiedBodies": 1,
+   "corrected": 0,
+   "missing": 0,
+   "conflicts": 1,
+   "unresolved": 0,
+   "findings": 1,
+   "rowStatus": {
+    "confirmed": 1,
+    "estimated": 5
+   }
+  },
+  "绝区零": {
+   "work": "绝区零",
+   "systems": 1,
+   "bodies": 1,
+   "verifiedBodies": 1,
+   "corrected": 0,
+   "missing": 1,
+   "conflicts": 1,
+   "unresolved": 0,
+   "findings": 1,
+   "rowStatus": {
+    "confirmed": 1,
+    "estimated": 5,
+    "conflict": 1
+   }
+  },
+  "EVE Online": {
+   "work": "EVE Online",
+   "systems": 8,
+   "bodies": 324,
+   "verifiedBodies": 324,
+   "corrected": 2,
+   "missing": 0,
+   "conflicts": 2,
+   "unresolved": 0,
+   "findings": 13,
+   "rowStatus": {
+    "confirmed": 1954,
+    "corrected": 2,
+    "conflict": 1
+   }
+  },
+  "异形": {
+   "work": "异形",
+   "systems": 2,
+   "bodies": 9,
+   "verifiedBodies": 9,
+   "corrected": 0,
+   "missing": 3,
+   "conflicts": 3,
+   "unresolved": 1,
+   "findings": 12,
+   "rowStatus": {
+    "confirmed": 8,
+    "estimated": 48,
+    "conflict": 2
+   }
+  },
+  "星空": {
+   "work": "星空",
+   "systems": 5,
+   "bodies": 94,
+   "verifiedBodies": 94,
+   "corrected": 0,
+   "missing": 5,
+   "conflicts": 2,
+   "unresolved": 0,
+   "findings": 16,
+   "rowStatus": {
+    "confirmed": 104,
+    "estimated": 471
+   }
+  },
+  "星际公民": {
+   "work": "星际公民",
+   "systems": 3,
+   "bodies": 36,
+   "verifiedBodies": 36,
+   "corrected": 0,
+   "missing": 5,
+   "conflicts": 3,
+   "unresolved": 0,
+   "findings": 16,
+   "rowStatus": {
+    "confirmed": 44,
+    "estimated": 176,
+    "conflict": 5
+   }
+  },
+  "战锤 40K": {
+   "work": "战锤 40K",
+   "systems": 0,
+   "bodies": 0,
+   "verifiedBodies": 0,
+   "corrected": 0,
+   "missing": 0,
+   "conflicts": 0,
+   "unresolved": 0,
+   "findings": 0,
+   "rowStatus": {}
+  }
+ },
+ "findingsFiles": [
+  "异形 <- alien-expanse-masseffect.json",
+  "苍穹浩瀚 <- alien-expanse-masseffect.json",
+  "质量效应 <- alien-expanse-masseffect.json",
+  "奥特曼 <- anime-legacy.json",
+  "崩坏：星穹铁道 <- anime-legacy.json",
+  "明日方舟：终末地 <- anime-legacy.json",
+  "来自星尘 <- anime-legacy.json",
+  "鸣潮 <- anime-legacy.json",
+  "绝区零 <- anime-legacy.json",
+  "星际拓荒 <- anime-legacy.json",
+  "星际穿越 <- anime-legacy.json",
+  "三体 <- anime-legacy.json",
+  "挽救计划 <- anime-legacy.json",
+  "群星 <- anime-legacy.json",
+  "坎巴拉太空计划 <- anime-legacy.json",
+  "异形 <- complete-alien.json",
+  "阿凡达 <- complete-avatar.json",
+  "沙丘 <- complete-dune.json",
+  "明日方舟：终末地 <- complete-endfield.json",
+  "来自星尘 <- complete-ex-astris.json",
+  "苍穹浩瀚 <- complete-expanse.json",
+  "基地 <- complete-foundation.json",
+  "光环 <- complete-halo.json",
+  "崩坏：星穹铁道 <- complete-hsr.json",
+  "质量效应 <- complete-mass-effect-extra.json",
+  "质量效应 <- complete-mass-effect.json",
+  "星际拓荒 <- complete-outer-wilds.json",
+  "星际公民 <- complete-star-citizen.json",
+  "星际迷航 <- complete-star-trek.json",
+  "星球大战 <- complete-star-wars.json",
+  "星空 <- complete-starfield.json",
+  "星际之门：亚特兰蒂斯 <- complete-stargate.json",
+  "群星 <- complete-stellaris.json",
+  "奥特曼 <- complete-ultraman.json",
+  "绝区零 <- complete-zzz.json",
+  "光环 <- halo-dune-avatar.json",
+  "沙丘 <- halo-dune-avatar.json",
+  "阿凡达 <- halo-dune-avatar.json",
+  "光环 <- halo-manual.json",
+  "星球大战 <- manual.json",
+  "沙丘 <- manual.json",
+  "阿凡达 <- manual.json",
+  "星际迷航 <- star-trek-foundation-stargate.json",
+  "基地 <- star-trek-foundation-stargate.json",
+  "星际之门：亚特兰蒂斯 <- star-trek-foundation-stargate.json",
+  "星际迷航 <- star-trek-manual.json",
+  "星球大战 <- star-wars-systems-2.json",
+  "星球大战 <- star-wars.json",
+  "星空 <- starfield-starcitizen-eve.json",
+  "星际公民 <- starfield-starcitizen-eve.json",
+  "EVE Online <- starfield-starcitizen-eve.json",
+  "星球大战 <- structural.json",
+  "星际公民 <- structural.json",
+  "星际拓荒 <- structural.json",
+  "战锤 40K <- warhammer-40k.json"
+ ],
+ "additions": 151,
+ "additionsByWork": {
+  "阿凡达": 12,
+  "奥特曼": 1,
+  "崩坏：星穹铁道": 3,
+  "苍穹浩瀚": 7,
+  "光环": 8,
+  "基地": 6,
+  "明日方舟：终末地": 3,
+  "沙丘": 13,
+  "星际公民": 5,
+  "星际迷航": 27,
+  "星际拓荒": 1,
+  "星际之门：亚特兰蒂斯": 3,
+  "星空": 2,
+  "星球大战": 30,
+  "异形": 3,
+  "战锤 40K": 23,
+  "质量效应": 4
+ }
+}

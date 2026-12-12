@@ -1,0 +1,26 @@
+::''Not to be confused with the [[Thalos]] system.''
+{{sidebar star system
+| name       = Talos system
+| aka        = Talos group
+| image      = Talos star group map.jpg
+| type       = [[Quaternary star system]]
+| star       = [[Unnamed Alpha and Beta Quadrant stars#Talos system's stars|Unnamed stars]]
+| planets    = {{plainlist|
+* [[Talos I]]
+* [[Talos II]]
+* [[Talos III]]
+* [[Talos IV]]
+* [[Talos V]]
+* and six other [[planet]]s
+}}
+| species    = {{plainlist|
+* [[Talosian]]s
+* [[Talosian singing plant]]
+}}
+| location   = [[Talos star group]]<br>[[Alpha Quadrant]]<br>~2 [[light year]]s from [[Starbase 11]]
+| status     = Inhabited
+| datestatus = 3195
+| affiliation = {{Federation}} {{small|([[3195]])}}
+}}
+
+The '''Talos system''' or '''Talos group''' was an inhabited [[planetary system]] in the [[Talos star group]], [[Alpha Quadrant]].

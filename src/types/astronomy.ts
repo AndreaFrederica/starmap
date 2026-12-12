@@ -1,5 +1,23 @@
 export type Vec3 = [number, number, number];
 
+export interface FictionParameterSource {
+  parameter: string;
+  level: 'official' | 'game' | 'community' | 'estimate';
+  source: string;
+  detail: string;
+}
+
+export type BodyKind =
+  | 'star'
+  | 'gas_giant'
+  | 'planet'
+  | 'dwarf_planet'
+  | 'moon'
+  | 'asteroid'
+  | 'ring'
+  | 'station'
+  | 'object';
+
 export type BodyCategory =
   | 'solar_star'
   | 'planet'
@@ -25,6 +43,7 @@ export interface CelestialBody {
   zh: string;
   aliases?: readonly string[] | undefined;
   fiction?: { work: string; source: string; kind: 'system' | 'world' } | undefined;
+  fictionParameters?: readonly FictionParameterSource[] | undefined;
   messier?: {
     number: number;
     type: string;
@@ -34,6 +53,8 @@ export interface CelestialBody {
     displayWidthLy?: number;
   };
   category: BodyCategory;
+  /** Physical role, finer than category: star / gas giant / ring / station ... */
+  kind?: BodyKind | undefined;
   note?: string | undefined;
   /** Position in ICRS Equatorial J2000 light-years relative to Sun */
   posLy: Vec3;
@@ -45,6 +66,16 @@ export interface CelestialBody {
   mag?: number | undefined;
   /** Spectral type (for stars) */
   spect?: string | undefined;
+  /** Body mass in solar masses when convenient for stellar and orbital calculations. */
+  massSolar?: number | undefined;
+  /** Physical mass of the body, independent of the GM of its parent orbit. */
+  massKg?: number | undefined;
+  /** Physical radius and GM for bodies without their own orbit record. */
+  radiusKm?: number | undefined;
+  muKm3S2?: number | undefined;
+  /** Dynamical reference point with no visible surface. */
+  isBarycenter?: boolean;
+  massSource?: 'catalog' | 'orbital-derived' | 'game-catalog' | 'spectral-estimate' | 'fictional-parameter' | undefined;
   /** B-V color index */
   ci?: number | undefined;
   /** Hex display color */
@@ -56,6 +87,8 @@ export interface CelestialBody {
   /** Solar system orbital parameters (heliocentric, AU / deg) */
   orbit?: {
     parentId: string;
+    /** A point fixed relative to its parent in the catalog frame. */
+    fixed?: true;
     /** Semi-major axis in AU (or km if moon, converted to AU) */
     aAU: number;
     /** Eccentricity */

@@ -1,0 +1,50 @@
+{
+  "work": "星际拓荒",
+  "additions": [
+    {
+      "system_id": "sun-outer-wilds",
+      "suggested_id": "eye-signal-blocker-ow",
+      "name": "Eye signal blocker",
+      "zh": "宇宙之眼信号阻断器",
+      "type": "station",
+      "parent_id": "eye-of-universe-ow",
+      "radius_km": 0.05,
+      "a_au": 4.345e-8,
+      "e": 0,
+      "i_deg": 0,
+      "period_days": 0.0613,
+      "basis": "estimate",
+      "source_url": "https://outerwilds.fandom.com/api.php?action=parse&page=Eye_of_the_Universe&format=json&prop=wikitext",
+      "source_locator": "Eye of the Universe 页 Signal Blocker 节：'The signal of the Eye of the Universe is blocked by a spacecraft built by the inhabitants of the Stranger. The blocker is in orbit around the Eye (at an orbital radius of ~6.5km) and can be most easily seen by its pale green light.'；同节：'Since the Stranger's inhabitants destroyed the controls for the blocker, the Stranger lost its connection to the spacecraft.'；Stranger 页 Accessibility 节：'To prevent any other species from receiving the Eye's signal, they built an Eye signal blocker and put it in orbit around the Eye.'",
+      "note": "轨道（community）：页面直述绕眼轨道半径约 6.5 km，换算 6.5/1.495978707e8 = 4.345e-8 AU。CSV 占位行写的 5.66251e-9 AU（≈847 m）与之不符，且其 periodDays 0.00288302 正是 847 m 圆轨道的周期，说明占位值是从错误半径推出的，本次一并纠正。周期（estimate）：按目录口径的眼 GM = g·R² = 0.00392266 km/s² ×(0.314 km)² = 3.868e-4 km³/s²，6.5 km 圆轨道 2π√(a³/GM) = 5295 s = 0.0613 d（约 1.47 分钟）；页面只给距离不给周期，故周期只能是推算值。半径（estimate）：无任何公开尺寸；取 0.05 km（50 m）作显示占位，与目录内同类设施同量级（太阳站 0.035 km、轨道探测炮 0.06 km），并远小于作为母船的 Stranger（0.18 km）。CSV 占位的 1 km 不可用：那会大于它所环绕的宇宙之眼本身（0.314 km）三倍有余。身份：wiki 明写它是 Stranger 居民“另建”的一艘 spacecraft，控制台被烧毁后“the Stranger lost its connection to the spacecraft”，因此它是独立于 stranger-ow 的飞行器，不得把两者合并，也不能让它继承 Stranger 的日心位置（28 km、i=12°）。稳定性：以目录太阳 GM = 28 m/s²×(2 km)² = 0.112 km³/s²、眼绕日 286 km 计，眼的 Hill 半径约 29.97 km，6.5 km 仅 0.22 Hill 半径，圆轨道稳定，故按普通卫星式二体轨道建模即可，不需要 fixed 处理。e=0、i=0 无观测约束（示意值与目录对圆轨道的既有处理一致），星图应把它标为估算轨道。"
+    }
+  ],
+  "resolutions": [
+    {
+      "work": "星际拓荒",
+      "body_id": "eye-signal-blocker-ow",
+      "field": "orbit + radius（残留 missing-body 行结案）",
+      "status": "corrected",
+      "proposed_value": "a_au=4.345e-8（绕眼 6.5 km）、period_days=0.0613（5295 s）、radius_km=0.05（estimate）",
+      "unit": "AU",
+      "evidence_level": "community",
+      "source_url": "https://outerwilds.fandom.com/api.php?action=parse&page=Eye_of_the_Universe&format=json&prop=wikitext",
+      "source_locator": "Eye of the Universe 页 Signal Blocker 节：'The blocker is in orbit around the Eye (at an orbital radius of ~6.5km)'；同节：'the Stranger lost its connection to the spacecraft'；Stranger 页 Accessibility 节：'they built an Eye signal blocker and put it in orbit around the Eye'",
+      "reasoning": "这是本作品唯一残留的 missing-body 行（fiction-missing-bodies.csv 第 83 行，status=estimated）；字段台账中 星际拓荒 已无 unresolved 行（confirmed 26 / conflict 2 / estimated 95）。本次取到原文后，行内两项数值可判定为错误而非“待查”：aAU 5.66251e-9（≈847 m）与原文 ~6.5 km 相差 7.7 倍，且原 periodDays 0.00288302 恰好等于 847 m 绕眼圆轨道的周期，属“从错半径反推、内部自洽但整体错”的情况，故改为 4.345e-8 AU / 0.0613 d。原 radiusKm=1 是 CSV 生成器的默认占位（与多个相邻行同值），既无来源又大于眼自身半径 0.314 km，改为 0.05 km 并明确标 estimate。轨道部分的证据等级为 community（wiki 直述距离），周期与半径只能是 estimate。",
+      "confidence": "medium"
+    },
+    {
+      "work": "星际拓荒",
+      "body_id": "stranger-ow",
+      "field": "identity / type",
+      "status": "corrected",
+      "proposed_value": "station（Spacecraft），不是 planet；它不绕任何天体运行，日心位置为固定显示点而非开普勒轨道",
+      "unit": "",
+      "evidence_level": "community",
+      "source_url": "https://outerwilds.fandom.com/api.php?action=parse&page=Stranger&format=json&prop=wikitext&section=0",
+      "source_locator": "Stranger 页信息框 |type=Spacecraft、|gravity=1.3g、|location=Near the orbits of Timber Hearth and Brittle Hollow；导言：'It is a massive artificial ring world spacecraft that is cloaked in the Solar System. It does not orbit any astral body.'",
+      "reasoning": "本条是任务指向的那颗“信号阻断器”之外的另一个身份混淆源：CSV 把待补天体命名为 'Eye signal blocker (Stranger craft)'，容易被读成 Stranger 的分支/别名。原文证明两者是不同对象——阻断器是 Stranger 居民另造的 spacecraft，且 Stranger 因控制台被烧而“失去与它的连接”。因此 (1) 新增的 eye-signal-blocker-ow 必须独立于 stranger-ow；(2) stranger-ow 自身在字段台账里仍被记为 'planet; parent=sun-outer-wilds'（confirmed），与信息框 type=Spacecraft 及导言 'does not orbit any astral body' 冲突，应改判 station 类且不再称“日心轨道”：目录现用 fixed:true、28 km、i=12° 表示循环开始时的隐身位置，这与“不绕任何天体”一致，只需在 UI/注释里说明是位置快照而非轨道，不必改数值。本条不触及 quantum-moon-ow 的既有 conflict。",
+      "confidence": "high"
+    }
+  ]
+}

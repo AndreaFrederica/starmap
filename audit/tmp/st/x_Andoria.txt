@@ -1,0 +1,21 @@
+{{multiple}}
+{{sidebar planet
+|     name       = Andoria
+|     aka        = Andor
+|     orbital    = Andoria.jpg
+|     surface    = Andorian surface.jpg
+|     type       = [[Moon]]
+|     species    = {{Unbulleted list|[[Andorian]]s|[[Aenar]]}}
+|     location   = In [[orbit]] of a [[Andorian gas giant|a gas giant]]<br> [[Andorian system]]<br>[[Andorian space]]<br>[[Andorian sector]]<br>[[Beta Quadrant]]<br>~11 [[light year]]s from [[Sol]]
+|     affiliation=  [[Andorian Empire]]<br>[[Coalition of Planets]]<br>[[United Federation of Planets]] {{Small|([[3196]])}}<br>[[Emerald Chain]] {{Small|''([[3189]])''}}
+|     status     = Habitable
+|     datestatus = 3196
+}}
+
+{{aquote|[[Taste]] that [[air]]. Really gets the [[blood]] running.|[[Thy'lek Shran]]|2154|The Aenar}}
+
+'''Andoria''' or '''Andor''' was an [[inhabited planets|inhabited]] [[moon]] [[orbit]]ing [[Andorian gas giant|a ringed gas giant]] of the [[Andorian system]]. Found within [[Andorian space]] in the [[Andorian sector]], this [[Beta Quadrant]] moon was approximately eleven [[light year]]s from [[Sol]]. Andoria was the [[homeworld]] of the [[Andorian]]s and the [[Aenar]]. It was the [[capital world]] of the [[Andorian Empire]] and, later, was an important member of the {{Federation}}.
+
+{{Bginfo|A planet called [[Andoria Prime]] was mentioned in {{Film|12}}.}}
+
+During the [[Dominion War]], Andoria's strategic importance was on par with worlds like [[Earth]], [[Berengaria VII]], and {{Dis|Vulcan|planet}}. ({{DS9|In the Cards}})

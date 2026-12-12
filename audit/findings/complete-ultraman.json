@@ -1,0 +1,80 @@
+{
+  "work": "奥特曼",
+  "additions": [
+    {
+      "system_id": "m78-ultra-system",
+      "suggested_id": "land-of-light-space-prison",
+      "name": "Space Prison",
+      "zh": "宇宙牢狱（光之国人造卫星）",
+      "type": "moon",
+      "parent_id": "land-of-light",
+      "radius_km": 350,
+      "a_au": 0.000766932,
+      "e": 0,
+      "i_deg": 0,
+      "period_days": 0.57789,
+      "basis": "estimate（wiki 只证明光之国有一颗人造卫星用作宇宙牢狱；半径、轨道半长轴、离心率、倾角均为星图示意值，周期由母星 60 M⊕ 用开普勒第三定律反推，与 a 自洽）",
+      "source_url": "https://ultra.fandom.com/api.php?action=parse&page=Land_of_Light&format=json&prop=wikitext",
+      "source_locator": "===Satellites===: 'The Land of Light has a single moon, an artificial satellite that serves as the Space Prison. Created by Ultraman King following Ultraman Belial's failed attempt to take over the planet'; ==History==: 'sealed Belial away in what come to be known as the Space Prison, which orbited the Land of Light like a moon'; ==Notable Locations==: 'Space Prison 宇宙牢獄 Uchū Rōgoku: A prison made by Ultraman King ... created from the rubble of Belial's rampage'",
+      "note": "光之国唯一卫星，人造，用作关押贝利亚等罪犯的监狱；由奥特之王用贝利亚之乱的残骸建造。wiki 未给半径、轨道半长轴或周期：radius 350 km（岩石密度反推质量 1.006e-4 M⊕，密度 3.34 g/cm³）、a=0.000767 AU=114,731 km（地表高度约 89,789 km，即 4.6 个母星半径，在洛希极限之外）、e=0、i=0° 全为示意值；周期 0.5779 d（13.87 h）由 a 与母星 60 M⊕（μ=60×398600.4418 km³/s²）按开普勒第三定律求得。"
+    }
+  ],
+  "resolutions": [
+    {
+      "system_id": "l77-ultra-system",
+      "body_id": "l77-ultra-world",
+      "field": "identity",
+      "current": "planet; parent=l77-ultra-system; system=l77-ultra-system",
+      "proposed": "planet; parent=l77-ultra-system; system=l77-ultra-system",
+      "unit": "",
+      "status": "confirmed",
+      "evidence_level": "community",
+      "source_url": "https://ultra.fandom.com/api.php?action=parse&page=Planet_L77&format=json&prop=wikitext&section=0",
+      "source_locator": "Infobox: |title = Planet L77, |Greater Location = Leo Constellation, |Inhabitants = Ultraman Leo / Astra / Ron / Leo's family; lead: 'Planet L77 (L77星) is a planet in the Leo Constellation and was the original home planet of Ultraman Leo and Astra'",
+      "reasoning": "社区维基明写 L77 是狮子座内的一颗行星（雷欧、阿斯特拉、Ron 的母星），与目录的 planet 类型、parent=l77-ultra-system 完全一致；原先挂起只因未取到原文。注意该页同时说明行星及其文明后来被 Alien Magma 与 Giras 兄弟摧毁，星图保留“故乡尚存”的展示设定，属展示选择而非身份错误。",
+      "confidence": 0.95
+    },
+    {
+      "system_id": "o50-ultra-system",
+      "body_id": "o50-ultra-world",
+      "field": "identity",
+      "current": "planet; parent=o50-ultra-system; system=o50-ultra-system",
+      "proposed": "planet; parent=o50-ultra-system; system=o50-ultra-system",
+      "unit": "",
+      "status": "confirmed",
+      "evidence_level": "community",
+      "source_url": "https://ultra.fandom.com/api.php?action=parse&page=Planet_O-50&format=json&prop=wikitext&section=0",
+      "source_locator": "Infobox: |title = Planet O-50, |Greater Location = [[World of Planet O-50]], |Inhabitants = Gai Kurenai / Jugglus Juggler / Fuma; lead: 'Planet O-50 (惑星Ｏ-５０) is a planet that is home to the legendary Voice of Light, which resides atop the Crusader's Peak'",
+      "reasoning": "社区维基明确 O-50 是一颗行星（战士之巅/ Voice of Light 所在，凯、伽古拉、风马出身），与目录 planet 类型及 parent=o50-ultra-system 一致。页面的 Greater Location 指“World of Planet O-50”，即作品内宇宙/世界名，不是可定位的星区，故该字段不能当作天空坐标来源。",
+      "confidence": 0.95
+    },
+    {
+      "system_id": "l77-ultra-system",
+      "body_id": "l77-ultra-world",
+      "field": "system.sky (RA, Dec, distance)",
+      "current": "[153°, 14°, 530 ly]",
+      "proposed": "[153°, 14°, 530 ly]，明确标注为虚构示意坐标（只在狮子座方向内取点，距离为占位）",
+      "unit": "deg, deg, ly",
+      "status": "estimated",
+      "evidence_level": "estimate",
+      "source_url": "https://ultra.fandom.com/api.php?action=parse&page=Planet_L77&format=json&prop=wikitext&section=0",
+      "source_locator": "Infobox: |Greater Location = Leo Constellation；lead: 'a planet in the Leo Constellation'；全页无坐标、无距离、无宿主恒星",
+      "reasoning": "唯一可核实的空间信息是“狮子座内的一颗行星”。RA 153°、Dec +14° 落在狮子座范围内（约 RA 140–180°、Dec +8…+32°），方向与维基相容但并非维基给出；530 ly 无任何来源，只是目录 50–1250 ly 占位区间内的取值。因没有星名/距离可查，无法升为 community，故定稿为 estimate：保留现值并明确按“狮子座方向内的虚构点”展示，不参与视差/真实距离计算。",
+      "confidence": 0.9
+    },
+    {
+      "system_id": "o50-ultra-system",
+      "body_id": "o50-ultra-world",
+      "field": "system.sky (RA, Dec, distance)",
+      "current": "hash-derived fictional sky, 50–1250 ly",
+      "proposed": "[236.35°, +31.00°, 429 ly]，由系统 id 哈希派生，明确标注为虚构示意坐标",
+      "unit": "deg, deg, ly",
+      "status": "estimated",
+      "evidence_level": "estimate",
+      "source_url": "https://ultra.fandom.com/api.php?action=parse&page=Planet_O-50&format=json&prop=wikitext&section=0",
+      "source_locator": "Infobox: |Greater Location = World of Planet O-50；lead 只描述战士之巅与 Voice of Light；全页无坐标、无距离、无宿主恒星",
+      "reasoning": "维基完全没有把 O-50 固定在天空中的任何信息（“World of Planet O-50”是作品内世界名）。目录因此退回确定性哈希：src/data/scifiSystems.ts 对系统 id 做 31 进制折叠得 hash，再取 RA=hash%36000/100、Dec=(hash>>>8)%140−70、d=50+(hash>>>15)%1200；o50-ultra-system → hash 798863635 → [236.35°, +31.00°, 429 ly]。该值可复现、与任何真实天体无关，故定稿为 estimate（虚构坐标），不得当作真实天区位置用于距离/视差。",
+      "confidence": 0.9
+    }
+  ]
+}

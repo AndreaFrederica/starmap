@@ -1,0 +1,805 @@
+{
+  "works": [
+    {
+      "work": "星空",
+      "findings": [
+        {
+          "system_id": "hyg-71456",
+          "body_id": "hyg-71456",
+          "field": "host_match",
+          "current": "hyg-71456 (Alpha Centauri A)",
+          "proposed": "hyg-71456 (Alpha Centauri A / GL 559A / Rigil Kentaurus)",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Alpha_Centauri_System&action=raw",
+          "source_locator": "System Infobox: id=GL 559A, class=G2, mass=1.10, radius=862420; Notes: Alpha Centauri A / Rigil Kentaurus",
+          "reasoning": "The game's own catalogue ID GL 559A is Alpha Centauri A (G2V), and HYG 71456 is Alpha Centauri A. The mapping is documented from game data, not invented; the wiki page is community transcription.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "hyg-72432",
+          "body_id": "hyg-72432",
+          "field": "host_match",
+          "current": "hyg-72432 (Xi Bootis A / Gl 566A)",
+          "proposed": "hyg-72432 (Xi Bootis A / Gl 566A)",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Cheyenne_System&action=raw",
+          "source_locator": "System Infobox: eid=72432, id=Gl 566A, class=G8; Notes: corresponds to the real life star Xi Bootis A",
+          "reasoning": "The wiki stores the HYG EID 72432 directly and names Gl 566A / Xi Bootis A, matching the code. This is a documented correspondence, not an invented one.",
+          "confidence": 0.97
+        },
+        {
+          "system_id": "hyg-64720",
+          "body_id": "hyg-64720",
+          "field": "host_match",
+          "current": "hyg-64720 (61 Virginis / Gl 506)",
+          "proposed": "hyg-64720 (61 Virginis / Gl 506)",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Volii_System&action=raw",
+          "source_locator": "System Infobox: eid=64720, id=Gl 506, class=G5; Notes: corresponds to the real life star 61 Virginis",
+          "reasoning": "EID 64720 and Gl 506 / 61 Virginis are printed in the infobox; HYG 64720 is 61 Virginis. Documented, not invented.",
+          "confidence": 0.97
+        },
+        {
+          "system_id": "hyg-88327",
+          "body_id": "hyg-88327",
+          "field": "host_match",
+          "current": "hyg-88327 (70 Ophiuchi A / Gl 702A)",
+          "proposed": "hyg-88327 (70 Ophiuchi A / Gl 702A)",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Narion_System&action=raw",
+          "source_locator": "System Infobox: eid=88327, id=Gl 702A, class=K0; Notes: corresponds to the real life star 70 Ophiuchi A",
+          "reasoning": "EID 88327 and Gl 702A / 70 Ophiuchi A are explicit. Documented, not invented.",
+          "confidence": 0.97
+        },
+        {
+          "system_id": "hyg-61748",
+          "body_id": "hyg-61748",
+          "field": "host_match",
+          "current": "hyg-61748 (Gamma Virginis A / GL 482A)",
+          "proposed": "hyg-61748 (Gamma Virginis A / GL 482A)",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Porrima_System&action=raw",
+          "source_locator": "System Infobox: id=GL 482A, class=F0, mass=1.55; See also: Gamma Virginis",
+          "reasoning": "Unlike the other four pages this page has no eid field, but GL 482A is Gamma Virginis A and HYG 61748 is Porrima (Gamma Virginis) in the project's own HYG table. The mapping is consistent with the game catalogue ID, not invented; flag the weaker locator.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "alpha-centauri-starfield",
+          "field": "roster",
+          "current": "12 bodies: 4 planets + 8 moons (Bondar 2, Jemison 1, Olivas 5)",
+          "proposed": "12 bodies: same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://starfieldwiki.net/wiki/Starfield:Alpha_Centauri",
+          "source_locator": "Planets section and infobox: Planets 4, Moons 8; Bondar 2, Jemison 1, Olivas 5",
+          "reasoning": "Counts and parents match the wiki: Bondar (Curbeam, Grissom), Jemison (Kurtz), Olivas (Zamka, Voss, Hawley, Chawla, Lovell). No missing body or wrong parent found.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "hyg-72432",
+          "body_id": "cheyenne-starfield",
+          "field": "roster",
+          "current": "35 bodies: 9 planets + 26 moons",
+          "proposed": "35 bodies: same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Cheyenne_System&action=raw",
+          "source_locator": "System Infobox: planet=9, moon=26; page text: nine planets and 26 moons",
+          "reasoning": "Totals match exactly. Sampled parents (Akila: Codos/Bindi/Antharum; Washakie: Smet; Burran: Rell/Grizzit; Montara: 5 moons; Agamon: 4; Stellis: 4; Fenn: Tahrnis/Cragg; Navaha: 5) agree with the wiki tables.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "hyg-64720",
+          "body_id": "volii-starfield",
+          "field": "roster",
+          "current": "11 bodies: 6 planets + 5 moons",
+          "proposed": "11 bodies: same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Volii_System&action=raw",
+          "source_locator": "System Infobox: planet=6, moon=5",
+          "reasoning": "Code has 6 planets (Beta, Alpha, Epsilon, Tau, Omega, Chi) and 5 moons (Delta, Gamma, Psi, Upsilon, Phi); totals match the wiki infobox.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "hyg-88327",
+          "body_id": "narion-starfield",
+          "field": "roster",
+          "current": "15 bodies: 7 planets + 8 moons",
+          "proposed": "15 bodies: same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Narion_System&action=raw",
+          "source_locator": "System Infobox: planet=7, moon=8",
+          "reasoning": "Code totals 7 planets (Niira, Sumati, Danra, Magreth, Deepala, Anselon, Cruth) and 8 moons, matching the wiki infobox.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "hyg-61748",
+          "body_id": "porrima-starfield",
+          "field": "roster",
+          "current": "21 bodies: 6 planets + 15 moons",
+          "proposed": "21 bodies: same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Porrima_System&action=raw",
+          "source_locator": "System Infobox: planet=6, moon=15",
+          "reasoning": "Code totals 6 planets + 15 moons (I a/b; II a/b/c; III a/b; IV a/b/c/d; V a/b/c; VI a), matching the wiki infobox.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "hyg-71456",
+          "body_id": "jemison-starfield",
+          "field": "radiusKm",
+          "current": "5789 km",
+          "proposed": "5789 km (derived estimate; no published radius)",
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "game",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Jemison&action=raw",
+          "source_locator": "Planet Infobox: gravity=0.91, type=Rock; no radius field",
+          "reasoning": "The wiki planet page has no radius field, so 5789 km comes only from g=0.91 and assumed 5514 kg/m3. It is Earth-like and plausible, but it must stay labelled estimate; it is not a game-documented radius.",
+          "confidence": 0.55
+        },
+        {
+          "system_id": "hyg-72432",
+          "body_id": "akila-starfield",
+          "field": "radiusKm",
+          "current": "9606 km",
+          "proposed": "9606 km (derived estimate; no published radius)",
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "game",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Akila&action=raw",
+          "source_locator": "Planet Infobox: gravity=1.51, type=Rock; no radius field",
+          "reasoning": "Only gravity 1.51 is sourced; 9606 km follows from the constant-density assumption. 1.51 Earth radii is plausible for a dense rock world but unverified.",
+          "confidence": 0.5
+        },
+        {
+          "system_id": "hyg-64720",
+          "body_id": "volii-alpha-starfield",
+          "field": "radiusKm",
+          "current": "9351 km",
+          "proposed": "9351 km (derived estimate; no published radius)",
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "game",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Volii_Alpha&action=raw",
+          "source_locator": "Planet Infobox: gravity=1.47, type=Rock; no radius field",
+          "reasoning": "Only gravity 1.47 is sourced; 9351 km is a constant-density derivation for an ocean world, plausible but unverified.",
+          "confidence": 0.5
+        },
+        {
+          "system_id": "hyg-61748",
+          "body_id": "porrima-ii-starfield",
+          "field": "radiusKm",
+          "current": "7888 km",
+          "proposed": "7888 km (derived estimate; no published radius)",
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "game",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Porrima_II&action=raw",
+          "source_locator": "Planet Infobox: gravity=1.24, type=Rock; no radius field",
+          "reasoning": "Only gravity 1.24 is sourced; 7888 km is a constant-density derivation, plausible for a 1.24 g rock planet but unverified.",
+          "confidence": 0.5
+        },
+        {
+          "system_id": "hyg-72432",
+          "body_id": "fenn-starfield",
+          "field": "radiusKm",
+          "current": "136500 km",
+          "proposed": "cap near 1.1-1.3 R_Jup (~79000-93000 km) or use a mass-radius relation",
+          "unit": "km",
+          "status": "estimated",
+          "evidence_level": "game",
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Cheyenne_System&action=raw",
+          "source_locator": "Fenn: Gas Giant, gravity 5.16; Stellis 4.19, Agamon 1.56",
+          "reasoning": "Using Jupiter's density 1326 for every gas/ice giant makes radius scale linearly with gravity: Fenn 136500 km (1.9 R_Jup), Stellis 110840 km (1.55 R_Jup), Volii Omega 130416 km (1.8 R_Jup). Real degenerate gas giants saturate near ~1.2 R_Jup, so the high-gravity radii are far too large; the constant-density model is invalid there.",
+          "confidence": 0.7
+        },
+        {
+          "system_id": "alpha-centauri-starfield",
+          "body_id": "alpha-centauri-starfield",
+          "field": "semi_major_axis",
+          "current": "a = 0.75 + 0.55*i AU for planets; 0.002 + 0.002*index for moons",
+          "proposed": "keep as schematic but label estimate; Starfield's map scale is compressed, so these are not physical orbital distances",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "game",
+          "source_url": "https://starfieldwiki.net/wiki/Starfield:Alpha_Centauri",
+          "source_locator": "System map layout (planets listed in order); no orbital radii in System Infobox",
+          "reasoning": "The formula is generated by the importer, not read from the game. Starfield compresses interplanetary distances for gameplay, so AU values should be understood as display order, not measured orbits. No moon distance is published for these systems.",
+          "confidence": 0.8
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "sol-starfield",
+          "suggested_id": "sol-starfield",
+          "name": "Sol",
+          "type": "star",
+          "parent_id": null,
+          "params": {
+            "spect": "G2",
+            "radiusKm": 696300,
+            "massSolar": 1,
+            "planets": 9,
+            "moons": 21
+          },
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Sol_System&action=raw",
+          "source_locator": "System Infobox: eid=0, class=G2, planet=9, moon=21",
+          "note": "The game's home system and the natural anchor for the whole map is absent; only five systems are imported."
+        },
+        {
+          "system_id": "hyg-71456",
+          "suggested_id": "toliman-starfield",
+          "name": "Toliman",
+          "type": "star",
+          "parent_id": null,
+          "params": {
+            "note": "Alpha Centauri B"
+          },
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Alpha_Centauri_System&action=raw",
+          "source_locator": "Notes: other stars are Toliman (Alpha Centauri B) and Proxima Centauri",
+          "note": "Real Alpha Centauri is a triple system; the code attaches the whole work to HYG 71456 only and omits Toliman and Proxima."
+        },
+        {
+          "system_id": "hyg-72432",
+          "suggested_id": "maheo-starfield",
+          "name": "Maheo",
+          "type": "star",
+          "parent_id": null,
+          "params": {
+            "note": "binary companion of Cheyenne"
+          },
+          "source_url": "https://starfieldwiki.net/w/index.php?title=Starfield:Cheyenne_System&action=raw",
+          "source_locator": "Page text: Cheyenne is part of a binary star system with Maheo",
+          "note": "Cheyenne's physical binary companion is missing from the real-host graph."
+        },
+        {
+          "system_id": "hyg-71456",
+          "suggested_id": "the-eye",
+          "name": "The Eye",
+          "type": "station",
+          "parent_id": "jemison-starfield",
+          "params": {
+            "owner": "Constellation"
+          },
+          "source_url": "https://starfieldwiki.net/wiki/Starfield:Alpha_Centauri",
+          "source_locator": "Artificial Satellites table: The Eye orbits Jemison",
+          "note": "Major story station (Constellation HQ) omitted by the body importer, which only reads the planet/moon tables."
+        },
+        {
+          "system_id": "hyg-71456",
+          "suggested_id": "starstation-re-939",
+          "name": "Starstation RE-939",
+          "type": "station",
+          "parent_id": "voss-starfield",
+          "params": {
+            "explorable": true
+          },
+          "source_url": "https://starfieldwiki.net/wiki/Starfield:Alpha_Centauri",
+          "source_locator": "Artificial Satellites table: Starstation RE-939 orbits Voss",
+          "note": "Explorable starstation missing; same importer gap as The Eye."
+        }
+      ],
+      "conflicts": [
+        {
+          "system_id": "hyg-71456",
+          "issue": "Starfield's own star catalogue values differ slightly from the inherited HYG star (e.g. radius 862420 km vs HYG); not a mapping error but the displayed star is HYG-derived."
+        },
+        {
+          "system_id": "hyg-71456",
+          "issue": "Starfield compresses in-game distances; the importer's AU formula is schematic and must not be presented as physical."
+        }
+      ],
+      "inaccessible": [],
+      "coverage": "Verified all 5 imported systems against starfieldwiki raw infoboxes/tables: real hosts (GL 559A, Gl 566A, Gl 506, Gl 702A, GL 482A), body totals 94 (12+35+11+15+21), and sampled parents. No body is missing inside the 5 systems; missing entries are other systems and stations. The four checked planet infoboxes carry no radius field, so those radii remain derived estimates; gas-giant radii are physically over-large. Orbital distances are importer-generated."
+    },
+    {
+      "work": "星际公民",
+      "findings": [
+        {
+          "system_id": "stanton-sc",
+          "body_id": "stanton-sc",
+          "field": "radiusKm",
+          "current": "696000 km",
+          "proposed": "696000 km (1.00 R_sun), G-type",
+          "unit": "km",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://starcitizen.tools/Stanton_(star)",
+          "source_locator": "Infobox: Radius 696,000 km (1.00 R_sun); Version 4.10.3-LIVE.13165946",
+          "reasoning": "The star page states the radius and G-type classification, and stamps the current live build. Matches the code's FICTION_STAR_CALIBRATIONS value.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "stanton-sc",
+          "body_id": "stanton-sc",
+          "field": "moons",
+          "current": "12 named moons: Hurston 4, Crusader 3, ArcCorp 2, microTech 3",
+          "proposed": "12 named moons: same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://starcitizen.tools/index.php?title=Hurston&action=raw",
+          "source_locator": "Hurston natural satellites Arial/Aberdeen/Magda/Ita; Crusader Cellin/Daymar/Yela; ArcCorp Lyria/Wala; microTech Calliope/Clio/Euterpe",
+          "reasoning": "All 12 names and parents in the code match the four planet pages; no additional named moons in the current build. The star page navigation also lists exactly these 12.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "stanton-sc",
+          "body_id": "hurston-sc",
+          "field": "radiusKm",
+          "current": "1000 km",
+          "proposed": "1000 km game radius; record 6000 km lore radius separately",
+          "unit": "km",
+          "status": "conflict",
+          "evidence_level": "game",
+          "source_url": "https://starcitizen.tools/index.php?title=Hurston&action=raw",
+          "source_locator": "Text: diameter 2000 km in-game, equates to 12000 km in the Lore (CitizenCon 2948)",
+          "reasoning": "The code keeps only the game-scale radius (diameter 2000 km) and has no lore value, so lore/roleplay comparisons are off by 6x. Store both or add an explicit note; do not treat 1000 km as the canonical physical radius.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "stanton-sc",
+          "body_id": "hurston-sc",
+          "field": "periodYr",
+          "current": "0.6495 y (Kepler-derived from a=0.75 AU)",
+          "proposed": "1.61 y (588 SED) per game data, or mark the orbit as schematic",
+          "unit": "y",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://starcitizen.tools/index.php?title=Hurston&action=raw",
+          "source_locator": "Infobox: orbitalperiod=588 SED",
+          "reasoning": "The code computes P from the invented a=0.75 AU; the wiki's 588-day period corresponds to ~1.37 AU around a solar-mass star. The code's orbital radius is too small for the published period.",
+          "confidence": 0.85
+        },
+        {
+          "system_id": "stanton-sc",
+          "body_id": "microtech-sc",
+          "field": "periodYr",
+          "current": "3.718 y (Kepler-derived from a=2.40 AU)",
+          "proposed": "0.958 y (350 SED) per game data; check the whole Stanton ordering",
+          "unit": "y",
+          "status": "conflict",
+          "evidence_level": "community",
+          "source_url": "https://starcitizen.tools/index.php?title=MicroTech_(planet)&action=raw",
+          "source_locator": "Infobox: orbitalperiod=350 SED",
+          "reasoning": "Published periods are Hurston 588, Crusader 1554, ArcCorp 730, microTech 350 SED; the code's generated a puts microTech outermost at 2.40 AU (3.72 y), while its published period is the shortest. Crusader (1.482 vs 4.25 y) and ArcCorp (2.516 vs 2.00 y) also conflict. Treat the game periods as non-Keplerian lore and label the code's orbits schematic.",
+          "confidence": 0.8
+        },
+        {
+          "system_id": "stanton-sc",
+          "body_id": "stanton-sc",
+          "field": "moon_distances",
+          "current": "12 distances: 52657/69115/97239/116685; 50863/63284/79287; 119680/257311; 65823/95742/107709 km",
+          "proposed": "same",
+          "unit": "km",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://starcitizen.tools/index.php?title=Crusader&action=raw",
+          "source_locator": "Hurston, Crusader, ArcCorp and microTech natural-satellite tables give exactly these orbital distances",
+          "reasoning": "Every one of the 12 values matches the four planet pages; the importer converts km to AU correctly.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "pyro-sc",
+          "body_id": "pyro-iv-sc",
+          "field": "parent",
+          "current": "pyro-v-sc",
+          "proposed": "pyro-v-sc (outermost natural satellite of Pyro V)",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://starcitizen.tools/index.php?title=Pyro_IV&action=raw",
+          "source_locator": "Infobox: type=Moon; text: outermost natural satellite of Pyro V, formerly the fourth planet",
+          "reasoning": "Both the Pyro IV page and the Pyro V page (satellites=7) say Pyro IV orbits Pyro V after being captured. The ARK starmap code still lists it under PYRO.PLANETS.PYROIV, so the code's moon treatment is physically right but should note the classification split.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "pyro-sc",
+          "body_id": "pyro-v-sc",
+          "field": "moons",
+          "current": "7 satellites: Ignis, Vatra, Adir, Fairo, Fuego, Vuur, Pyro IV",
+          "proposed": "same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "game",
+          "source_url": "https://starcitizen.tools/index.php?title=Pyro_V&action=raw",
+          "source_locator": "Infobox: satellites=7; Natural Satellites section lists 6 named moons plus Pyro IV",
+          "reasoning": "Name list and count match the current Pyro V page exactly.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "pyro-sc",
+          "body_id": "pyro-sc",
+          "field": "spect",
+          "current": "K5V",
+          "proposed": "K-type main-sequence flare star; K5V is an estimate",
+          "unit": "",
+          "status": "estimated",
+          "evidence_level": "official",
+          "source_url": "https://starcitizen.tools/index.php?title=Pyro_system&action=raw",
+          "source_locator": "Gravitational governors: K-type main sequence flare star, 11.3 billion years old; no subclass given",
+          "reasoning": "CIG sources call it K-type and a flare/variable star; the exact K5V subtype is the code's estimate, so it should be labelled estimate rather than official.",
+          "confidence": 0.8
+        },
+        {
+          "system_id": "terra-sc",
+          "body_id": "aero-sc",
+          "field": "periodDays",
+          "current": "95 d",
+          "proposed": "95 d (official Galactic Guide); a=0.4075 AU is derived",
+          "unit": "d",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://starcitizen.tools/index.php?title=Aero&action=raw",
+          "source_locator": "Galactic Guide - Terra quote: a world with a 95 Standard Earth Day orbital period",
+          "reasoning": "The 95-day period is quoted from the official Galactic Guide. The code's 0.4075 AU follows from that period and a solar-mass star, so the period is confirmed while the distance is derived.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "terra-sc",
+          "body_id": "eda-sc",
+          "field": "massEarth",
+          "current": "0.0123",
+          "proposed": "0.0123 (similar to Luna)",
+          "unit": "Earth mass",
+          "status": "confirmed",
+          "evidence_level": "community",
+          "source_url": "https://starcitizen.tools/index.php?title=Eda&action=raw",
+          "source_locator": "Text: similar in mass to Luna (Sol 3a)",
+          "reasoning": "Luna/Earth = 0.0123, exactly the code's value; parent Terra III and designation Terra 3a also match.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "terra-sc",
+          "body_id": "pike-sc",
+          "field": "axisAU",
+          "current": "0.72 AU (P=0.611 y = 223 d)",
+          "proposed": "~0.85 AU (285 d = 3x Aero's 95 d) or mark as schematic",
+          "unit": "AU",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://starcitizen.tools/index.php?title=Pike&action=raw",
+          "source_locator": "Text: with three times the orbital period of Aero",
+          "reasoning": "The official text says Pike's period is 3x Aero's (285 d); the code's 0.72 AU gives 223 d (2.35x). The code's 0.72 is an estimate and does not reproduce the one published relation.",
+          "confidence": 0.8
+        },
+        {
+          "system_id": "terra-sc",
+          "body_id": "terra-iii-sc",
+          "field": "axisAU",
+          "current": "1.85 AU (generic 0.75+0.55*i formula)",
+          "proposed": "mark schematic; a habitable G-type planet would be nearer ~1 AU",
+          "unit": "AU",
+          "status": "estimated",
+          "evidence_level": "community",
+          "source_url": "https://starcitizen.tools/index.php?title=Terra_system&action=raw",
+          "source_locator": "Gravitational governors: Terra Nova is a G-type main-sequence star; Terra III is in the green band",
+          "reasoning": "No distance is published, and 1.85 AU for a G-type star puts Terra III outside the conservative habitable zone. The value is an importer artifact, not a lore distance.",
+          "confidence": 0.7
+        },
+        {
+          "system_id": "terra-sc",
+          "body_id": "terra-sc",
+          "field": "game_version",
+          "current": "presented like an in-game system",
+          "proposed": "label as lore / planned Release 1.0; not in the 4.x alpha",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://starcitizen.tools/index.php?title=Terra_system&action=raw",
+          "source_locator": "Lead: one of five systems planned for inclusion in Release 1.0",
+          "reasoning": "Stanton and Pyro are playable (Pyro since Alpha 4.0, Dec 2024); Terra is not yet in the alpha. Its values are lore/CitizenCon material and must carry a version/availability note.",
+          "confidence": 0.9
+        }
+      ],
+      "missing": [
+        {
+          "system_id": "stanton-sc",
+          "suggested_id": "aaron-halo",
+          "name": "Aaron Halo",
+          "type": "asteroid",
+          "parent_id": "stanton-sc",
+          "params": {
+            "kind": "asteroid belt"
+          },
+          "source_url": "https://starcitizen.tools/Stanton_(star)",
+          "source_locator": "System navigation tree: Aaron Halo, Stanton belt alpha",
+          "note": "The system's major asteroid belt is absent; only planets and moons are imported."
+        },
+        {
+          "system_id": "stanton-sc",
+          "suggested_id": "everus-harbor",
+          "name": "Everus Harbor",
+          "type": "station",
+          "parent_id": "hurston-sc",
+          "params": {
+            "orbit": "Hurston"
+          },
+          "source_url": "https://starcitizen.tools/index.php?title=Hurston&action=raw",
+          "source_locator": "Artificial satellites: Everus Harbor transit station above Lorville",
+          "note": "Major orbital station omitted; same importer gap as all stations."
+        },
+        {
+          "system_id": "pyro-sc",
+          "suggested_id": "ruin-station",
+          "name": "Ruin Station",
+          "type": "station",
+          "parent_id": "terminus-sc",
+          "params": {
+            "owner": "XenoThreat"
+          },
+          "source_url": "https://starcitizen.tools/index.php?title=Pyro_system&action=raw",
+          "source_locator": "Artificial Satellites: Ruin Station above Terminus",
+          "note": "De facto capital station of Pyro is missing."
+        },
+        {
+          "system_id": "terra-sc",
+          "suggested_id": "marisol-belt",
+          "name": "Marisol Belt",
+          "type": "asteroid",
+          "parent_id": "terra-sc",
+          "params": {
+            "kind": "asteroid belt"
+          },
+          "source_url": "https://starcitizen.tools/index.php?title=Terra_system&action=raw",
+          "source_locator": "Asteroid Belts: Marisol Belt, past the Terra-Hadrian jump point",
+          "note": "Terra's only asteroid belt is absent; Henge Cluster is a second omission."
+        },
+        {
+          "system_id": "terra-sc",
+          "suggested_id": "ins-reilly",
+          "name": "INS Reilly",
+          "type": "station",
+          "parent_id": "gen-sc",
+          "params": {
+            "affiliation": "UEE"
+          },
+          "source_url": "https://starcitizen.tools/index.php?title=Gen&action=raw",
+          "source_locator": "Artificial Satellites: INS Reilly",
+          "note": "Named military station orbiting Gen is missing."
+        }
+      ],
+      "conflicts": [
+        {
+          "system_id": "stanton-sc",
+          "body_id": "hurston-sc",
+          "issue": "game diameter 2000 km vs lore 12000 km; code stores only the game radius"
+        },
+        {
+          "system_id": "stanton-sc",
+          "body_id": "microtech-sc",
+          "issue": "published Stanton orbital periods (588/1554/730/350 SED) contradict the code's generated 0.75/1.30/1.85/2.40 AU ordering"
+        },
+        {
+          "system_id": "terra-sc",
+          "body_id": "terra-sc",
+          "issue": "Terra is planned for Release 1.0, not in the 4.x alpha; its data is lore, not game-verified"
+        }
+      ],
+      "inaccessible": [
+        "RSI Galactapedia article pages (robertsspaceindustries.com/galactapedia/...) are JS-rendered and were not fetched directly; starcitizen.tools pages quoting them were used instead."
+      ],
+      "coverage": "Verified Stanton (star radius, G type, 12 moons and all 12 distances), Pyro (6 planets, 7 satellites of Pyro V incl. Pyro IV, K-type flare star), and Terra (Aero 95 d, Pike 3x Aero, Eda lunar mass, not yet playable). Version basis: starcitizen.tools Stanton star page Version 4.10.3-LIVE.13165946; Hurston page cites Alpha 4.3.2/4.6.0; Pyro in alpha since 4.0 (Dec 2024). Main open issues are the Hurston scale, the non-Keplerian Stanton periods/order, and missing stations/belts."
+    },
+    {
+      "work": "EVE Online",
+      "findings": [
+        {
+          "system_id": "amarr-eve-system",
+          "body_id": "amarr-eve-system",
+          "field": "star",
+          "current": "system 30002187, star 40139383, K3 V, radius 310900 km",
+          "proposed": "same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://sde.evetech.net/tranquility/latest/mapStars/40139383.json",
+          "source_locator": "SDE release 20261211T110725Z: starID 40139383, solarSystemID 30002187, spectralClass K3 V, radius 310900000 m; ESI systems/30002187 star_id 40139383",
+          "reasoning": "Both the SDE star record and ESI system record agree with the code's star id, class and radius.",
+          "confidence": 0.97
+        },
+        {
+          "system_id": "jita-eve-system",
+          "body_id": "jita-eve-system",
+          "field": "star",
+          "current": "system 30000142, star 40009076, F1 V, radius 513100 km",
+          "proposed": "same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://sde.evetech.net/tranquility/latest/mapStars/40009076.json",
+          "source_locator": "SDE 20261211T110725Z: starID 40009076, solarSystemID 30000142, spectralClass F1 V, radius 513100000 m",
+          "reasoning": "Star id, system id and F1 V class all match; ESI confirms the Jita system id 30000142.",
+          "confidence": 0.97
+        },
+        {
+          "system_id": "luminaire-eve-system",
+          "body_id": "luminaire-eve-system",
+          "field": "star",
+          "current": "system 30004967, star 40314534, M2 V, radius 262900 km",
+          "proposed": "same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://sde.evetech.net/tranquility/latest/mapStars/40314534.json",
+          "source_locator": "SDE 20261211T110725Z: starID 40314534, solarSystemID 30004967, spectralClass M2 V, radius 262900000 m",
+          "reasoning": "Matches the code; Luminaire is the Gallente home system and contains both Gallente Prime and Caldari Prime.",
+          "confidence": 0.97
+        },
+        {
+          "system_id": "new-caldari-eve-system",
+          "body_id": "new-caldari-eve-system",
+          "field": "star",
+          "current": "system 30000145, star 40009252, G1 VI, radius 61850 km",
+          "proposed": "same (G1 VI is the SDE value, even though a 61850 km G star is unusual)",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://sde.evetech.net/tranquility/latest/mapStars/40009252.json",
+          "source_locator": "SDE 20261211T110725Z: starID 40009252, solarSystemID 30000145, spectralClass G1 VI, radius 61850 km, luminosity 0.04031",
+          "reasoning": "The code reproduces the SDE exactly. The G1 VI label and tiny radius/luminosity are CCP data oddities, not import errors; they do make the later Kepler mass especially absurd.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "pator-eve-system",
+          "body_id": "pator-eve-system",
+          "field": "star",
+          "current": "system 30002544, star 40161831, K3 V, radius 125400 km",
+          "proposed": "same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://sde.evetech.net/tranquility/latest/mapStars/40161831.json",
+          "source_locator": "SDE 20261211T110725Z: starID 40161831, solarSystemID 30002544, spectralClass K3 V, radius 125400000 m",
+          "reasoning": "Matches the code. Note the 125400 km K3 V is much smaller than Amarr's 310900 km K3 V, so spectral class alone is not a reliable radius proxy in EVE.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "dodixie-eve-system",
+          "body_id": "dodixie-eve-system",
+          "field": "star",
+          "current": "system 30002659, star 40169265, K5 V, radius 324000 km",
+          "proposed": "same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://sde.evetech.net/tranquility/latest/mapStars/40169265.json",
+          "source_locator": "SDE 20261211T110725Z: starID 40169265, solarSystemID 30002659, spectralClass K5 V, radius 324000000 m",
+          "reasoning": "Matches the code.",
+          "confidence": 0.97
+        },
+        {
+          "system_id": "rens-eve-system",
+          "body_id": "rens-eve-system",
+          "field": "star",
+          "current": "system 30002510, star 40159629, K9 V, radius 373500 km",
+          "proposed": "same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://sde.evetech.net/tranquility/latest/mapStars/40159629.json",
+          "source_locator": "SDE 20261211T110725Z: starID 40159629, solarSystemID 30002510, spectralClass K9 V, radius 373500000 m",
+          "reasoning": "Matches the code, including the unusual K9 V class.",
+          "confidence": 0.97
+        },
+        {
+          "system_id": "hek-eve-system",
+          "body_id": "hek-eve-system",
+          "field": "star",
+          "current": "system 30002053, star 40131014, G1 V, radius 158650 km",
+          "proposed": "same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://sde.evetech.net/tranquility/latest/mapStars/40131014.json",
+          "source_locator": "SDE 20261211T110725Z: starID 40131014, solarSystemID 30002053, spectralClass G1 V, radius 158650000 m",
+          "reasoning": "Matches the code.",
+          "confidence": 0.97
+        },
+        {
+          "system_id": "amarr-eve-system",
+          "body_id": "amarr-eve-system",
+          "field": "roster",
+          "current": "41 bodies = 9 planets + 32 moons",
+          "proposed": "same; all eight systems match ESI",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://esi.evetech.net/latest/universe/systems/30002187/",
+          "source_locator": "ESI planets/moons arrays; counts Amarr 9+32, New Caldari 5+8, Luminaire 8+38, Pator 9+6, Jita 8+33, Dodixie 10+50, Rens 9+48, Hek 9+42",
+          "reasoning": "Per-planet moon counts from ESI reproduce the slice exactly for all eight systems: 41/13/46/15/41/60/57/51 bodies. No missing or extra moon was found.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "amarr-eve-system",
+          "body_id": "amarr-prime-eve",
+          "field": "parent_relations",
+          "current": "Amarr Prime=Amarr III; Gallente Prime=Luminaire VI; Caldari Prime=Luminaire VII; Matar=Pator IV; Jita IV=Jita IV; Dodixie IX; Rens VI; Hek VIII",
+          "proposed": "same",
+          "unit": "",
+          "status": "confirmed",
+          "evidence_level": "official",
+          "source_url": "https://sde.evetech.net/tranquility/latest/mapPlanets/40139387.json",
+          "source_locator": "Amarr Prime celestialIndex=3, orbitID=40139383; sibling planets IV-IX follow; ESI moon arrays attach each named planet's moons to the same planet id",
+          "reasoning": "Amarr Prime is SDE planet 40139387 (index 3). The other named worlds are attached to the expected planet ids and their moons point at the code's renamed ids; no wrong parent was found.",
+          "confidence": 0.95
+        },
+        {
+          "system_id": "pator-eve-system",
+          "body_id": "pator-eve-system",
+          "field": "massSolar",
+          "current": "0.014 (median Kepler mass from planets)",
+          "proposed": "~0.75-0.8 (K3 V) or derive from SDE luminosity/spectral class; do not use Kepler fit",
+          "unit": "solar mass",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://sde.evetech.net/tranquility/latest/mapStars/40161831.json",
+          "source_locator": "SDE: K3 V, luminosity 0.0139, radius 125400 km; planet periods/orbit radii in mapPlanets",
+          "reasoning": "The code's 0.014 solar mass is smaller than any hydrogen-burning star and is caused by fitting Kepler's law to SDE orbit data that is not Keplerian. All eight derived masses are too low: Amarr 0.201 (K3 V), New Caldari 0.013 (G1 VI), Luminaire 0.126 (M2 V), Pator 0.014, Jita 0.604 (F1 V), Dodixie 0.229 (K5 V), Rens 0.354 (K9 V), Hek 0.198 (G1 V).",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "new-caldari-eve-system",
+          "body_id": "new-caldari-eve-system",
+          "field": "massSolar",
+          "current": "0.013 (median Kepler mass from planets)",
+          "proposed": "~0.9-1.0 (G1 V) or use luminosity; do not use Kepler fit",
+          "unit": "solar mass",
+          "status": "corrected",
+          "evidence_level": "official",
+          "source_url": "https://sde.evetech.net/tranquility/latest/mapStars/40009252.json",
+          "source_locator": "SDE: G1 VI, luminosity 0.04031, radius 61850 km; New Caldari I period 173032000 s at 0.73 AU",
+          "reasoning": "0.013 solar mass (about 13 Jupiter masses) for a G1 star is absurd. The SDE's own period/orbit pairs imply a tiny mass, proving the data is not Keplerian; the code should not present the median as a physical stellar mass. This is the single most impactful EVE physics error.",
+          "confidence": 0.9
+        },
+        {
+          "system_id": "",
+          "body_id": "",
+          "field": "license",
+          "current": "MPL-2.0 repo, no CCP/Fenris notice in the SDE-derived table",
+          "proposed": "retain CCP/Fenris proprietary notice, restrict to non-commercial EVE-tool use, and do not purport to license SDE data under MPL-2.0",
+          "unit": "",
+          "status": "conflict",
+          "evidence_level": "official",
+          "source_url": "https://developers.eveonline.com/license-agreement",
+          "source_locator": "Developer License Agreement sections 1.13 (Purpose), 2.1 (grant to use/display/distribute Game Data within an Application), 4 (non-commercial), 7.1 (proprietary notice)",
+          "reasoning": "The SDE is licensed under the CCP Developer License Agreement, not an open licence: the grant is limited, non-transferable, non-commercial, and only for an Application that enhances EVE players' enjoyment; Section 7.1 requires the CCP notice. The project is MPL-2.0 and has no CCP/Fenris attribution in fictionEve.ts or the README, so redistributing the SDE tables as MPL-covered source is a licensing conflict. Add a NOTICE and comply, or load the SDE at runtime under the user's own acceptance.",
+          "confidence": 0.9
+        }
+      ],
+      "missing": [],
+      "conflicts": [
+        {
+          "system_id": "eve-derived-mass",
+          "issue": "median Kepler masses are 0.013-0.604 solar masses for K/F/G stars, all physically implausible"
+        },
+        {
+          "system_id": "eve-license",
+          "issue": "CCP SDE Developer License is non-commercial/non-transferable and requires a proprietary notice; repo is MPL-2.0 with no notice"
+        }
+      ],
+      "inaccessible": [],
+      "coverage": "Verified all eight requested systems against SDE release 20261211T110725Z and ESI: star ids, spectral classes, radii, planet/moon counts (41/13/46/15/41/60/57/51 bodies) and named-planet parents all match. Derived star masses do not: every system's median is far below the mass implied by its spectral class because EVE's SDE orbits are not Keplerian. Licensing is the main blocker: SDE is under the CCP Developer License Agreement, not MPL-2.0, and the repo carries no CCP/Fenris notice."
+    }
+  ]
+}

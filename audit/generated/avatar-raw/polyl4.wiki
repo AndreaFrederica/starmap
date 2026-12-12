@@ -1,0 +1,33 @@
+{{Era|Avagame|Locations}}
+:''Note: Information here comes from data/datamining in the non-canon [[James Cameron's Avatar: The Game|Avatar: The Game]], including its French files. It is unclear if this information is canon to the Avatar universe.''
+----
+{{Infobox planet
+|title=Poly-L4
+|image=
+|name=
+|galaxy=[[wikipedia:Milky_Way|Milky Way]]
+|star=[[Alpha Centauri A]]
+|moon=None
+|diameter=337 [[wikipedia:kilometre|km]]
+|mass=
+|gravity=
+|atmosphere=None
+|species=
+|residents=
+|first=
+|last=
+}}
+'''Poly-L4''' is a planetoid, meaning it is neither a planet or a moon.
+
+It is a [https://en.wikipedia.org/wiki/Co-orbital_configuration co-orbital] asteroid that orbits the [https://en.wikipedia.org/wiki/Gas_giant gas giant] [[Polyphemus]], which in turn orbits [[Alpha Centauri A]]. This planetoid orbits in the L<small>4</small> [https://en.wikipedia.org/wiki/Lagrangian_point Lagrangian point] of Polyphemus, while its larger sister planetoid, [[Poly-L5]], orbits in the L<small>5</small> Lagrangian point of the planet.
+
+== Sources ==
+* [[James Cameron's Avatar: The Game]] - In game [[Pandorapedia]] (including French "Planetary Bodies" article from Pandorapedia)
+
+{{PlanetsMoons}}
+
+<!--Interwiki links-->
+[[pl:Poly-L4]]
+
+<!--Categories-->
+[[Category:Planetoids]]

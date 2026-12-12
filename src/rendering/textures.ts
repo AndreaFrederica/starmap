@@ -615,7 +615,19 @@ export function getAccretionDiskTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export type StarVisualKind = 'supergiant_red' | 'blue_hot' | 'red_dwarf' | 'white_dwarf' | 'main_seq';
+export type StarVisualKind =
+  | 'supergiant_red'
+  | 'supergiant_yellow'
+  | 'supergiant_blue'
+  | 'giant_red'
+  | 'giant_yellow'
+  | 'blue_hot'
+  | 'white_hot'
+  | 'orange_dwarf'
+  | 'red_dwarf'
+  | 'white_dwarf'
+  | 'neutron_star'
+  | 'main_seq';
 
 /**
  * Distinct procedural convective plasma texture by MK Stellar Classification
@@ -633,7 +645,21 @@ export function getStarSurfaceTexture(kind: StarVisualKind, baseHex: string): TH
   const img = ctx.createImageData(w, h);
   const col = new THREE.Color(baseHex || '#ffe4b5');
 
-  const seed = kind === 'supergiant_red' ? 301 : kind === 'red_dwarf' ? 409 : kind === 'blue_hot' ? 521 : 613;
+  const seeds: Record<StarVisualKind, number> = {
+    supergiant_red: 301,
+    supergiant_yellow: 307,
+    supergiant_blue: 311,
+    giant_red: 313,
+    giant_yellow: 317,
+    blue_hot: 521,
+    white_hot: 523,
+    orange_dwarf: 401,
+    red_dwarf: 409,
+    white_dwarf: 607,
+    neutron_star: 617,
+    main_seq: 613,
+  };
+  const seed = seeds[kind];
 
   for (let y = 0; y < h; y++) {
     const v = y / h;
@@ -643,12 +669,25 @@ export function getStarSurfaceTexture(kind: StarVisualKind, baseHex: string): TH
       let g: number;
       let b: number;
 
-      if (kind === 'supergiant_red') {
-        const cells = fbm(u * 5.5, v * 2.8, seed, 5);
+      if (kind === 'supergiant_red' || kind === 'giant_red') {
+        const cells = fbm(u * (kind === 'giant_red' ? 8 : 5.5), v * 2.8, seed, 5);
         const hot = Math.pow(cells, 1.35);
-        r = Math.min(255, Math.round((0.55 + hot * 0.65) * 255));
-        g = Math.min(255, Math.round((0.12 + hot * 0.52) * 255));
-        b = Math.min(255, Math.round((0.02 + Math.pow(hot, 2.2) * 0.25) * 255));
+        const coolerGiant = kind === 'giant_red';
+        r = Math.min(255, Math.round((coolerGiant ? 0.38 : 0.55) * 255 + hot * 145));
+        g = Math.min(255, Math.round((coolerGiant ? 0.08 : 0.12) * 255 + hot * 110));
+        b = Math.min(255, Math.round(8 + Math.pow(hot, 2.2) * 64));
+      } else if (kind === 'supergiant_yellow' || kind === 'giant_yellow') {
+        const cells = fbm(u * (kind === 'giant_yellow' ? 10 : 6), v * 3, seed, 5);
+        const hot = 0.72 + cells * 0.42;
+        r = Math.min(255, Math.round(255 * hot));
+        g = Math.min(255, Math.round(206 * hot));
+        b = Math.min(255, Math.round(102 * hot));
+      } else if (kind === 'supergiant_blue') {
+        const cells = fbm(u * 9, v * 4.5, seed, 5);
+        const hot = 0.78 + cells * 0.33;
+        r = Math.min(255, Math.round(120 * hot));
+        g = Math.min(255, Math.round(174 * hot));
+        b = Math.min(255, Math.round(255 * hot));
       } else if (kind === 'red_dwarf') {
         const gran = fbm(u * 14, v * 7, seed, 4);
         const spot = fbm(u * 6 + 2, v * 3 + 1, seed + 37, 3);
@@ -658,17 +697,32 @@ export function getStarSurfaceTexture(kind: StarVisualKind, baseHex: string): TH
         r = Math.min(255, Math.round(Math.min(1, col.r * lum * 1.15) * 255));
         g = Math.min(255, Math.round(Math.min(1, col.g * lum * 0.95 + flare * 0.5) * 255));
         b = Math.min(255, Math.round(Math.min(1, col.b * lum * 0.8 + flare * 0.4) * 255));
-      } else if (kind === 'blue_hot') {
+      } else if (kind === 'blue_hot' || kind === 'white_hot') {
         const turb = fbm(u * 12, v * 6, seed, 4);
         const lum = 0.78 + turb * 0.32;
-        r = Math.min(255, Math.round(Math.min(1, 0.72 * lum + turb * 0.25) * 255));
-        g = Math.min(255, Math.round(Math.min(1, 0.86 * lum + turb * 0.14) * 255));
-        b = 255;
+        const white = kind === 'white_hot';
+        r = Math.min(255, Math.round(Math.min(1, (white ? 0.94 : 0.72) * lum + turb * 0.16) * 255));
+        g = Math.min(255, Math.round(Math.min(1, (white ? 0.97 : 0.86) * lum + turb * 0.1) * 255));
+        b = white ? Math.round(255 * lum) : 255;
+      } else if (kind === 'orange_dwarf') {
+        const gran = fbm(u * 15, v * 7, seed, 5);
+        const spots = fbm(u * 7 + 1, v * 4, seed + 19, 3);
+        const darkSpot = spots < 0.24 ? 0.48 : 1;
+        const lum = (0.66 + gran * 0.42) * darkSpot;
+        r = Math.min(255, Math.round(Math.min(1, col.r * lum) * 255));
+        g = Math.min(255, Math.round(Math.min(1, col.g * lum * 0.9) * 255));
+        b = Math.min(255, Math.round(Math.min(1, col.b * lum * 0.72) * 255));
       } else if (kind === 'white_dwarf') {
         const micro = fbm(u * 18, v * 9, seed, 3);
         const lum = 0.9 + micro * 0.12;
         r = Math.min(255, Math.round(235 * lum));
         g = Math.min(255, Math.round(245 * lum));
+        b = 255;
+      } else if (kind === 'neutron_star') {
+        const field = fbm(u * 22, v * 12, seed, 4);
+        const pole = Math.pow(Math.abs(Math.sin(v * Math.PI * 3)), 8);
+        r = Math.min(255, Math.round(110 + field * 90 + pole * 55));
+        g = Math.min(255, Math.round(185 + field * 55 + pole * 40));
         b = 255;
       } else {
         const gran = fbm(u * 18, v * 9, seed, 5);

@@ -1,0 +1,154 @@
+{{Era|Ava|Ava2|Ava3|Avagame|Avagamef|Locations}}
+{{Infobox planet
+|image     = Polyphemus render.png
+|3dredcyan =00.19.14 Avatar shack redcyan.png
+|3dcrosseye=00.19.14 Avatar shack cross.png
+|galaxy    = [[wikipedia:Milky Way|Milky Way]]
+|star      = [[Alpha Centauri A]]
+|moon      = 
+*[[Pandora]]
+*[[Cassandra]]
+*[[Hades]]
+*[[Dante]]
+*[[Chaos]]
+*9  other unnamed moons
+|rotational_period=10.1 - 10.6 hours <small>(depends on the cloud [[wikipedia:Latitude|latitudes]])</small>
+|diameter  = 123,900 km
+|mass      =
+|gravity   =
+|atmosphere=
+*[[Wikipedia:Hydrogen|Hydrogen]] <small>(>72%)</small>
+*[[Wikipedia:Helium|Helium]]<ref name=guide14/> <small>(>24%)</small>
+*4% <small>([[Wikipedia:Methane|Methane]], [[Wikipedia:Ammonia|Ammonia]], [[Wikipedia:Hydrogen sulfide|Hydrogen sulfide]], and [[Wikipedia:Water vapor|Water vapor]])
+|species   =
+|residents =
+|first     = ''[[James Cameron's Avatar: The Game]]''
+}}
+'''Polyphemus'''<ref>Alpha Centauri Ae</ref> {{Navi|Naranawm|en1=great eye}}<ref>http://naviteri.org/2016/06/mrrvola-lifyavi-amip-forty-new-expressions/</ref> is the second of the three [[wikipedia:Gas giant|gas giants]] and the fourth planet<ref>MikkoWilson.Com - [http://tos.mikkowilson.com/2011/index.php?showimage=IMG_3262.JPG&screenwidth=1280 Avatar: The Exhibition photogallery]</ref> orbiting the star [[Alpha Centauri A]] ('''<small>ACA</small>''' <small>by the [[human]]s; '''''Tsawke''''' by the [[Na'vi]]</small>) in the Alpha Centauri System. Slightly smaller and denser than [[wikipedia:Jupiter|Jupiter]], Polyphemus has no [[Wikipedia:Ring system|rings]] and has fourteen moons, the most notable being [[Pandora]].
+
+Polyphemus exerts strong gravitational and magnetic influence on Pandora which contributes to the dramatic geological and morphological elements on Pandora’s surface, called [[Flux Concentration|flux concentrations]]. Features like the [[Hallelujah Mountains]] or [[Stone Arches|stone arches]] would not exist if not for these competing forces at play.<ref>https://www.avatar.com/pandorapedia/polyphemus</ref>
+
+Polyphemus is similar to [[Wikipedia:Saturn|Saturn]], but without its rings. But unlike that planet, which is located in the outer reaches of the [[Wikipedia:Solar System|Solar System]], Polyphemus orbits Alpha Centauri A at a distance comparable to [[Earth|Earth's]] orbit around the Sun. Because Polyphemus formed in a higher-temperature environment than Saturn, it is composed of a much larger proportion of helium and other heavier elements and has a greater mass for its size. It also has a proportionally larger liquid metallic hydrogen [[Wikipedia:Planetary core|core]], an iron central body, and produces a far stronger and more extended planetary [[Wikipedia:Magnetic field|magnetic field]].
+
+Originally, the planet was named "[[Wikipedia:Crius|Crius]]", after a [[Wikipedia:Titans|Titan]] in Greek mythology, however the name was later changed to its current one.
+
+==History==
+Humanity discovered the gas giant somewhere between [[Timeline|2030]] and 2057,<ref>Pandora was discovered in 'the late 21st century' ie 2050 at the earliest, and Polyphemus two decades beforehand (in 2030 at the earliest), according to [[Avatar: The Game]]'s Pandorapedia. The first landings on Pandora were in 2084, so allowing time for travel it was discovered in 2077 at the latest, providing us with a latest-possible discovery for Polyphemus in 2057.</ref> using a ground-based telescope named [[COSTIN]].
+
+The [[Interstellar Vehicle|ISV]] ''Ray Bradbury'' first discovered [[Alpha Centauri A|ACA]] after ACB. After discovering the two rocky planets, [[Odyssey]] and [[Ulysses]], they discovered the first gas giant [[Coeus]], and then Crius came next. The crew immediately noticed the massive eye-shaped storm, far larger than Jupiter's [[Wikipedia:Great Red Spot|Great Red Spot]]. They renamed Crius to [[Wikipedia:Polyphemus|Polyphemus]], after the Cyclops from Homer's epic "''[[Wikipedia:Odyssey|The Odyssey]]''", and the new name was adopted after the crew returned to Earth eight years later.
+
+==Physical Description==
+[[File:Exoplanet Comparison Polyphemus.png|thumb|Polyphemus compared with Jupiter|250px]]
+
+Visually, Polyphemus resembles a slightly smaller, blue and purple version of Jupiter, with less prominent bands and a larger vortex storm.<ref name=guide14/> This large, eye-shaped storm is the source of the planet's name, being that "Polyphemus" is the gigantic, cyclops son of [[Wikipedia:Poseidon|Poseidon]] and [[Wikipedia:Thoosa|Thoosa]] in [[Wikipedia:Greek mythology|Greek mythology]], appearing in Homer's epic "''The Odyssey''". Unlike other gas giants, Polyphemus has no visible rings and to date, no trace of a ring system has been found.
+
+At 74,000 miles in diameter, Polyphemus is slightly smaller than Saturn and considerably more massive. Its magnetic field, and thus its core, rotates in 9.7 hours. The visible surface features rotate more slowly, ranging from 10.1 to 10.6 hours, depending on latitude. Polyphemus has more prominent banding than Saturn, although not as spectacular as Jupiter. Still, Polyphemus has a vortex storm far exceeding Jupiter's "Great Red Spot" in size and turbulence. It also has an unusual internal structure and complex magnetic interactions with its inner [[Wikipedia:Natural satellite|satellites]].
+
+Polyphemus appears to be a typical gas giant with a typical composition. Like most planets, it started condensing from the primordial stellar nebula. Alpha Centauri A's system happened to be very rich in the heavier elements, such and helium<ref name=guide14/> and particularly iron. Also, having formed closer to its sun, it has far less hydrogen because the higher temperature increased the speed of the lightest gas atoms preferentially, allowing them to escape the star's vicinity. The [[Wikipedia:Stellar wind|stellar wind]] also contributed to removing the lighter elements, blowing them farther outward. [[Wikipedia:Aurora|Auroral]] activity is near-continuous and intense enough to be visible in daylight. When magnetic [[Wikipedia:Flux tube|flux tubes]] form and link to various satellites, they too display brilliant auroral bands in the moons' polar regions where the tubes' flux joins the global ones.
+
+As with all gas giants (especially gas giants close to the parent star, as with Polyphemus), this planet is surrounded by a lethal halo of charged particles (the [[Wikipedia:Van Allen radiation belt|radiation belts]] around Polyphemus are more energetic than the belts surrounding Jupiter); the innermost moonlets of Polyphemus have reported radiation in excess of 4,500 [[Wikipedia:Roentgen equivalent man|rem]] per day ([[Wikipedia:Io (moon)|Io]] receives 3,200 rem per day), which is aggravated due to the higher [[Wikipedia:Metallicity|metallicity]] in the planets' internal composition. Pandora resides just outside the main radiation belts of Polyphemus, except for a week, when rotating along the night side of Polyphemus. At that time, the planet is shrouded at night in a shimmering aurora and receives a scourge of radiation. 
+
+Pandoran life has evolved to not be affected by strong [[Wikipedia:Ionizing radiation|ionizing radiation]], but humans on Pandora routinely take [[Wikipedia:Iodine|iodine]] supplements and seek protection during radiation storms; even then, incidences of radiation-related sicknesses absorb a significant part of medical treatments for personnel stationed on Pandora.
+
+[[File:Pandoran Eclipse.jpg|thumb|250px|Polyphemus blocking out Alpha Centauri A in ''The Way of Water'', causing an eclipse]]
+
+Polyphemus can be seen in the sky on Pandora, and is known to cause frequent eclipses. Depending on where the moons are in their orbits, Pandora may also have two or even three moons in its sky at once. Depending on ACA's position, Pandora and the other large moons cast dark shadows on Polyphemus, like beauty marks.
+
+==Atmosphere==
+Because it formed in a higher-temperature environment, Polyphemus has less hydrogen and more helium in its atmosphere than most gas giants: seventy-two percent hydrogen and twenty-four percent helium, compared to Saturn's ninety-one percent and six percent. Since helium is about twice as dense as hydrogen, Polyphemus is much more massive than Saturn and thus has increased [[Wikipedia:Gravitational compression|gravitational compression]] sufficient to produce a liquid metallic hydrogen center twice as large. The remaining four percent of the atmosphere is mainly composed of the gasses methane, ammonia, hydrogen sulfide, and water vapor.
+
+There are minor amounts of compounds that are chemically reactive and therefore require a continual renewal mechanism. These compounds include acetylene, carbon monoxide, ethane, germane, methyl acetylene, phosphine, and propane. They are produced by high-temperature chemical reactions deep in the planet's interior, upper atmosphere energetic reactions from stellar ultraviolet photons, high-energy particles from the radiation belts, and atmospheric lightning discharges.
+
+This chemical "stew" is stirred by [[Wikipedia:Convection|convection]] currents and shearing-force winds produced by the planet's rapid rotation. The result is a brilliant display of an ever-changing pattern of colored cloud belts and rotating storms.<ref name=guide14/> 
+
+==Internal Structure==
+Beneath the liquid droplet clouds that make up its visible "surface", Polyphemus' atmosphere gradually thickens as its temperature and pressure build up from [[Wikipedia:Gravitational compression|gravitational compression]]. When the pressure reaches about two [[Wikipedia:Bar (unit)|megabars]] (approximately 29,000,000 [[Wikipedia:Pound per square inch|pounds per square inch]], which is almost two million times Earth's sea level atmospheric pressure) and the temperature reaches about 6,000 [[Wikipedia:Kelvin|K]] (10,340 °F, slightly hotter than the surface of the Sun), hydrogen undergoes a phase change to its metallic form. The size of the liquid metal portion is about three-quarters of the planet's total diameter. This feature is common to all but the smallest gas giants.
+
+Continuing downward, there is a central core of molten iron, surrounded by a thin "jacket" of lighter, rockier material. Large amounts of iron are not commonly found in gas giants as they have mainly rocky cores.
+
+Polyphemus has an intense internal heat source that results from the gravitational energy released during the contracting of the gases from which it is formed. Additionally, as hydrogen and helium were compressed, they changed from gases to liquids. This released their [[Wikipedia:Latent heat|latent heat]] (also called the "heat of vaporization", which is the amount of energy it takes to evaporate a liquid into a gas). Finally, some of the helium that dissolved in the metallic hydrogen core condensed out & moved downwards, converting its gravitational potential energy into heat via friction processes.<ref>[[Avatar: The Game]] - Ingame Pandorapedia</ref>
+
+==Magnetic Environment==
+Polyphemus' rotation and its internal heat sources produce circulating convection flows in its liquid center. These flows carry entrained electric currents that generate an extremely powerful magnetic field. The liquid iron core at the center of the liquid metallic hydrogen exerts a synergistic effect and intensifies the magnetic field far beyond those produced by conventional gas giants. This magnetic field rotates with the planet. It serves to trap charged particles (electrons, protons, and ionized atoms and molecules) into various radiation belts that encircle the planet.
+
+The merging of the fields of Pandora and Polyphemus is particularly interesting. The localized magnetic fields of Pandora's [[unobtanium]] deposits produce magnetic "hot spots" that can funnel some of Polyphemus' trapped radiation (or radiation emitted from Alpha Centauri A during [[Wikipedia:Solar flare|flares]]) to the moon's surface, and the consequences for anyone caught in the area are highly unpleasant. At certain times, a particular configuration of the two fields can cause a magnetic flux tube to form, linking the polar areas of the planet and satellite with an electrical current flow of millions of amperes. This causes a dramatic increase in electrical activity on both bodies, which results in massive lightning storms and other electromagnetic phenomena. The magnetism also contributes to the [[Hallelujah Mountains]] floating, as well as the [[Flux Devil]].
+
+==Satellite System==
+[[File:Expo 3261.jpg|thumb|250px|The moons of Polyphemus.]]
+Polyphemus is said to have fourteen moons. Since Polyphemus' orbit lies in ACA's [[Wikipedia:habitable zone|habitable zone]], its celestial bodies have liquid surface water and potentially support life. Several of Polyphemus's moons are larger than 6,437km and feature oceans and clouds. Some of the larger moons that have bodies of water, have thin atmospheres, mostly of N and CO₂, indicating no life.<ref name=guide14/> 
+
+[[Dante]] is the innermost moon, followed by [[Hades]]. 
+The fifth, [[Pandora]], and sixth moons feature nitrogen-oxygen atmospheres, produced by carbon-cycle lifeforms.<ref name=guide14>''[[James Cameron's Avatar: An Activist Survival Guide]]'', pg. 14-15</ref>
+[[Cassandra]] is one of the moons, and [[Chaos]] orbits beyond Cassandra.
+The two outer moons are known to orbit in a different direction from all the others.<ref name=guide14/> 
+
+There is a large and a small planetoid at the gas giant's L<small>4</small> and L<small>5</small> [[wikipedia:Lagrangian point|Lagrangian points]] respectively, located 60 degrees ahead and behind.<ref name=guide14/>  These [[Wikipedia:Co-orbital configuration|co-orbital]] asteroids are called [[Poly-L4]] and [[Poly-L5]].
+
+==Real Life==
+There is an actual [[Wikipedia:Exoplanet|exoplanet]] candidate discovered in [[Timeline of Real-World Events|2021]] and possibly spotted again in 2025 where Polyphemus would be around Alpha Centauri A, named [[Wikipedia:Alpha Centauri Ab|Alpha Centauri Ab]] (also known as "Rigil Kentaurus B" or originally named "Candidate 1")<ref>[[Wikipedia:Alpha Centauri Ab|"Alpha Centauri Ab" on Wikipedia]] - The planet is still unconfirmed, and further studies are needed to confirm or refute its existence. However, if it does exist, it is surprisingly similar to Polyphemus in terms of its attributes.</ref> This planet is about the mass of Saturn, which makes it about the same size as Polyphemus is said to be (roughly Saturn-sized). It is also in the habitable zone and could host habitable moons or trojan planets.
+
+==Trivia==
+*In the files of ''[[Avatar: Reckoning]]'', it is mentioned about 1 in 200 [[Resources Development Administration|RDA]] employees feel extremely uneasy and sick when viewing Polyphemus due to its intense size, inducing feelings of megalophobia, as if one planet is about to be dropped on another.
+*There seems to be an error in ''[[James Cameron's Avatar: An Activist Survival Guide|An Activist Survival Guide]]'' claiming Polyphemus was originally named "[[Wikipedia:Coeus|Coeus]]". However, there was a [[Pandorapedia]] entry in the French version of ''[[Avatar: The Game]]'' which goes into far more detail, mentioning [[Coeus]] and Crius are two separate gas giants, and that it was actually Crius which was re-named Polyphemus. The author of the ''Survival Guide'' seems to have made an error while simplifying information. Although neither source is considered canon, this article assumes that ''The Game'' is correct until further notice.
+
+==Gallery==
+===Artwork===
+<gallery>
+File:AvatarExpo 2011 ACA.jpg|Diagram in exhibit
+File:SethPoster.png
+File:Pandora in front of Polyphemus.jpg
+File:17.1 SkyStudyDay3(1).jpg
+File:460385 10151014366944804 2140639442 o.jpg
+File:Polyphemus Study.jpg
+File:NightPandora.jpg
+File:Polyphemus Render.webp|A render of the planet Polyphemus, assumed to be artwork.
+</gallery>
+
+===Films===
+<gallery>
+File:Polyphemus.jpg|Seen in ''Avatar''
+File:View on Moons.png|Seen in ''Avatar''
+File:Toruk makto 3.jpg|Seen in ''Avatar''
+File:Polyphemus from Pandora.png|Seen in ''Avatar'': Polyphemus can be seen in the sky with two more moons visible.
+File:Polyphemus and Pandora.png|Seen in ''The Way of Water'' - The [[Resources Development Administration|RDA]] returns to Pandora; Polyphemus can be seen in the background.
+File:Wounded Neytiri - Fire and Ash.jpg|Seen in ''Fire and Ash''
+</gallery>
+
+===Video Games===
+<gallery>
+File:Polyphemus And Moons.png|Polyphemus with moons from ''The Game''
+File:Polyphemus view.png|Seen in ''Frontiers of Pandora''
+File:Windray1.png|A [[windray]] in ''Frontiers of Pandora''
+File:FOP Banshee Polyphemus.jpg|Seen in ''Frontiers of Pandora''
+</gallery>
+
+==Source==
+*''[[James Cameron's Avatar: An Activist Survival Guide]]'' - Page 15
+*''[[James Cameron's Avatar: The Game]]'' (including French "Planetary Bodies" article from Pandorapedia)
+
+==References==
+<references />
+
+{{PlanetsMoons}}
+
+<!--Interwiki links-->
+[[de:Polyphemus]]
+[[es:Polifemo]]
+[[fr:Polyphème]]
+[[nl:Polyphemus]]
+[[pl:Polifem]]
+[[ru:Полифем]]
+
+<!--Categories-->
+[[Category:Avatar]]
+[[Category:Planets]]
+[[Category:Avatar: The Game]]
+[[Category:Locations]]
+[[Category:Avatar: The Way of Water]]
+[[Category:Avatar: Fire and Ash]]
+[[Category:The World of Avatar: A Visual Exploration]]
+[[Category:Welcome to Pandora]]
+[[Category:Avatar: The Way of Water: The Visual Dictionary]]
+[[Category:Avatar: The High Ground]]
+[[Category:Avatar: Fire and Ash: The Visual Dictionary]]
+[[Category:Avatar: The Ultimate Pop-Up Book]]

@@ -32,7 +32,7 @@
           <q-item-section>
             <q-item-label>{{ body.zh }}</q-item-label>
             <q-item-label caption v-if="body.fiction">{{ body.fiction.work }} · {{ body.fiction.kind === 'system' ? '恒星系' : '星球' }}</q-item-label>
-            <q-item-label caption v-else>{{ body.messier?.type ?? categoryLabel(body.category) }}<template v-if="body.con"> · {{ body.con }}</template></q-item-label>
+            <q-item-label caption v-else>{{ body.messier?.type ?? categoryLabel(body.category) }}<template v-if="body.kind"> · {{ kindLabel(body.kind) }}</template><template v-if="body.con"> · {{ body.con }}</template></q-item-label>
             <q-item-label v-for="entry in referencesFor(body)" :key="entry.id" caption>{{ entry.zh }} · {{ entry.work }}</q-item-label>
           </q-item-section>
           <q-item-section side>{{ formatDistanceLy(body.distLy) }}</q-item-section>
@@ -54,7 +54,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { BodyCatalog } from '@/data/bodyCatalog';
-import type { BodyCategory, CelestialBody } from '@/types/astronomy';
+import type { BodyCategory, BodyKind, CelestialBody } from '@/types/astronomy';
 import { formatDistanceLy } from '@/physics/format';
 import { catalogContribution } from '@/data/catalogContribution';
 
@@ -65,6 +65,12 @@ const props = defineProps<{
   categoryLabel: (category: BodyCategory) => string;
 }>();
 const emit = defineEmits<{ select: [body: CelestialBody] }>();
+
+const KIND_LABELS: Record<BodyKind, string> = {
+  star: '恒星', gas_giant: '气态巨行星', planet: '行星', dwarf_planet: '矮行星',
+  moon: '卫星', asteroid: '小行星', ring: '环带', station: '空间站', object: '特殊天体',
+};
+function kindLabel(kind: BodyKind) { return KIND_LABELS[kind]; }
 
 const collections = [
   { label: '精选天体', value: 'featured' },

@@ -1,0 +1,57 @@
+{
+  "work": "明日方舟：终末地",
+  "additions": [
+    {
+      "system_id": "talos-system-endfield",
+      "suggested_id": "talos-unnamed-moon-1-endfield",
+      "name": "Talos Unnamed Moon 1",
+      "zh": "塔罗斯未命名卫星 1",
+      "type": "moon",
+      "parent_id": "talos-giant-endfield",
+      "radius_km": 640,
+      "a_au": 0.0014,
+      "e": 0.0005,
+      "i_deg": 0.2,
+      "period_days": 0.61927,
+      "basis": "estimate",
+      "source_url": "https://endfield.wiki.gg/wiki/Talos-II",
+      "source_locator": "§Overview 引 Nexus Files「Talos-II」：'there are an undisclosed number of natural satellites besides Talos-II orbiting around the gas giant, but only the latter is habitable'；导言：'Talos-II is in fact the second moon of the gas giant Talos'；另核 endfield.wiki.gg/wiki/Talos-I 返回 404（无该条目）",
+      "note": "存在性有据：游戏内《Nexus Files: Talos-II》称除塔卫二外“还有数目未公开的天然卫星”绕塔罗斯运行，但未给数量、名称、半径或轨道。本颗是“塔卫二为第二颗卫星”所隐含的内侧那一颗——不补这一颗，塔卫二就不可能是第二颗——因此它是唯一允许位于塔卫二轨道以内的成员；官方从未给它的名字（endfield.wiki.gg 的 Talos-I 页面不存在，返回 404），故按星图对未命名卫星的约定以 Unnamed Moon 1 作占位名，ID 用 <母体>-unnamed-moon-<n> 加作品后缀 -endfield，与既有 talos-ii-endfield / talos-giant-endfield 的命名一致。半径 640 km 取比土卫三（531 km）、土卫四（561 km）略大的岩质卫星量级（无大气，与“只有塔卫二宜居”相符）。a=0.0014 AU=209,437 km=2.996 R_Talos：母体按目录既有的木星替身（R=69,911 km、ρ≈1326 kg/m³、GM=126,687,176 km³/s²），对 ρ=3344 的卫星流体洛希极限约 1.79 R；若塔罗斯自转与木星同量级（≈9.9 h），同步轨道半径约 2.3 R，本颗在两者之外，不落入潮汐剥离区或内落区。0.45 Hill=0.0230 AU，远在上限之内。0.619270 天由上述 GM 开普勒求解（与目录 Talos-II 的 0.002 AU/1.05738 d 互为复核：同一 GM 下两轨道的周期比恰为 1.707）。e=0.0005、i=0.2° 表示赤道面附近的近圆顺行轨道（真实倾角未公布，目录对 Talos-II 取 i=0）。本组 3 条取代 anime-legacy.json 的汇总占位 talos-unnamed-moons，不是对塔罗斯卫星总数的断言。"
+    },
+    {
+      "system_id": "talos-system-endfield",
+      "suggested_id": "talos-unnamed-moon-2-endfield",
+      "name": "Talos Unnamed Moon 2",
+      "zh": "塔罗斯未命名卫星 2",
+      "type": "moon",
+      "parent_id": "talos-giant-endfield",
+      "radius_km": 410,
+      "a_au": 0.0032,
+      "e": 0.003,
+      "i_deg": 0.4,
+      "period_days": 2.139996,
+      "basis": "estimate",
+      "source_url": "https://endfield.wiki.gg/wiki/Talos-II",
+      "source_locator": "§Overview 引 Nexus Files「Talos-II」：'there are an undisclosed number of natural satellites besides Talos-II orbiting around the gas giant, but only the latter is habitable'；信息框 |type = Moon；全页无任何单颗卫星的数量、半径或轨道",
+      "note": "与 1 号同为占位：资料只有“数目未公开的天然卫星”一句，无任何单颗参数，故半径与轨道全部为 estimate。本颗位于塔卫二的星图占位轨道（0.002 AU）之外、1 号之外，代表紧邻宜居卫星外侧的一颗小卫星。半径 410 km（介于土卫二 252 km 与土卫三 531 km 之间）、a=0.0032 AU=478,713 km=6.85 R_Talos、e=0.003、i=0.4° 均为估计；i 沿用目录对 Talos-II 的赤道面近似（0–1° 量级），不表示真实轨道面。2.139996 天由母体 GM 126,687,176 km³/s² 开普勒求解：与 1 号的周期比 3.46、与 3 号的周期比 2.38，均避开 2:1 与 3:2 这类一阶共振（真实卫星系常锁在低阶共振里，但本作品没有任何可用以支持特定锁定的资料，故只作“不落在强共振上”的保守排布）。0.0032 AU 远小于 0.45 Hill=0.0230 AU，且远离 1.79 R 的流体洛希极限。"
+    },
+    {
+      "system_id": "talos-system-endfield",
+      "suggested_id": "talos-unnamed-moon-3-endfield",
+      "name": "Talos Unnamed Moon 3",
+      "zh": "塔罗斯未命名卫星 3",
+      "type": "moon",
+      "parent_id": "talos-giant-endfield",
+      "radius_km": 1850,
+      "a_au": 0.0057,
+      "e": 0.012,
+      "i_deg": 1.1,
+      "period_days": 5.087451,
+      "basis": "estimate",
+      "source_url": "https://endfield.wiki.gg/wiki/Talos-II",
+      "source_locator": "§Overview 引 Nexus Files「Talos-II」：'there are an undisclosed number of natural satellites besides Talos-II orbiting around the gas giant, but only the latter is habitable'；同页“the alien sun and the massive gas giant that looms in the skies”仅确认母体为气态巨行星，未给卫星数据",
+      "note": "第三颗代表，放在已建模卫星的最外侧：a=0.0057 AU=852,708 km=12.2 R_Talos，仍在 0.45 Hill=0.0230 AU 以内，也远在 1.79 R 流体洛希极限与约 2.3 R 同步轨道之外。半径 1,850 km 是三者中最大的（仍明显小于塔卫二 6,371 km），取冰-岩混合大卫星的量级（与伽利略卫星中 Europa/Ganymede 的尺寸区间相当）；e=0.012、i=1.1° 略高于内侧两颗，只是示意其为较早的独立天体，并非资料结论。周期 5.087451 天由母体 GM 开普勒求解，与 2 号的周期比 2.38，不与塔卫二（1.057 天）或 1 号构成低阶共振。强调：塔罗斯的卫星数目官方明确不公开，本组 3 颗（连同塔卫二共 4 颗已建模）只是“有卫星但无名录”的可视化代表，不能据此推断总共只有 3 颗未命名卫星，也不应把编号当成设定内的正式序号。"
+    }
+  ],
+  "resolutions": []
+}
