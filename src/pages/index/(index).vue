@@ -317,100 +317,25 @@
               <q-slider v-model="nbodyBurnPhaseDeg" :min="0" :max="360" :step="2" color="grey-7" dense />
             </div>
 
-            <!-- Multi-Node Selector Bar -->
-            <div class="node-list-bar">
-              <button
-                v-for="(node, idx) in orderedManeuverNodes"
-                :key="node.id"
-                class="node-pill"
-                :class="{ active: node.id === activeManeuverNodeId }"
-                @click="activeManeuverNodeId = node.id"
-              >
-                #{{ idx + 1 }} {{ node.label }}
-              </button>
-              <button class="node-add-btn" @click="addManeuverNodeAtDays()">+ 添加节点</button>
-            </div>
-
-            <!-- Active Maneuver Node 3-Axis KSP Handles -->
-            <div v-if="activeManeuverNode" class="active-node-editor">
-              <div class="param-title-row">
-                <span>点火时刻 (T+ 天)</span>
-                <strong>T + {{ activeManeuverNode.tDays.toFixed(1) }} 天</strong>
-              </div>
-              <q-slider
-                v-model="activeManeuverNode.tDays"
-                :min="0"
-                :max="nbodyHorizonDays"
-                :step="0.001"
-                color="primary"
-                dense
-              />
-
-              <div class="param-title-row">
-                <span class="handle-lbl pro">顺行 / 逆行 (Prograde)</span>
-                <strong>{{ activeManeuverNode.progradeKmS >= 0 ? '+' : '' }}{{ activeManeuverNode.progradeKmS.toFixed(2) }} km/s</strong>
-              </div>
-              <q-slider v-model="activeManeuverNode.progradeKmS" :min="-6" :max="12" :step="0.05" color="green-7" dense />
-
-              <div class="param-title-row">
-                <span class="handle-lbl norm">法向 / 反法向 (Normal)</span>
-                <strong>{{ activeManeuverNode.normalKmS >= 0 ? '+' : '' }}{{ activeManeuverNode.normalKmS.toFixed(2) }} km/s</strong>
-              </div>
-              <q-slider v-model="activeManeuverNode.normalKmS" :min="-5" :max="5" :step="0.05" color="purple-6" dense />
-
-              <div class="param-title-row">
-                <span class="handle-lbl rad">径向向外 / 向内 (Radial)</span>
-                <strong>{{ activeManeuverNode.radialKmS >= 0 ? '+' : '' }}{{ activeManeuverNode.radialKmS.toFixed(2) }} km/s</strong>
-              </div>
-              <q-slider v-model="activeManeuverNode.radialKmS" :min="-5" :max="5" :step="0.05" color="cyan-7" dense />
-
-              <div class="node-footer-actions">
-                <button class="nbody-preset" @click="zeroActiveNode">本节点归零</button>
-                <button
-                  v-if="maneuverNodes.length > 1"
-                  class="nbody-preset danger"
-                  @click="removeActiveNode"
-                >
-                  删除节点
-                </button>
-              </div>
-            </div>
-
-            <div class="param-title-row q-mt-sm">
-              <span>局部积分误差容差</span>
-              <strong>{{ Number((10 ** nbodyToleranceLog).toPrecision(3)) }} m</strong>
-            </div>
-            <q-slider v-model="nbodyToleranceLog" aria-label="局部积分误差容差" :min="-3" :max="3" :step="0.25" dense />
-            <div class="param-title-row">
-              <span>积分步长上限</span>
-              <strong>{{ formatDurationSec(nbodyMaxStepSec) }}</strong>
-            </div>
-            <q-slider v-model="nbodyStepLog" aria-label="积分步长上限" :min="0" :max="5.8" :step="0.1" dense />
-            <div v-if="nbodyPending" class="param-muted" role="status">正在更新多体轨道…</div>
-            <div v-else-if="nbodyError" class="text-negative" role="alert">{{ nbodyError }}</div>
-
-            <div class="param-title-row q-mt-xs">
-              <span>多体推演时长</span>
-              <div class="horizon-pills">
-                <button
-                  v-for="d in [7, 30, 180, 365, 900]"
-                  :key="d"
-                  class="h-chip"
-                  :class="{ active: nbodyHorizonDays === d }"
-                  @click="nbodyHorizonDays = d"
-                >
-                  {{ d >= 365 ? `${(d / 365).toFixed(0)}年` : `${d}天` }}
-                </button>
-              </div>
-            </div>
-
-            <div class="nbody-quick-row">
-              <button class="nbody-preset" @click="applyNBodyExperiment('lunar')">地月 2 节点</button>
-              <button class="nbody-preset" @click="applyNBodyExperiment('mars')">地火 3 节点</button>
-              <button class="nbody-preset" @click="applyNBodyExperiment('jupiter')">木星 2 节点</button>
-            </div>
+            <ManeuverNodesPanel
+              v-model:active-maneuver-node-id="activeManeuverNodeId"
+              v-model:horizon-days="nbodyHorizonDays"
+              v-model:tolerance-log="nbodyToleranceLog"
+              v-model:step-log="nbodyStepLog"
+              :ordered-maneuver-nodes="orderedManeuverNodes"
+              :active-maneuver-node="activeManeuverNode"
+              :node-count="maneuverNodes.length"
+              :max-step-sec="nbodyMaxStepSec"
+              :pending="nbodyPending"
+              :error="nbodyError"
+              :format-duration-sec="formatDurationSec"
+              @add-node="addManeuverNodeAtDays()"
+              @update-node="Object.assign(activeManeuverNode!, $event)"
+              @zero-node="zeroActiveNode"
+              @remove-node="removeActiveNode"
+              @experiment="applyNBodyExperiment"
+            />
           </div>
-
           <div v-else-if="propulsionMode === 'hohmann'" class="param-panel">
             <div class="param-title-row">
               <span>飞行时间倍率</span>
@@ -463,166 +388,24 @@
 
           </div>
 
-          <div v-if="propulsionMode !== 'nbody_maneuver'" class="param-panel">
-            <!-- Departure Parking Orbit Parameters -->
-            <div class="param-title-row q-mt-sm">
-              <span>出发轨道近心点</span>
-              <strong>{{ formatDistanceLy(departureParkingAltitude / LY_IN_KM) }} · e={{ originOrbitEcc.toFixed(2) }}</strong>
-            </div>
-            <q-slider
-              v-model="departureParkingAltitude"
-              :min="departureParkingScale ? 0.001 : 150"
-              :max="departureParkingScale ? departureParkingScale * 1.4 : 36000"
-              :step="departureParkingScale ? 0.001 : 50"
-              color="cyan-7"
-              dense
-            />
-            <div v-if="!departureParkingScale" class="nbody-quick-row q-mb-xs">
-              <button
-                class="nbody-preset"
-                :class="{ active: originOrbitEcc < 0.05 && originOrbitAltKm <= 400 }"
-                @click="
-                  originOrbitAltKm = 200;
-                  originOrbitEcc = 0;
-                "
-              >
-                LEO 200km 圆轨
-              </button>
-              <button
-                class="nbody-preset"
-                :class="{ active: originOrbitEcc >= 0.55 }"
-                @click="
-                  originOrbitAltKm = 300;
-                  originOrbitEcc = 0.7;
-                "
-              >
-                HEEO 高椭圆 e=0.7
-              </button>
-            </div>
-            <q-slider
-              v-model="originOrbitEcc"
-              :min="0"
-              :max="0.85"
-              :step="0.05"
-              color="cyan-7"
-              dense
-            />
-            <div class="param-title-row q-mt-xs">
-              <span>出发点火位置 (真近点角 ν)</span>
-              <strong>
-                {{
-                  originBurnAnomalyDeg === 0
-                    ? '0° (近心点 Pe)'
-                    : originBurnAnomalyDeg === 180
-                      ? '180° (远心点 Ap)'
-                      : `${originBurnAnomalyDeg}°`
-                }}
-              </strong>
-            </div>
-            <q-slider
-              v-model="originBurnAnomalyDeg"
-              :min="0"
-              :max="360"
-              :step="15"
-              color="cyan-7"
-              dense
-            />
-
-            <!-- Target Capture Orbit Parameters -->
-            <div class="param-title-row q-mt-sm">
-              <span>目标轨道捕获方式</span>
-              <span class="param-muted">
-                {{
-                  targetCaptureMode === 'auto'
-                    ? '自动推荐'
-                    : targetCaptureMode === 'circular'
-                      ? '圆轨停泊'
-                      : targetCaptureMode === 'elliptical'
-                        ? `椭圆 e=${targetOrbitEcc.toFixed(2)}`
-                        : targetCaptureMode === 'aerobrake'
-                          ? '推进制动（旧气动设定）'
-                          : '飞掠不制动'
-                }}
-              </span>
-            </div>
-            <div class="seg-group q-mt-xs">
-              <button
-                class="seg-btn"
-                :class="{ active: targetCaptureMode === 'auto' }"
-                @click="targetCaptureMode = 'auto'"
-              >
-                自动
-              </button>
-              <button
-                class="seg-btn"
-                :class="{ active: targetCaptureMode === 'circular' }"
-                @click="targetCaptureMode = 'circular'"
-              >
-                圆轨
-              </button>
-              <button
-                class="seg-btn"
-                :class="{ active: targetCaptureMode === 'elliptical' }"
-                @click="targetCaptureMode = 'elliptical'"
-              >
-                椭圆
-              </button>
-              <button
-                class="seg-btn"
-                :class="{ active: targetCaptureMode === 'flyby' }"
-                @click="targetCaptureMode = 'flyby'"
-              >
-                飞掠
-              </button>
-            </div>
-
-            <template v-if="targetCaptureMode !== 'flyby' && (targetCaptureMode !== 'auto' || arrivalParkingScale)">
-              <div class="param-title-row q-mt-xs">
-                <span>目标近心点高度</span>
-                <strong>{{ formatDistanceLy(arrivalParkingAltitude / LY_IN_KM) }}</strong>
-              </div>
-              <q-slider
-                v-model="arrivalParkingAltitude"
-                :min="arrivalParkingScale ? 0.001 : 100"
-                :max="arrivalParkingScale ? arrivalParkingScale * 1.4 : 50000"
-                :step="arrivalParkingScale ? 0.001 : 100"
-                color="indigo-6"
-                dense
-              />
-            </template>
-
-            <template v-if="targetCaptureMode === 'elliptical'">
-              <div class="param-title-row q-mt-xs">
-                <span>目标轨道偏心率 (e)</span>
-                <strong>{{ targetOrbitEcc.toFixed(2) }}</strong>
-              </div>
-              <q-slider
-                v-model="targetOrbitEcc"
-                :min="0.05"
-                :max="0.95"
-                :step="0.05"
-                color="indigo-6"
-                dense
-              />
-            </template>
-          </div>
-          <div class="param-panel">
-            <q-expansion-item dense :label="propulsionMode === 'nbody_maneuver' ? '多体出发轨道面' : '出发与到达轨道面'" class="q-mt-sm">
-              <div v-for="(orbit, side) in parkingOrientations" v-show="side === 'departure' || targetCaptureMode !== 'flyby'" :key="side" class="q-mb-sm">
-                <template v-if="side === 'departure' || propulsionMode !== 'nbody_maneuver'">
-                <q-toggle v-model="orbit.manual" dense :label="side === 'departure' ? '指定出发轨道面' : '指定到达轨道面'" />
-                <div v-if="orbit.manual" class="row q-col-gutter-xs q-mt-xs">
-                  <div v-for="(label, index) in parkingAngleLabels" :key="label" class="col-6">
-                    <q-input :model-value="orbit.angles[index]" @update:model-value="value => setParkingAngle(orbit.angles, index, value)"
-                      dense outlined type="number" min="0" :max="index === 0 ? 180 : 360" step="any" :label="label" />
-                  </div>
-                </div>
-                </template>
-              </div>
-              <div class="text-caption">轨道角度以 J2000 黄道面为基准。启用手动轨道面后，真近点角指定该端的点火位置。</div>
-            </q-expansion-item>
-          </div>
-
+          <OrbitInsertionPanel
+            v-if="propulsionMode !== 'nbody_maneuver'"
+            v-model:departure-parking-altitude="departureParkingAltitude"
+            v-model:origin-orbit-ecc="originOrbitEcc"
+            v-model:origin-orbit-alt-km="originOrbitAltKm"
+            v-model:origin-burn-anomaly-deg="originBurnAnomalyDeg"
+            v-model:target-capture-mode="targetCaptureMode"
+            v-model:target-orbit-ecc="targetOrbitEcc"
+            v-model:arrival-parking-altitude="arrivalParkingAltitude"
+            :propulsion-mode="propulsionMode"
+            :departure-parking-scale="departureParkingScale"
+            :arrival-parking-scale="arrivalParkingScale"
+            :parking-orientations="parkingOrientations"
+            :parking-angle-labels="parkingAngleLabels"
+            :set-parking-angle="setParkingAngle"
+            :format-distance-ly="formatDistanceLy"
+            :ly-in-km="LY_IN_KM"
+          />
           <RouteSummaryPanel
             :route="activeRoute"
             :orbit-previews="orbitPreviews"
@@ -851,6 +634,8 @@ import MapCatalogDialogs from '@/components/MapCatalogDialogs.vue';
 import MapSearchBox from '@/components/MapSearchBox.vue';
 import RouteSummaryPanel from '@/components/RouteSummaryPanel.vue';
 import NavigationHud from '@/components/NavigationHud.vue';
+import OrbitInsertionPanel from '@/components/OrbitInsertionPanel.vue';
+import ManeuverNodesPanel from '@/components/ManeuverNodesPanel.vue';
 import MapToolbar from '@/components/MapToolbar.vue';
 import BodyInspectorCard from '@/components/BodyInspectorCard.vue';
 import MapContextMenu from '@/components/MapContextMenu.vue';
@@ -2987,6 +2772,10 @@ watch(
 </script>
 
 <style scoped lang="scss" src="./page.scss"></style>
+
+
+
+
 
 
 
