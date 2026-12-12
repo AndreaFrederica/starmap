@@ -454,21 +454,21 @@ import { PROPULSION_MODES } from '@/data/propulsionModes';
 import { copyTextToClipboard, dismissBootSplash, updateBootSplash } from '@/utils/browser';
 import { moveWaypoint as moveWaypointItems, removeWaypointAt } from '@/utils/waypoints';
 import { PARKING_ANGLE_LABELS, parkingAltitudeForScale, setParkingAngle } from '@/utils/orbits';
-import { ROUTE_PRESETS, type RoutePreset } from '@/data/routePresets';
+import { ROUTE_PRESETS } from '@/data/routePresets';
 const routePresets = ROUTE_PRESETS;
 import BodyInspectorCard from '@/components/BodyInspectorCard.vue';
 import MapContextMenu from '@/components/MapContextMenu.vue';
 import CatalogQueryDialog from '@/components/CatalogQueryDialog.vue';
 import { CLOCK_RATES, NAVIGATION_RATES } from '@/physics/timeRates';
+import { loadCloudCatalogEntry } from '@/data/cloudLoader';
+import { useRouteActions } from '@/composables/useRouteActions';
 import { CLOUD_BODY_TYPES, cloudBody, cloudWormhole, type CatalogDraft, type CloudEntry, type CloudSample } from '@/data/cloudCatalog';
 import HohmannWindowDialog from '@/components/HohmannWindowDialog.vue';
 import type { WindowRoute } from '@/planning/hohmannWindows';
 import SimulationCalendar from '@/components/SimulationCalendar.vue';
 import { buildEphemerisRoute, missionCenterPosition } from '@/data/historicalMissions';
 import type { computeNBodyManeuverRoute } from '@/planning/nbody';
-import { parseHygCatalog, type HygCatalogFile } from '@/data/hygCatalog';
 import {
-  fetchCloudEntry,
   hitBodyStat,
   requestAccount,
   type CommunityAccount,
@@ -492,12 +492,11 @@ import {
   updateSolarBodiesAtMs,
   WORMHOLE_NETWORK,
 } from '@/data/solarSystem';
-import { buildExoplanetBodies, updateExoplanetBodiesAtMs } from '@/data/exoplanets';
+import { updateExoplanetBodiesAtMs } from '@/data/exoplanets';
+import { loadUnifiedCatalog } from '@/data/unifiedCatalog';
 import { SCIFI_LANDMARKS } from '@/data/scifiSystems';
 import { createBodyCatalog } from '@/data/bodyCatalog';
-import { FAMOUS_GALACTIC_STARS, generateMilkyWaySectorStars } from '@/data/galacticStars';
 import { NEW_MESSIER_BODIES, withMessierMetadata } from '@/data/messier';
-import { loadGalaxyCatalog } from '@/data/galaxies';
 import { C_KM_S, computeShipDeltaVKmS, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
 import {
@@ -527,7 +526,7 @@ const galaxies = shallowRef<CelestialBody[]>([]);
 const cloudEntries = shallowRef<CloudEntry[]>([]);
 const cloudEditorOpen = ref(false);
 const cloudLoadError = ref('');
-let cloudLoadVersion = 0;
+const cloudLoadVersion = { value: 0 };
 const cloudBodies = computed(() => cloudEntries.value.flatMap((entry) => {
   const body = cloudBody(entry);
   return body ? [body] : [];
@@ -878,98 +877,34 @@ function removeCloudEntry(id: string) {
 }
 
 async function loadCloudEntry(entry: CloudEntry) {
-  const version = ++cloudLoadVersion;
-  cloudLoadError.value = '';
-  const staged = new Map<string, CloudEntry>();
-  const visiting = new Set<string>();
-  const previouslyLoaded = new Map(cloudEntries.value.map((item) => [item.id, item]));
-  async function loadDependencies(item: CloudEntry) {
-    if (visiting.has(item.id) || visiting.size >= 16) throw new Error('天体母体关系形成循环或嵌套过深');
-    if (staged.has(item.id)) return;
-    visiting.add(item.id);
-    const { draft } = item;
-    let dependencies: string[];
-    if (draft.kind === 'body') dependencies = draft.orbit ? [draft.orbit.parentId] : [];
-    else if (draft.kind === 'route') {
-      const params = new URLSearchParams(draft.query);
-      dependencies = [...params.getAll('from'), ...params.getAll('via'), ...params.getAll('to'), ...params.getAll('forig')];
-    } else dependencies = [draft.fromId, draft.toId];
-    for (const id of dependencies) {
-      if (id.startsWith('community-')) {
-        const bodyEntry = previouslyLoaded.get(id) ?? await fetchCloudEntry(id);
-        if (bodyEntry.draft.kind !== 'body') throw new Error(`引用的条目不是天体 ${id}`);
-        await loadDependencies(bodyEntry);
-      } else if (!bodiesById.value.has(id)) {
-        throw new Error(`找不到天体 ${id}`);
-      }
-    }
-    visiting.delete(item.id);
-    if (draft.kind === 'wormhole' || draft.kind === 'hyperlane') {
-      const fromId = bodiesById.value.get(draft.fromId)?.id ?? draft.fromId;
-      const toId = bodiesById.value.get(draft.toId)?.id ?? draft.toId;
-      if (fromId === toId) throw new Error('航道两端需要不同天体');
-      staged.set(item.id, { ...item, draft: { ...draft, fromId, toId } });
-    } else if (draft.kind === 'body') staged.set(item.id, item);
-  }
-  try {
-    await loadDependencies(entry);
-    if (version !== cloudLoadVersion) return;
-    cloudEntries.value = [...cloudEntries.value.filter((item) => item.id !== 'preview-cloud' && !staged.has(item.id)), ...staged.values()];
-    updateExoplanetBodiesAtMs(cloudBodies.value, bodiesById.value, simEpochMs.value);
-    const { draft } = entry;
-    if (draft.kind === 'body') {
-      const body = bodiesById.value.get(entry.id);
-      if (body) openSearchPlace(body);
-    } else if (draft.kind === 'wormhole' || draft.kind === 'hyperlane') {
-      if (isNavigating.value) stopNavigation();
-      clearHistoricalMission();
-      waypoints.value = [];
-      showWormholes.value = true;
-      setAsOrigin(bodiesById.value.get(draft.fromId)!);
-      setAsDest(bodiesById.value.get(draft.toId)!);
-      propulsionMode.value = 'wormhole';
-    } else if (draft.kind === 'route') {
-      if (isNavigating.value) stopNavigation();
-      clearHistoricalMission();
-      applyCalendarEpoch(draft.startEpochMs);
-      applyRouteFromUrl(draft.query);
-      if (draft.nbody) {
-        const settings = draft.nbody;
-        nbodyParkingAltKm.value = settings.parkingAltKm;
-        nbodyBurnPhaseDeg.value = settings.burnPhaseDeg;
-        nbodyHorizonDays.value = settings.horizonDays;
-        nbodyToleranceLog.value = settings.toleranceLog;
-        nbodyStepLog.value = settings.stepLog;
-        maneuverNodes.value = settings.nodes.map((node) => ({ ...node, id: `mn-${nextNodeUid++}` }));
-        activeManeuverNodeId.value = maneuverNodes.value[0]?.id ?? '';
-      }
-    } else {
+  await loadCloudCatalogEntry(entry, {
+    entries: cloudEntries, bodies: cloudBodies, error: cloudLoadError, editorOpen: cloudEditorOpen,
+    version: cloudLoadVersion, bodiesById, selectedBody, historicalMission, clearHistoricalMission,
+    isNavigating, stopNavigation, waypoints, showWormholes, setAsOrigin, setAsDest,
+    propulsionMode, referenceFrame, simEpochMs, applyCalendarEpoch, applyRouteFromUrl,
+    nbodyParkingAltKm, nbodyBurnPhaseDeg, nbodyHorizonDays, nbodyToleranceLog, nbodyStepLog,
+    maneuverNodes, activeManeuverNodeId, nextNodeUid: () => nextNodeUid++,
+    openSearchPlace,
+    loadEphemeris: (cloudEntry: CloudEntry, draft: Extract<CatalogDraft, { kind: 'ephemeris' }>) => {
       const origin = bodiesById.value.get(draft.fromId)!;
       const destination = bodiesById.value.get(draft.toId)!;
       const mission = {
-        id: entry.id, name: draft.title, summary: draft.note, destination: destination.id,
+        id: cloudEntry.id, name: draft.title, summary: draft.note, destination: destination.id,
         shipId: selectedShip.value.id, events: [],
       };
-      if (isNavigating.value) stopNavigation();
-      clearHistoricalMission();
       historicalMission.value = mission;
       historicalRoute.value = buildEphemerisRoute(mission, origin, destination, selectedShip.value, draft);
-      referenceFrame.value = 'heliocentric_ecliptic';
-      applyCalendarEpoch(draft.startEpochMs);
-    }
-    cloudEditorOpen.value = false;
-    if (draft.kind !== 'body') {
-      await nextTick();
-      mapRef.value?.focusCameraOnRoute();
-    }
-  } catch (error) {
-    if (version === cloudLoadVersion) cloudLoadError.value = error instanceof Error ? error.message : '无法载入条目';
-  }
+    },
+    nextTick,
+    focusRoute: () => mapRef.value?.focusCameraOnRoute(),
+  });
 }
 
 async function previewCloudEntry(draft: CatalogDraft) {
   await loadCloudEntry({ id: 'preview-cloud', author: communityAccount.value?.username ?? '', mine: false, updatedAt: Date.now(), draft });
 }
+
+
 const selectedFictionReferences = computed(() =>
   bodyCatalog.value.fictionByBody.get(selectedBody.value?.id ?? '') ?? [],
 );
@@ -1669,8 +1604,8 @@ const {
   focusRoute: () => mapRef.value?.focusCameraOnRoute(),
   flyToBody: (body) => mapRef.value?.flyToBody(body),
   toggleCockpitView,
-  setAsDest,
-  setAsOrigin,
+  setAsDest: (body) => setAsDest(body),
+  setAsOrigin: (body) => setAsOrigin(body),
   setFrameOrigin: (body) => setAsCustomFrameOrigin(body),
   toggleFavorite: (id) => toggleFavorite(id),
   blurSearch: () => searchInput.value?.input?.blur(),
@@ -1745,69 +1680,12 @@ function onSelectBody(body: CelestialBody) {
   selectedBody.value = body;
 }
 
-function setAsOrigin(body: CelestialBody) {
-  originBody.value = body;
-  planEpochMs.value = simEpochMs.value;
-  setTimeout(() => mapRef.value?.focusCameraOnRoute(), 60);
-}
-
-function setAsDest(body: CelestialBody) {
-  destBody.value = body;
-  planEpochMs.value = simEpochMs.value;
-  setTimeout(() => mapRef.value?.focusCameraOnRoute(), 60);
-}
-
-function swapOD() {
-  const tmp = originBody.value;
-  originBody.value = destBody.value;
-  destBody.value = tmp;
-  waypoints.value = [...waypoints.value].reverse();
-  planEpochMs.value = simEpochMs.value;
-}
-
-function onSelectShip(ship: ShipSpec) {
-  selectedShip.value = ship;
-  customAccelG.value = ship.cruiseAccelG;
-  if (ship.cruiseWarp) customWarp.value = ship.cruiseWarp;
-  if (ship.hyperdriveClass) customHyperClass.value = ship.hyperdriveClass;
-  if (ship.orbitalDepot) {
-    starshipPayloadTons.value = ship.orbitalDepot.defaultPayloadTons;
-    depotRefuelMode.value = 'leo_depot';
-  }
-  propulsionMode.value = ship.defaultMode;
-}
-
-// Presets
-
-function findBodyByKey(key: string): CelestialBody | undefined {
-  return bodiesById.value.get(key.toLowerCase()) ?? bodyCatalog.value.search(key)[0];
-}
-
-function applyPreset(p: RoutePreset) {
-  waypoints.value = p.waypoints?.map((stop) => ({ ...stop })) ?? [];
-  const o = findBodyByKey(p.originMatch);
-  const d = findBodyByKey(p.destMatch);
-  const s = SHIP_ROSTER.find((x) => x.id === p.shipId);
-  if (o) originBody.value = o;
-  if (d) destBody.value = d;
-  if (s) {
-    selectedShip.value = s;
-    customAccelG.value = s.cruiseAccelG;
-    if (s.cruiseWarp) customWarp.value = s.cruiseWarp;
-    if (s.hyperdriveClass) customHyperClass.value = s.hyperdriveClass;
-    if (s.orbitalDepot) {
-      starshipPayloadTons.value = p.destMatch === 'saturn' ? 40 : s.orbitalDepot.defaultPayloadTons;
-      depotRefuelMode.value = p.destMatch === 'saturn' ? 'heeo_depot' : 'leo_depot';
-    }
-  }
-  propulsionMode.value = p.mode;
-  if (p.mode === 'accel_coast_decel') coastSpeedKmS.value = p.coastSpeedKmS ?? 0;
-  if (p.mode === 'wormhole') showWormholes.value = true;
-  if (p.frame) referenceFrame.value = p.frame;
-  planEpochMs.value = simEpochMs.value;
-  setTimeout(() => mapRef.value?.focusCameraOnRoute(), 60);
-}
-
+const { findBodyByKey, setAsOrigin, setAsDest, swapOD, onSelectShip, applyPreset } = useRouteActions({
+  bodiesById, bodyCatalog, originBody, destBody, waypoints, selectedShip,
+  customAccelG, customWarp, customHyperClass, starshipPayloadTons, depotRefuelMode,
+  propulsionMode, referenceFrame, simEpochMs, planEpochMs, coastSpeedKmS, showWormholes,
+  focusRoute: () => mapRef.value?.focusCameraOnRoute(),
+});
 const selectedFrameCoord = computed<[string, string, string]>(() => {
   if (!selectedBody.value) return ['0', '0', '0'];
   const earth = solarBodies.value.find((b) => b.id === 'earth');
@@ -1836,55 +1714,26 @@ function resetSavedSettings() {
 
 
 onMounted(async () => {
-  const galaxiesRequest = loadGalaxyCatalog(deepSpaceBodies.value);
   try {
     updateBootSplash(22, '正在加载 54,000+ 真实 HYG 星表数据...');
-    const res = await fetch('/data/stars-hyg.json');
-    let rawText = '';
-    const totalBytes = Number(res.headers.get('content-length') || 0);
-    if (res.body && totalBytes > 0) {
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let received = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          received += value.byteLength;
-          rawText += decoder.decode(value, { stream: true });
-          const ratio = Math.min(1, received / totalBytes);
-          const mbDone = (received / 1_048_576).toFixed(1);
-          const mbAll = (totalBytes / 1_048_576).toFixed(1);
-          updateBootSplash(22 + ratio * 52, `正在下载星表数据 (${mbDone} / ${mbAll} MB)...`);
-        }
-      }
-      rawText += decoder.decode();
-    } else {
-      rawText = await res.text();
-    }
-    updateBootSplash(78, '正在解析星表与构建银河系 / 科幻星系模型...');
-    const realHyg = parseHygCatalog(JSON.parse(rawText) as HygCatalogFile);
-
-    // Merge 51,800+ real HYG stars + famous Milky Way supergiants/pulsars + 2,500 selectable spiral-arm stars!
-    hygStars.value = [...realHyg, ...FAMOUS_GALACTIC_STARS.map(withMessierMetadata), ...generateMilkyWaySectorStars(2500)];
-
-    // Build real confirmed exoplanets & sci-fi movie planets orbiting their host stars!
+    const catalog = await loadUnifiedCatalog({
+      solarBodies: solarBodies.value,
+      deepSpaceBodies: deepSpaceBodies.value,
+      epoch: new Date(simEpochMs.value),
+      onProgress: (pct, message) => updateBootSplash(pct, message),
+    });
     updateBootSplash(92, '正在初始化 3D 场景与太阳系历表...');
-    const hostPool = [...solarBodies.value, ...hygStars.value, ...deepSpaceBodies.value];
-    exoHostLookup = new Map(hostPool.map((b) => [b.id, b]));
-    exoplanetBodies.value = buildExoplanetBodies(hostPool, new Date(simEpochMs.value));
-
-    galaxies.value = await galaxiesRequest;
-    // Restore shared routes after loading all catalog groups.
+    hygStars.value = catalog.hygStars;
+    exoplanetBodies.value = catalog.exoplanetBodies;
+    galaxies.value = catalog.galaxies;
+    exoHostLookup = new Map(catalog.hostPool.map((body) => [body.id, body]));
     applyRouteFromUrl();
-
-    // Start focused on current/restored/shared route!
     setTimeout(() => {
       mapRef.value?.focusCameraOnRoute();
       dismissBootSplash();
     }, 140);
   } catch (err) {
-    console.error('Failed to load HYG star catalog:', err);
+    console.error('Failed to load star catalog:', err);
     dismissBootSplash();
   } finally {
     loadingStars.value = false;
@@ -1950,6 +1799,10 @@ watch(
 </script>
 
 <style scoped lang="scss" src="./page.scss"></style>
+
+
+
+
 
 
 
