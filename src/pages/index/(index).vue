@@ -447,6 +447,9 @@ import { NBODY_EXPERIMENTS } from '@/data/nbodyPresets';
 import { useMapSearch } from '@/composables/useMapSearch';
 import { useFavorites } from '@/composables/useFavorites';
 import { useViewActions } from '@/composables/useViewActions';
+import { useMapContextMenu } from '@/composables/useMapContextMenu';
+import { useHistoricalMission } from '@/composables/useHistoricalMission';
+import { useSimulationClock } from '@/composables/useSimulationClock';
 import { PROPULSION_MODES } from '@/data/propulsionModes';
 import { copyTextToClipboard, dismissBootSplash, updateBootSplash } from '@/utils/browser';
 import { moveWaypoint as moveWaypointItems, removeWaypointAt } from '@/utils/waypoints';
@@ -456,12 +459,12 @@ const routePresets = ROUTE_PRESETS;
 import BodyInspectorCard from '@/components/BodyInspectorCard.vue';
 import MapContextMenu from '@/components/MapContextMenu.vue';
 import CatalogQueryDialog from '@/components/CatalogQueryDialog.vue';
-import { CLOCK_RATES, NAVIGATION_RATES, stepRate } from '@/physics/timeRates';
+import { CLOCK_RATES, NAVIGATION_RATES } from '@/physics/timeRates';
 import { CLOUD_BODY_TYPES, cloudBody, cloudWormhole, type CatalogDraft, type CloudEntry, type CloudSample } from '@/data/cloudCatalog';
 import HohmannWindowDialog from '@/components/HohmannWindowDialog.vue';
 import type { WindowRoute } from '@/planning/hohmannWindows';
 import SimulationCalendar from '@/components/SimulationCalendar.vue';
-import { buildEphemerisRoute, loadMissionCenters, loadMissionRoute, missionCenterPosition, type HistoricalMission, type MissionCenters, type MissionEvent } from '@/data/historicalMissions';
+import { buildEphemerisRoute, missionCenterPosition } from '@/data/historicalMissions';
 import type { computeNBodyManeuverRoute } from '@/planning/nbody';
 import { parseHygCatalog, type HygCatalogFile } from '@/data/hygCatalog';
 import {
@@ -673,62 +676,30 @@ const primaryFrames = computed(() =>
 const isSecondaryFrameActive = computed(() => !primaryFrameIds.includes(referenceFrame.value));
 
 // Live Simulation Clock & Time Warp (starts PAUSED by default so launch epoch stays exact!)
-const simEpochMs = ref<number>(Date.now());
-const navLaunchEpochMs = ref<number>(Date.now());
-const timePaused = ref<boolean>(true);
-const calendarOpen = ref(false);
-const historicalMission = shallowRef<HistoricalMission | null>(null);
-const isCloudMission = computed(() => /^(community-|preview-cloud$)/.test(historicalMission.value?.id ?? ''));
-const historicalRoute = shallowRef<RoutePlan | null>(null);
-const missionCenters = shallowRef<MissionCenters>({});
-const historicalPending = ref(false);
-const historicalError = ref('');
-let missionRequest: AbortController | undefined;
-const historicalProgress = computed(() => {
-  const route = historicalRoute.value;
-  if (!route?.launchEpochMs) return 0;
-  return Math.max(0, Math.min(1, (simEpochMs.value - route.launchEpochMs) / (1000 * route.coordTimeSec)));
+const {
+  simEpochMs, navLaunchEpochMs, timePaused, calendarOpen, navigationPaused,
+  playbackPaused, formattedSimDate, setTimeWarp, togglePlaybackPause, onTimeWarpKey, openCalendar,
+} = useSimulationClock({
+  isNavigating: () => isNavigating.value,
+  flightProgress: () => flightProgress.value,
+  playNavigation: () => playNavigation(),
+  pauseNavigation: () => pauseNavigation(),
+  replayNavigation: () => replayNavigation(),
+});
+const {
+  mission: historicalMission, route: historicalRoute, centers: missionCenters,
+  pending: historicalPending, error: historicalError, isCloudMission,
+  progress: historicalProgress, select: selectHistoricalMission, clear: clearHistoricalMission,
+  showOverview: showMissionOverview, showSaturnTour,
+  jumpToEvent: jumpToMissionEvent, seek: seekHistoricalMission,
+} = useHistoricalMission({
+  solarBodies, simEpochMs, referenceFrame, customFrameOriginId,
+  applyCalendarEpoch: (epochMs) => applyCalendarEpoch(epochMs),
+  setSimulationEpoch: (epochMs) => setSimulationEpoch(epochMs),
+  focusRoute: () => mapRef.value?.focusCameraOnRoute(),
+  focusHistorical: (posLy, distanceLy, bodyId) => mapRef.value?.focusHistoricalPosition(posLy, distanceLy, bodyId),
 });
 let simClockRaf = 0;
-
-const navigationPaused = ref(false);
-const playbackPaused = computed(() => isNavigating.value ? navigationPaused.value : timePaused.value);
-
-function togglePlaybackPause() {
-  if (!isNavigating.value) {
-    timePaused.value = !timePaused.value;
-  } else if (flightProgress.value >= 1) {
-    replayNavigation();
-  } else if (navigationPaused.value) {
-    playNavigation();
-  } else {
-    pauseNavigation();
-  }
-}
-
-function onTimeWarpKey(event: KeyboardEvent) {
-  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
-  if (document.querySelector('.q-dialog[aria-modal="true"]')) return;
-  const direction = event.code === 'Comma' ? -1 : event.code === 'Period' ? 1 : 0;
-  if (!direction) return;
-  event.preventDefault();
-  if (isNavigating.value) simSpeed.value = stepRate(NAVIGATION_RATES, simSpeed.value, direction);
-  else setTimeWarp(stepRate(CLOCK_RATES, timeWarpSecPerSec.value, direction));
-}
-
-const formattedSimDate = computed(() => {
-  const d = new Date(simEpochMs.value);
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-});
-
-function setTimeWarp(secPerSec: number) {
-  timeWarpSecPerSec.value = secPerSec;
-  timePaused.value = false;
-}
 
 function resetSimTime() {
   clearHistoricalMission();
@@ -756,97 +727,12 @@ function setSimulationEpoch(epochMs: number) {
   if (cloudBodies.value.length) updateExoplanetBodiesAtMs(cloudBodies.value, bodiesById.value, epochMs);
 }
 
-function openCalendar() {
-  timePaused.value = true;
-  calendarOpen.value = true;
-}
-
 function applyCalendarEpoch(epochMs: number) {
   if (isNavigating.value) stopNavigation();
   timePaused.value = true;
   setSimulationEpoch(epochMs);
   planEpochMs.value = epochMs;
   calendarOpen.value = false;
-}
-
-async function selectHistoricalMission(mission: HistoricalMission) {
-  const origin = solarBodies.value.find((body) => body.id === 'earth');
-  const destination = solarBodies.value.find((body) => body.id === mission.destination);
-  const ship = SHIP_ROSTER.find((entry) => entry.id === mission.shipId);
-  if (!origin || !destination || !ship) return;
-  missionRequest?.abort();
-  const request = new AbortController();
-  missionRequest = request;
-  historicalPending.value = true;
-  historicalError.value = '';
-  try {
-    const [{ route, events }, centers] = await Promise.all([
-      loadMissionRoute(mission, origin, destination, ship, request.signal),
-      loadMissionCenters(mission, request.signal),
-    ]);
-    if (request.signal.aborted) return;
-    historicalMission.value = { ...mission, events };
-    historicalRoute.value = route;
-    missionCenters.value = centers;
-    referenceFrame.value = 'heliocentric_ecliptic';
-    applyCalendarEpoch(route.launchEpochMs!);
-    await nextTick();
-    mapRef.value?.focusCameraOnRoute();
-  } catch (error) {
-    if (!request.signal.aborted) historicalError.value = error instanceof Error ? error.message : '无法读取任务星历';
-  } finally {
-    if (missionRequest === request) historicalPending.value = false;
-  }
-}
-
-function clearHistoricalMission() {
-  missionRequest?.abort();
-  historicalPending.value = false;
-  historicalError.value = '';
-  historicalMission.value = null;
-  historicalRoute.value = null;
-  missionCenters.value = {};
-  setSimulationEpoch(simEpochMs.value);
-}
-
-async function showMissionOverview() {
-  referenceFrame.value = 'heliocentric_ecliptic';
-  await nextTick();
-  mapRef.value?.focusCameraOnRoute();
-}
-
-async function showSaturnTour() {
-  const arrival = Date.UTC(2004, 6, 1);
-  if (simEpochMs.value < arrival) applyCalendarEpoch(arrival);
-  customFrameOriginId.value = 'saturn';
-  referenceFrame.value = 'body_inertial';
-  await nextTick();
-  const saturn = solarBodies.value.find((body) => body.id === 'saturn');
-  if (saturn) mapRef.value?.focusHistoricalPosition(saturn.posLy, 0.04, saturn.id);
-}
-
-function jumpToMissionEvent(event: MissionEvent) {
-  const route = historicalRoute.value;
-  const start = route?.launchEpochMs;
-  if (!route || start === undefined) return;
-  const epoch = Math.min(start + route.coordTimeSec * 1000, Math.max(start, event.epochMs ?? Date.parse(`${event.date}T00:00:00Z`)));
-  applyCalendarEpoch(epoch);
-  if (historicalMission.value?.id === 'cassini' && epoch >= Date.UTC(2004, 6, 1)) {
-    void showSaturnTour();
-    return;
-  }
-  if (historicalMission.value?.id === 'cassini' && customFrameOriginId.value === 'saturn') {
-    referenceFrame.value = 'heliocentric_ecliptic';
-  }
-  const sample = sampleRouteAtProgress(route, historicalProgress.value, start);
-  mapRef.value?.focusHistoricalPosition(sample.posLy);
-}
-
-function seekHistoricalMission(event: Event) {
-  const route = historicalRoute.value;
-  if (!route?.launchEpochMs) return;
-  const fraction = (event.target as HTMLInputElement).valueAsNumber / 100000;
-  applyCalendarEpoch(route.launchEpochMs + fraction * route.coordTimeSec * 1000);
 }
 
 // Search State
@@ -1764,46 +1650,33 @@ function isLastRouteStop(body: CelestialBody): boolean {
   return body.id === (waypoints.value.at(-1)?.bodyId ?? originId.value) || body.id === destId.value;
 }
 
-// KSP-style right-click context menu state
-type ContextPosition = { x: number; y: number; touch: boolean };
-const contextMenu = shallowRef<(ContextPosition & { body: CelestialBody | null }) | null>(null);
-const contextMenuElement = ref<InstanceType<typeof MapContextMenu> | null>(null);
-
-function onContextBody(payload: ContextPosition & { body: CelestialBody }) {
-  void openContextMenu(payload);
+function setAsCustomFrameOrigin(body: CelestialBody) {
+  customFrameOriginId.value = body.id;
+  referenceFrame.value = 'body_inertial';
+  selectedBody.value = body;
+  mapRef.value?.flyToBody(body);
 }
 
-function onContextSpacecraft(position: ContextPosition) {
-  if (activeRoute.value && (isNavigating.value || historicalRoute.value)) {
-    void openContextMenu({ ...position, body: null });
-  }
-}
+const {
+  contextMenu, contextMenuElement, contextFrameShortcut,
+  onContextBody, onContextSpacecraft, closeMapOverlays,
+  ctxFocusSpacecraft, ctxCockpitView, ctxShowRoute, ctxFocus, ctxSetDest, ctxSetOrigin,
+  ctxInspectOrbit, ctxSwitchFrame, ctxSetFrameOrigin, ctxToggleFavorite,
+} = useMapContextMenu({
+  activeRoute, isNavigating, historicalRoute, selectedBody, referenceFrame, cockpitView,
+  followShipNav, mobilePlannerOpen, searchOpen, frameMenuOpen, mobileToolsOpen, displayPopoverOpen,
+  focusSpacecraft: () => mapRef.value?.focusSpacecraft(),
+  focusRoute: () => mapRef.value?.focusCameraOnRoute(),
+  flyToBody: (body) => mapRef.value?.flyToBody(body),
+  toggleCockpitView,
+  setAsDest,
+  setAsOrigin,
+  setFrameOrigin: (body) => setAsCustomFrameOrigin(body),
+  toggleFavorite: (id) => toggleFavorite(id),
+  blurSearch: () => searchInput.value?.input?.blur(),
+});
 
-async function openContextMenu(payload: ContextPosition & { body: CelestialBody | null }) {
-  closeMapOverlays();
-  if (payload.touch) {
-    mobilePlannerOpen.value = false;
-    searchInput.value?.input?.blur();
-  }
-  contextMenu.value = payload;
-  if (payload.touch) return;
-  await nextTick();
-  const box = contextMenuElement.value?.root?.getBoundingClientRect();
-  if (!box || contextMenu.value !== payload) return;
-  contextMenu.value = {
-    ...payload,
-    x: Math.max(8, Math.min(payload.x, window.innerWidth - box.width - 8)),
-    y: Math.max(8, Math.min(payload.y, window.innerHeight - box.height - 8)),
-  };
-}
-
-function closeMapOverlays() {
-  contextMenu.value = null;
-  searchOpen.value = false;
-  frameMenuOpen.value = false;
-  mobileToolsOpen.value = false;
-  displayPopoverOpen.value = false;
-}
+const { isFavorite, toggleFavorite } = useFavorites();
 
 function openTool(name: 'cloud' | 'layers' | 'catalog' | 'messier' | 'leaderboard' | 'account') {
   closeMapOverlays();
@@ -1813,89 +1686,6 @@ function openTool(name: 'cloud' | 'layers' | 'catalog' | 'messier' | 'leaderboar
   else if (name === 'messier') messierCatalogOpen.value = true;
   else if (name === 'leaderboard') leaderboardOpen.value = true;
   else accountOpen.value = true;
-}
-
-const contextFrameShortcut = computed<{ id: ReferenceFrameId; label: string } | null>(() => {
-  const id = contextMenu.value?.body?.id;
-  if (id === 'sol') return { id: 'heliocentric_ecliptic', label: '日心惯性系' };
-  if (id === 'earth') return { id: 'sun_earth_rotating', label: '日地旋转系 (Principia)' };
-  if (id === 'moon') return { id: 'earth_moon_rotating', label: '地月旋转系 (Principia)' };
-  if (id === 'mars') return { id: 'sun_mars_rotating', label: '日火旋转系 (Principia)' };
-  if (id === 'sgr-a' || contextMenu.value?.body?.category === 'local_group') {
-    return { id: 'galactocentric', label: '银道 / 银心系' };
-  }
-  return null;
-});
-
-function ctxFocusSpacecraft() {
-  contextMenu.value = null;
-  mapRef.value?.focusSpacecraft();
-}
-
-function ctxCockpitView() {
-  contextMenu.value = null;
-  if (isNavigating.value && !cockpitView.value) toggleCockpitView();
-}
-
-function ctxShowRoute() {
-  contextMenu.value = null;
-  followShipNav.value = false;
-  mapRef.value?.focusCameraOnRoute();
-}
-
-function ctxFocus() {
-  if (!contextMenu.value?.body) return;
-  const b = contextMenu.value.body;
-  selectedBody.value = b;
-  mapRef.value?.flyToBody(b);
-  contextMenu.value = null;
-}
-
-function ctxSetDest() {
-  if (!contextMenu.value?.body) return;
-  setAsDest(contextMenu.value.body);
-  contextMenu.value = null;
-}
-
-function ctxSetOrigin() {
-  if (!contextMenu.value?.body) return;
-  setAsOrigin(contextMenu.value.body);
-  contextMenu.value = null;
-}
-
-function ctxInspectOrbit() {
-  if (!contextMenu.value?.body) return;
-  selectedBody.value = contextMenu.value.body;
-  contextMenu.value = null;
-}
-
-function ctxSwitchFrame(frameId: ReferenceFrameId) {
-  referenceFrame.value = frameId;
-  if (contextMenu.value?.body) {
-    selectedBody.value = contextMenu.value.body;
-  }
-  contextMenu.value = null;
-}
-
-function setAsCustomFrameOrigin(body: CelestialBody) {
-  customFrameOriginId.value = body.id;
-  referenceFrame.value = 'body_inertial';
-  selectedBody.value = body;
-  mapRef.value?.flyToBody(body);
-}
-
-function ctxSetFrameOrigin() {
-  if (!contextMenu.value?.body) return;
-  setAsCustomFrameOrigin(contextMenu.value.body);
-  contextMenu.value = null;
-}
-
-const { isFavorite, toggleFavorite } = useFavorites();
-
-function ctxToggleFavorite() {
-  if (!contextMenu.value?.body) return;
-  toggleFavorite(contextMenu.value.body.id);
-  contextMenu.value = null;
 }
 
 async function likeSelectedBody() {
@@ -2144,7 +1934,6 @@ onMounted(() => {
   simClockRaf = requestAnimationFrame(clockTick);
 });
 onBeforeUnmount(() => {
-  missionRequest?.abort();
   compactQuery?.removeEventListener('change', updateCompactLayout);
   document.removeEventListener('click', onDocClick);
   document.removeEventListener('keydown', onTimeWarpKey);
@@ -2161,6 +1950,10 @@ watch(
 </script>
 
 <style scoped lang="scss" src="./page.scss"></style>
+
+
+
+
 
 
 
