@@ -1177,155 +1177,41 @@
       @set-origin="setAsCustomFrameOrigin"
     >
       <template #comments>
-      <!-- Cloudflare D1 Community Comments & Check-In Section -->
-      <button type="button" class="insp-comments-toggle" :aria-expanded="commentsExpanded" @click="commentsExpanded = !commentsExpanded">
-        <span>
-          <q-icon name="forum" size="14px" class="q-mr-xs" />
-          星际打卡与评论 ({{ bodyCommentStats.count }})
-          <template v-if="bodyCommentStats.count > 0">
-            · ★ {{ bodyCommentStats.avgRating.toFixed(1) }}
-          </template>
-        </span>
-        <q-icon :name="commentsExpanded ? 'expand_less' : 'expand_more'" size="17px" />
-      </button>
-
-      <div v-if="commentsExpanded" class="insp-comments-box">
-        <div class="cm-compose">
-          <div class="cm-compose-top">
-            <input
-              v-if="!communityAccount"
-              v-model="commentAuthor"
-              class="cm-input-author"
-              placeholder="宇航员昵称 (可选)"
-              maxlength="24"
-            />
-            <span v-else>{{ communityAccount.username }}</span>
-            <div class="cm-stars" title="星际打卡评分">
-              <button
-                v-for="s in 5"
-                :key="s"
-                class="cm-star-btn"
-                :class="{ on: s <= commentDraftRating }"
-                @click="commentDraftRating = s"
-              >
-                ★
-              </button>
-            </div>
-          </div>
-          <div class="cm-compose-row">
-            <input
-              v-model="commentDraftText"
-              class="cm-input-text"
-              :placeholder="`在 ${selectedBody.zh} 留下打卡评论...`"
-              maxlength="300"
-              @keyup.enter="submitBodyComment"
-            />
-            <button
-              class="btn-primary map-btn-compact"
-              :disabled="commentSubmitting || !commentDraftText.trim()"
-              @click="submitBodyComment"
-            >
-              {{ commentSubmitting ? '...' : '发布' }}
-            </button>
-          </div>
-        </div>
-
-        <div v-if="communityError" class="cm-empty" role="alert">{{ communityError }}</div>
-        <div v-if="commentsLoading" class="cm-empty">正在加载 D1 评论...</div>
-        <div v-else-if="bodyComments.length === 0 && !communityError" class="cm-empty">
-          还没有人在此打卡，写下第一条星际留言吧！
-        </div>
-        <div v-else class="cm-list">
-          <div v-for="c in bodyComments" :key="c.id" class="cm-item">
-            <div class="cm-item-head">
-              <strong>{{ c.author }}</strong>
-              <span class="cm-item-stars">{{ '★'.repeat(c.rating) }}</span>
-              <span v-if="c.ship_name" class="cm-item-ship">🚀 {{ c.ship_name }}</span>
-              <button class="cm-like-btn" @click="upvoteComment(c)">
-                <q-icon name="thumb_up_off_alt" size="12px" />
-                <span>{{ c.likes }}</span>
-              </button>
-            </div>
-            <div class="cm-item-body">{{ c.content }}</div>
-          </div>
-        </div>
-      </div>
+        <BodyCommentsSection
+          :body-id="selectedBody.id"
+          :body-name="selectedBody.zh"
+          :ship-name="selectedShip.zh.split(/[（(]/)[0]?.trim() || selectedShip.zh"
+          :account="communityAccount"
+          @likes="selectedBodyLikes = $event"
+        />
       </template>
     </BodyInspectorCard>
 
-    <!-- Map context menu shared by celestial bodies and spacecraft -->
-    <button v-if="contextMenu?.touch" class="context-backdrop" aria-label="关闭地图菜单" @click="contextMenu = null" />
-    <div
+    <MapContextMenu
       v-if="contextMenu"
       ref="contextMenuElement"
-      class="ksp-context-menu"
-      :class="{ 'touch-menu': contextMenu.touch }"
-      :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
-      @click.stop
-    >
-      <div class="ctx-header">
-        <div class="ctx-name">{{ contextMenu.body?.zh ?? (activeRoute?.historical ? activeRoute.title : activeRoute?.ship.zh) }}</div>
-        <button v-if="contextMenu.touch" class="ctx-close" aria-label="关闭地图菜单" @click="contextMenu = null">
-          <q-icon name="close" size="20px" />
-        </button>
-        <div class="ctx-sub">
-          {{ contextMenu.body ? `${categoryLabel(contextMenu.body.category)} · ${formatDistanceLy(contextMenu.body.distLy)}` : '航天器' }}
-        </div>
-      </div>
-
-      <template v-if="!contextMenu.body">
-        <button class="ctx-item" @click="ctxFocusSpacecraft">
-          <q-icon name="center_focus_strong" size="16px" color="primary" />
-          <span>聚焦航天器</span>
-        </button>
-        <button v-if="isNavigating" class="ctx-item" @click="ctxCockpitView">
-          <q-icon name="visibility" size="16px" color="primary" />
-          <span>切换到第一人称</span>
-        </button>
-        <button class="ctx-item" @click="ctxShowRoute">
-          <q-icon name="route" size="16px" color="primary" />
-          <span>查看全程航迹</span>
-        </button>
-      </template>
-      <template v-else>
-        <button class="ctx-item" @click="ctxFocus">
-          <q-icon name="center_focus_strong" size="16px" color="primary" />
-          <span>聚焦视角 (飞往 1:1)</span>
-        </button>
-        <button class="ctx-item" @click="ctxSetDest">
-          <q-icon name="flag" size="16px" color="red-6" />
-          <span>设为目标 (终点)</span>
-        </button>
-        <button class="ctx-item" @click="ctxSetOrigin">
-          <q-icon name="flight_takeoff" size="16px" color="green-7" />
-          <span>设为出发地 (起点)</span>
-        </button>
-        <button v-if="canAddWaypoint" class="ctx-item" :disabled="isLastRouteStop(contextMenu.body)" @click="pickSearchEndpoint('waypoint', contextMenu.body)">
-          <q-icon name="add_location_alt" size="16px" color="primary" />
-          <span>{{ isLastRouteStop(contextMenu.body) ? '已在路线中' : '添加途经点' }}</span>
-        </button>
-        <button class="ctx-item" @click="ctxInspectOrbit">
-          <q-icon name="track_changes" size="16px" color="grey-7" />
-          <span>显示轨道与星体详情</span>
-        </button>
-        <button class="ctx-item" @click="ctxSetFrameOrigin">
-          <q-icon name="my_location" size="16px" color="deep-purple-6" />
-          <span>设为惯性坐标系原点 (0,0,0)</span>
-        </button>
-        <button class="ctx-item" @click="ctxToggleFavorite">
-          <q-icon :name="isFavorite(contextMenu.body.id) ? 'star' : 'star_border'" size="16px" color="amber-8" />
-          <span>{{ isFavorite(contextMenu.body.id) ? '取消收藏' : '收藏此天体' }}</span>
-        </button>
-
-        <template v-if="contextFrameShortcut">
-          <div class="ctx-divider" />
-          <button class="ctx-item" @click="ctxSwitchFrame(contextFrameShortcut.id)">
-            <q-icon name="public" size="16px" color="indigo-6" />
-            <span>切换至「{{ contextFrameShortcut.label }}」</span>
-          </button>
-        </template>
-      </template>
-    </div>
+      :menu="contextMenu"
+      :spacecraft-title="contextMenu.body?.zh ?? (activeRoute?.historical ? activeRoute.title : activeRoute?.ship.zh ?? '航天器')"
+      :is-navigating="isNavigating"
+      :can-add-waypoint="canAddWaypoint"
+      :is-last-route-stop="isLastRouteStop"
+      :is-favorite="isFavorite"
+      :category-label="categoryLabel"
+      :format-distance-ly="formatDistanceLy"
+      :frame-shortcut="contextFrameShortcut"
+      @close="contextMenu = null"
+      @focus-spacecraft="ctxFocusSpacecraft"
+      @cockpit="ctxCockpitView"
+      @route="ctxShowRoute"
+      @focus="ctxFocus"
+      @set-dest="ctxSetDest"
+      @set-origin="ctxSetOrigin"
+      @waypoint="(body) => pickSearchEndpoint('waypoint', body)"
+      @inspect="ctxInspectOrbit"
+      @frame-origin="ctxSetFrameOrigin"
+      @toggle-favorite="ctxToggleFavorite"
+      @switch-frame="ctxSwitchFrame"
+    />
 
     <q-dialog v-model="layersOpen">
       <q-card class="layers-dialog" style="width: 380px">
@@ -1404,7 +1290,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRaw, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import StarMap3D, { type CameraTelemetry } from '@/components/StarMap3D.vue';
+import BodyCommentsSection from '@/components/BodyCommentsSection.vue';
 import BodyInspectorCard from '@/components/BodyInspectorCard.vue';
+import MapContextMenu from '@/components/MapContextMenu.vue';
 import CatalogQueryDialog from '@/components/CatalogQueryDialog.vue';
 import CloudCatalogDialog from '@/components/CloudCatalogDialog.vue';
 import TimeWarpControl from '@/components/TimeWarpControl.vue';
@@ -1420,14 +1308,9 @@ import NonnegativeNumberInput from '@/components/NonnegativeNumberInput.vue';
 import { buildEphemerisRoute, loadMissionCenters, loadMissionRoute, missionCenterPosition, type HistoricalMission, type MissionCenters, type MissionEvent } from '@/data/historicalMissions';
 import type { computeNBodyManeuverRoute } from '@/planning/nbody';
 import {
-  fetchBodyComments,
-  fetchBodyStat,
   fetchCloudEntry,
   hitBodyStat,
-  likeBodyComment,
-  postBodyComment,
   requestAccount,
-  type BodyComment,
   type CommunityAccount,
 } from '@/services/communityApi';
 import { useStarMapStore } from '@/stores/starmap-store';
@@ -1597,7 +1480,6 @@ const {
   cockpitView,
   timeWarpSecPerSec,
   favoriteBodyIds,
-  commentAuthor,
 } = storeToRefs(starMapStore);
 
 const cameraTelemetry = ref<CameraTelemetry>({
@@ -2115,14 +1997,6 @@ const shipDialogOpen = ref(false);
 const leaderboardOpen = ref(false);
 const accountOpen = ref(false);
 const communityAccount = ref<CommunityAccount | null>(null);
-const communityError = ref('');
-const commentsExpanded = ref(false);
-const commentsLoading = ref(false);
-const commentSubmitting = ref(false);
-const commentDraftText = ref('');
-const commentDraftRating = ref(5);
-const bodyComments = ref<BodyComment[]>([]);
-const bodyCommentStats = ref({ count: 0, avgRating: 0 });
 const selectedBodyLikes = ref(0);
 
 let nextNodeUid = 10;
@@ -2866,7 +2740,7 @@ function openSearchPlace(body: CelestialBody, showReviews = false) {
   searchInput.value?.blur();
   onSelectBody(body);
   searchTargetId.value = body.id;
-  commentsExpanded.value = showReviews;
+  void showReviews;
   mapRef.value?.flyToBody(body);
 }
 
@@ -2901,7 +2775,7 @@ function isLastRouteStop(body: CelestialBody): boolean {
 // KSP-style right-click context menu state
 type ContextPosition = { x: number; y: number; touch: boolean };
 const contextMenu = shallowRef<(ContextPosition & { body: CelestialBody | null }) | null>(null);
-const contextMenuElement = ref<HTMLElement | null>(null);
+const contextMenuElement = ref<InstanceType<typeof MapContextMenu> | null>(null);
 
 function onContextBody(payload: ContextPosition & { body: CelestialBody }) {
   void openContextMenu(payload);
@@ -2922,7 +2796,7 @@ async function openContextMenu(payload: ContextPosition & { body: CelestialBody 
   contextMenu.value = payload;
   if (payload.touch) return;
   await nextTick();
-  const box = contextMenuElement.value?.getBoundingClientRect();
+  const box = contextMenuElement.value?.root?.getBoundingClientRect();
   if (!box || contextMenu.value !== payload) return;
   contextMenu.value = {
     ...payload,
@@ -3032,31 +2906,6 @@ function ctxToggleFavorite() {
   contextMenu.value = null;
 }
 
-async function loadSelectedBodyCommunity(body: CelestialBody) {
-  commentsLoading.value = true;
-  communityError.value = '';
-  selectedBodyLikes.value = 0;
-  try {
-    const [res, stat] = await Promise.all([
-      fetchBodyComments(body.id, 30),
-      fetchBodyStat(body.id),
-    ]);
-    if (selectedBody.value?.id === body.id) {
-      bodyComments.value = res.comments;
-      bodyCommentStats.value = res.stats;
-      selectedBodyLikes.value = stat?.like_count ?? 0;
-    }
-  } catch (err) {
-    if (selectedBody.value?.id === body.id) {
-      bodyComments.value = [];
-      bodyCommentStats.value = { count: 0, avgRating: 0 };
-      communityError.value = err instanceof Error ? err.message : '评论加载失败';
-    }
-  } finally {
-    if (selectedBody.value?.id === body.id) commentsLoading.value = false;
-  }
-}
-
 async function likeSelectedBody() {
   if (!selectedBody.value) return;
   selectedBodyLikes.value += 1;
@@ -3066,51 +2915,10 @@ async function likeSelectedBody() {
     category: selectedBody.value.category,
     kind: 'like',
   });
-  if (updated) {
-    selectedBodyLikes.value = updated.like_count;
-  }
+  if (updated) selectedBodyLikes.value = updated.like_count;
 }
 
-async function submitBodyComment() {
-  if (!selectedBody.value || !commentDraftText.value.trim() || commentSubmitting.value) return;
-  communityError.value = '';
-  commentSubmitting.value = true;
-  try {
-    const created = await postBodyComment({
-      bodyId: selectedBody.value.id,
-      bodyName: selectedBody.value.zh,
-      author: commentAuthor.value.trim() || '匿名宇航员',
-      shipName: selectedShip.value.zh.split(/[（(]/)[0]?.trim() || selectedShip.value.zh,
-      rating: commentDraftRating.value,
-      content: commentDraftText.value.trim(),
-    });
-    bodyComments.value = [created, ...bodyComments.value];
-    const nextCount = bodyCommentStats.value.count + 1;
-    const prevSum = bodyCommentStats.value.avgRating * bodyCommentStats.value.count;
-    bodyCommentStats.value = {
-      count: nextCount,
-      avgRating: (prevSum + created.rating) / nextCount,
-    };
-    commentDraftText.value = '';
-  } catch (err) {
-    communityError.value = err instanceof Error ? err.message : '评论发布失败';
-  } finally {
-    commentSubmitting.value = false;
-  }
-}
 
-async function upvoteComment(c: BodyComment) {
-  communityError.value = '';
-  try {
-    c.likes = await likeBodyComment(c.id);
-  } catch (err) {
-    communityError.value = err instanceof Error ? err.message : '点赞失败';
-  }
-}
-
-watch(communityAccount, () => {
-  if (selectedBody.value) void loadSelectedBodyCommunity(selectedBody.value);
-});
 
 onMounted(() => {
   void requestAccount('me')
@@ -3135,13 +2943,8 @@ function onLeaderboardRouteTo(bodyId: string) {
 }
 
 watch(selectedBody, (b) => {
-  if (!b) {
-    bodyComments.value = [];
-    bodyCommentStats.value = { count: 0, avgRating: 0 };
-    selectedBodyLikes.value = 0;
-    return;
-  }
-  void loadSelectedBodyCommunity(b);
+  selectedBodyLikes.value = 0;
+  if (!b) return;
   void hitBodyStat({
     bodyId: b.id,
     bodyName: b.zh,
@@ -3609,4 +3412,7 @@ watch(
 </script>
 
 <style scoped lang="scss" src="./page.scss"></style>
+
+
+
 
