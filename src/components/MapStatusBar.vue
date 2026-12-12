@@ -56,24 +56,76 @@ const simSpeed = defineModel<number>('simSpeed', { required: true });
 
 <style scoped lang="scss">
 .bottom-status-bar {
-  position: absolute; bottom: 16px; left: 380px; max-width: calc(100vw - 700px); z-index: 28;
-  display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px;
-  background: rgba(17, 24, 39, 0.82); color: #e5e7eb; border-radius: 9px;
-  font-size: 11px; backdrop-filter: blur(8px);
+  position: absolute;
+  bottom: 16px;
+  left: 380px;
+  max-width: calc(100vw - 700px);
+  z-index: 28;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 10px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+  font-size: 12px;
+  color: #374151;
+  white-space: nowrap;
+  overflow: hidden;
 }
-.time-warp-controls { display: flex; align-items: center; gap: 5px; }
+.time-warp-controls { display: inline-flex; align-items: center; gap: 6px; }
 .tw-btn {
-  border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08); color: #e5e7eb;
-  width: 24px; height: 24px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  border: none;
+  background: #f3f4f6;
+  color: #1f2937;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  &:hover { background: #e5e7eb; color: #1677ff; }
 }
 .tw-date {
-  border: 1px solid rgba(255,255,255,0.16); background: transparent; color: #e5e7eb;
-  padding: 4px 7px; border-radius: 6px; font-size: 11px; cursor: pointer; display: inline-flex; gap: 4px; align-items: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: #111827;
 }
-.status-sep { width: 1px; height: 18px; background: rgba(255,255,255,0.15); }
-.scale-readout { display: flex; align-items: center; gap: 6px; }
-.scale-bar-line { width: 42px; height: 2px; background: #93c5fd; border-radius: 1px; }
-.scale-val { color: #dbeafe; font-variant-numeric: tabular-nums; }
-.status-meta { color: #9ca3af; white-space: nowrap; }
+.status-sep { width: 1px; height: 18px; background: #e5e7eb; }
+.scale-readout { display: inline-flex; align-items: center; gap: 7px; }
+.scale-bar-line {
+  width: 44px;
+  height: 6px;
+  border-left: 1.5px solid #111827;
+  border-right: 1.5px solid #111827;
+  border-bottom: 1.5px solid #111827;
+}
+.scale-val { font-weight: 600; font-variant-numeric: tabular-nums; color: #111827; }
+.status-meta { color: #6b7280; white-space: nowrap; }
+@media (max-width: 820px), (pointer: coarse) and (max-height: 540px) {
+  .bottom-status-bar {
+    left: var(--map-left, 8px);
+    right: var(--map-right, 8px);
+    bottom: var(--map-bottom, 8px);
+    max-width: none;
+    justify-content: space-between;
+    padding: 0 8px;
+    height: 50px;
+    font-size: 11px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .bottom-status-bar::-webkit-scrollbar { display: none; }
+  .status-meta, .status-sep { display: none !important; }\n  .bottom-status-bar { justify-content: flex-start; gap: 6px; }
+  .tw-btn { min-height: 44px; min-width: 44px; }
+}
 </style>
 

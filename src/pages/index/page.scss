@@ -1205,15 +1205,18 @@
 .right-map-tools {
   position: absolute;
   right: 16px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 30;
+  top: 96px;
+  bottom: 84px;
+  transform: none;
+  z-index: 40;
   display: flex;
   flex-direction: column;
   padding: 4px;
   background: rgba(255, 255, 255, 0.95);
   border-radius: 10px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 .tool-group {
@@ -1429,13 +1432,13 @@
 /* ==================== BOTTOM-RIGHT INSPECTOR CARD ==================== */
 .inspector-card {
   position: absolute;
-  right: 16px;
+  right: 76px;
   bottom: 16px;
   width: 296px;
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 120px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  z-index: 32;
+  z-index: 31;
   padding: 14px;
   background: #ffffff;
   border-radius: 12px;
@@ -2130,4 +2133,8 @@
     right: 0;
   }
 }
+
+
+
+
 

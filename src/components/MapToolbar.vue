@@ -132,10 +132,12 @@ const displayPopoverOpen = ref(false);
 
 <style scoped lang="scss">
 .right-map-tools {
-  position: absolute; right: 16px; top: 50%; transform: translateY(-50%); z-index: 30;
+  position: absolute; right: 16px; top: 96px; bottom: 84px; z-index: 40;
   display: flex; flex-direction: column; padding: 4px; background: rgba(255,255,255,0.95);
   border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+  overflow-y: auto; scrollbar-width: none;
 }
+.right-map-tools::-webkit-scrollbar { display: none; }
 .tool-group { display: contents; }
 .tool-item {
   width: 42px; padding: 7px 2px; border: none; background: transparent; color: #4b5563;
@@ -153,4 +155,30 @@ const displayPopoverOpen = ref(false);
 .dp-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; color: #111827; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #f0f2f5; }
 .dp-reset { border: none; background: #f3f4f6; color: #4b5563; font-size: 11px; padding: 2px 8px; border-radius: 5px; cursor: pointer; &:hover { color: #1677ff; background: #eff6ff; } }
 .dp-row { display: flex; justify-content: space-between; font-size: 12px; color: #4b5563; strong { color: #111827; } }
+@media (max-width: 820px), (pointer: coarse) and (max-height: 540px) {
+  .right-map-tools {
+    right: var(--map-right, 8px);
+    top: calc(var(--map-top, 8px) + 102px);
+    bottom: auto;
+    max-height: calc(100dvh - 160px);
+    grid-template-columns: none;
+    padding: 3px;
+  }
+  .tool-group { display: contents; }
+  .tool-group.is-open { display: contents; }
+  .right-map-tools > .tool-item:first-child { display: none; }
+  .tool-divider { display: none; }
+  .tool-item { width: 44px; min-height: 44px; justify-content: center; padding: 4px 2px; font-size: 9.5px; }
+  .display-popover {
+    top: 0;
+    right: calc(100% + 6px);
+    transform: none;
+    width: min(260px, calc(100vw - var(--map-left, 8px) - var(--map-right, 8px) - 56px));
+    max-height: calc(100dvh - var(--map-top, 8px) - var(--map-bottom, 8px) - 158px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
 </style>
+
+
