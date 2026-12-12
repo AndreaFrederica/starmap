@@ -49,7 +49,7 @@
       @select-maneuver-node="activeManeuverNodeId = $event"
       @adjust-maneuver-node="adjustManeuverNode"
       @add-maneuver-at-days="addManeuverNodeAtDays"
-      @camera-telemetry="onCameraTelemetry"
+      @camera-telemetry="cameraTelemetry = $event"
       @pan-camera="followShipNav = false"
     />
 
@@ -225,7 +225,7 @@
     </div>
 
     <MapViewBar
-      :quick-scale-jumps="quickScaleJumps"
+      :quick-scale-jumps="QUICK_SCALE_JUMPS"
       :primary-frames="primaryFrames"
       :frames="REFERENCE_FRAMES"
       :reference-frame="referenceFrame"
@@ -234,7 +234,7 @@
       :secondary-frame-active="isSecondaryFrameActive"
       @jump="jumpToPresetScale"
       @messier="messierCatalogOpen = true"
-      @select-frame="selectFrame"
+      @select-frame="(id) => { referenceFrame = id; frameMenuOpen = false; }"
     />
     <MapToolbar
       :compact-layout="compactLayout"
@@ -363,7 +363,7 @@
       :layer-options="layerOptions"
       :messier-bodies="messierBodies"
       :format-distance-ly="formatDistanceLy"
-      @select="openMessierBody"
+      @select="(body) => { messierCatalogOpen = false; openSearchPlace(body); }"
     />
     <HohmannWindowDialog v-model="hohmannWindowOpen" :route="hohmannWindowRoute" :epoch-ms="simEpochMs" @choose="applyCalendarEpoch" />
 
@@ -382,7 +382,7 @@
           <q-btn flat round dense icon="close" aria-label="关闭梅西耶目录" @click="messierCatalogOpen = false" />
         </q-card-section>
         <q-list separator>
-          <q-item v-for="body in messierBodies" :key="body.id" clickable @click="openMessierBody(body)">
+          <q-item v-for="body in messierBodies" :key="body.id" clickable @click="messierCatalogOpen = false; openSearchPlace(body)">
             <q-item-section avatar>
               <img v-if="body.messier?.imageUrl" class="messier-thumb" :src="body.messier.imageUrl" alt="" loading="lazy" />
               <q-icon v-else :name="body.category === 'galaxy' ? 'blur_circular' : 'stars'" size="24px" color="blue-grey-5" />
@@ -441,6 +441,16 @@ import PropulsionSettingsPanel from '@/components/PropulsionSettingsPanel.vue';
 import MapDialogHost from '@/components/MapDialogHost.vue';
 import { bodyLocation, bodyMassLabel, bodyMassSourceLabel, categoryLabel, fictionParameterLabels, formatMassTons } from '@/utils/mapLabels';
 import MapToolbar from '@/components/MapToolbar.vue';
+import { encodeRouteShare, readRouteQuery, routeShareUrl } from '@/utils/routeShare';
+import { QUICK_SCALE_JUMPS, type QuickScaleJump } from '@/data/mapScaleJumps';
+import { NBODY_EXPERIMENTS } from '@/data/nbodyPresets';
+import { useMapSearch } from '@/composables/useMapSearch';
+import { useFavorites } from '@/composables/useFavorites';
+import { useViewActions } from '@/composables/useViewActions';
+import { PROPULSION_MODES } from '@/data/propulsionModes';
+import { copyTextToClipboard, dismissBootSplash, updateBootSplash } from '@/utils/browser';
+import { moveWaypoint as moveWaypointItems, removeWaypointAt } from '@/utils/waypoints';
+import { PARKING_ANGLE_LABELS, parkingAltitudeForScale, setParkingAngle } from '@/utils/orbits';
 import { ROUTE_PRESETS, type RoutePreset } from '@/data/routePresets';
 const routePresets = ROUTE_PRESETS;
 import BodyInspectorCard from '@/components/BodyInspectorCard.vue';
@@ -462,7 +472,6 @@ import {
 } from '@/services/communityApi';
 import { useStarMapStore } from '@/stores/starmap-store';
 import type {
-  BodyCategory,
   CelestialBody,
   ManeuverNodeSpec,
   ParkingOrientation,
@@ -556,11 +565,6 @@ const messierBodies = computed(() =>
   allBodies.value.filter((body) => body.messier).sort((a, b) => a.messier!.number - b.messier!.number),
 );
 
-function openMessierBody(body: CelestialBody) {
-  messierCatalogOpen.value = false;
-  openSearchPlace(body);
-}
-
 // Pinia Store for all persisted settings, layers, ship & multi-node flight plan
 const starMapStore = useStarMapStore();
 starMapStore.$subscribe(() => {
@@ -631,10 +635,6 @@ const cameraTelemetry = ref<CameraTelemetry>({
   visibleStars: 0,
 });
 
-function onCameraTelemetry(data: CameraTelemetry) {
-  cameraTelemetry.value = data;
-}
-
 const currentFrameInfo = computed(
   () => REFERENCE_FRAMES.find((f) => f.id === referenceFrame.value) ?? REFERENCE_FRAMES[0]!,
 );
@@ -671,11 +671,6 @@ const primaryFrames = computed(() =>
   REFERENCE_FRAMES.filter((f) => primaryFrameIds.includes(f.id)),
 );
 const isSecondaryFrameActive = computed(() => !primaryFrameIds.includes(referenceFrame.value));
-
-function selectFrame(id: ReferenceFrameId) {
-  referenceFrame.value = id;
-  frameMenuOpen.value = false;
-}
 
 // Live Simulation Clock & Time Warp (starts PAUSED by default so launch epoch stays exact!)
 const simEpochMs = ref<number>(Date.now());
@@ -855,13 +850,13 @@ function seekHistoricalMission(event: Event) {
 }
 
 // Search State
-const searchQuery = ref('');
-const searchOpen = ref(false);
-const searchFiltersOpen = ref(false);
-const searchCategory = ref<BodyCategory | 'all'>('all');
-const searchMaxDistance = ref('');
-const searchTargetId = ref<string | null>(null);
-const searchInput = ref<InstanceType<typeof MapSearchBox> | null>(null);
+const {
+  query: searchQuery, open: searchOpen, filtersOpen: searchFiltersOpen,
+  category: searchCategory, maxDistance: searchMaxDistance, targetId: searchTargetId,
+  input: searchInput, categories: searchCategories, hasFilters: hasSearchFilters,
+  results: searchResults, mapMatches: mapSearchMatches,
+  toggleFilters: toggleSearchFilters, resetFilters: resetSearchFilters,
+} = useMapSearch(bodyCatalog, allBodies);
 type RoutePointKind = 'origin' | 'destination' | 'waypoint';
 const pickingTarget = ref<RoutePointKind | null>(null);
 const compactLayout = ref(false);
@@ -895,25 +890,6 @@ function focusSearchFor(target: RoutePointKind) {
   searchOpen.value = true;
   searchInput.value?.input?.focus();
 }
-
-interface QuickScaleJump {
-  id: string;
-  label: string;
-  distLy?: number;
-  bodyId?: string;
-  frame?: ReferenceFrameId;
-}
-
-const quickScaleJumps: QuickScaleJump[] = [
-  { id: 'earth', label: '地球近轨', bodyId: 'earth', frame: 'geocentric_equatorial' },
-  { id: 'solar', label: '太阳系', distLy: 0.00018, frame: 'heliocentric_ecliptic' },
-  { id: 'kerbol', label: '坎巴拉星系', bodyId: 'kerbol', frame: 'heliocentric_ecliptic' },
-  { id: 'trappist', label: 'TRAPPIST-1', bodyId: 'trappist-1', frame: 'heliocentric_ecliptic' },
-  { id: 'nearby', label: '近邻恒星', distLy: 24, frame: 'heliocentric_ecliptic' },
-  { id: 'galaxy', label: '银河系', distLy: 65_000, frame: 'galactocentric' },
-  { id: 'local_group', label: '本星系群', distLy: 3_600_000, frame: 'galactocentric' },
-  { id: 'extragalactic', label: '河外星系', distLy: 250_000_000, frame: 'galactocentric' },
-];
 
 function jumpToPresetScale(item: QuickScaleJump) {
   if (item.frame) referenceFrame.value = item.frame;
@@ -1193,56 +1169,18 @@ function applyNBodyExperiment(kind: 'lunar' | 'mars' | 'jupiter') {
   planEpochMs.value = simEpochMs.value;
   const earth = findBodyByKey('earth');
   if (earth) originBody.value = earth;
-
-  if (kind === 'lunar') {
-    const moon = findBodyByKey('moon');
-    if (moon) destBody.value = moon;
-    nbodyParkingAltKm.value = 400;
-    nbodyHorizonDays.value = 14;
-    maneuverNodes.value = [
-      { id: 'mn-l1', label: 'TLI 离轨', tDays: 0, progradeKmS: 3.12, normalKmS: 0, radialKmS: 0 },
-      { id: 'mn-l2', label: 'LOI 捕获', tDays: 4.6, progradeKmS: -0.82, normalKmS: 0, radialKmS: 0 },
-    ];
-    activeManeuverNodeId.value = 'mn-l1';
-    referenceFrame.value = 'earth_moon_rotating';
-    setTimeout(() => mapRef.value?.jumpToDistanceLy(0.00000012, false), 60);
-  } else if (kind === 'mars') {
-    const mars = findBodyByKey('mars');
-    if (mars) destBody.value = mars;
-    nbodyParkingAltKm.value = 400;
-    nbodyHorizonDays.value = 365;
-    maneuverNodes.value = [
-      { id: 'mn-m1', label: 'TMI 注入', tDays: 0, progradeKmS: 3.68, normalKmS: 0, radialKmS: 0 },
-      { id: 'mn-m2', label: '中途修正', tDays: 120, progradeKmS: 0.15, normalKmS: 0.1, radialKmS: 0 },
-      { id: 'mn-m3', label: 'MOI 捕获', tDays: 258, progradeKmS: -1.65, normalKmS: 0, radialKmS: 0 },
-    ];
-    activeManeuverNodeId.value = 'mn-m1';
-    referenceFrame.value = 'heliocentric_ecliptic';
-    setTimeout(() => mapRef.value?.jumpToDistanceLy(0.000045, true), 60);
-  } else if (kind === 'jupiter') {
-    const jupiter = findBodyByKey('jupiter');
-    if (jupiter) destBody.value = jupiter;
-    nbodyParkingAltKm.value = 400;
-    nbodyHorizonDays.value = 900;
-    maneuverNodes.value = [
-      { id: 'mn-j1', label: '高能注入', tDays: 0, progradeKmS: 6.3, normalKmS: 0, radialKmS: 0 },
-      { id: 'mn-j2', label: '深空修正', tDays: 320, progradeKmS: 0.25, normalKmS: 0, radialKmS: 0.1 },
-    ];
-    activeManeuverNodeId.value = 'mn-j1';
-    referenceFrame.value = 'heliocentric_ecliptic';
-    setTimeout(() => mapRef.value?.jumpToDistanceLy(0.00012, true), 60);
-  }
+  const experiment = NBODY_EXPERIMENTS[kind];
+  const destination = findBodyByKey(experiment.destinationKey);
+  if (destination) destBody.value = destination;
+  nbodyParkingAltKm.value = experiment.parkingAltKm;
+  nbodyHorizonDays.value = experiment.horizonDays;
+  maneuverNodes.value = experiment.nodes.map((node) => ({ ...node }));
+  activeManeuverNodeId.value = experiment.nodes[0]?.id ?? '';
+  referenceFrame.value = experiment.frame;
+  setTimeout(() => mapRef.value?.jumpToDistanceLy(experiment.zoomLy, experiment.zoomInstant), 60);
 }
 
-const propulsionModes: Array<{ id: PropulsionMode; label: string }> = [
-  { id: 'hohmann', label: '霍曼' },
-  { id: 'nbody_maneuver', label: '变轨N体' },
-  { id: 'constant_accel', label: '恒加速' },
-  { id: 'accel_coast_decel', label: '三段巡航' },
-  { id: 'warp', label: '曲速' },
-  { id: 'hyperspace', label: '超空间' },
-  { id: 'wormhole', label: '科幻航道' },
-];
+const propulsionModes = PROPULSION_MODES;
 
 const displayCoastSpeed = computed({
   get: () => coastSpeedUnit.value === 'c'
@@ -1278,17 +1216,17 @@ const waypointFuelOptions = computed(() => ({
   refuelPayloadTons: selectedShip.value.orbitalDepot ? starshipPayloadTons.value : 0,
 }));
 
+
 function moveWaypoint(index: number, offset: -1 | 1) {
   const from = resolvedWaypoints.value[index]?.index;
   const to = resolvedWaypoints.value[index + offset]?.index;
   if (from === undefined || to === undefined) return;
-  const stops = [...waypoints.value];
-  [stops[from], stops[to]] = [stops[to]!, stops[from]!];
-  waypoints.value = stops;
+  const next = moveWaypointItems(waypoints.value, from, offset);
+  if (next) waypoints.value = next;
 }
 
 function removeWaypoint(index: number) {
-  waypoints.value = waypoints.value.filter((_, current) => current !== index);
+  waypoints.value = removeWaypointAt(waypoints.value, index);
 }
 
 // Always anchor planning launch epoch to current bottom clock time (simEpochMs),
@@ -1299,11 +1237,7 @@ const parkingOrientations = reactive({
   departure: { manual: false, angles: [0, 0, 0, 0] as ParkingOrientation },
   arrival: { manual: false, angles: [0, 0, 0, 0] as ParkingOrientation },
 });
-const parkingAngleLabels = ['倾角 i（°）', '升交点经度 Ω（°）', '近心点幅角 ω（°）', '真近点角 ν（°）'] as const;
-function setParkingAngle(angles: ParkingOrientation, index: number, value: string | number | null) {
-  const angle = Number(value);
-  if (value !== '' && value !== null && Number.isFinite(angle)) angles[index] = Math.min(index === 0 ? 180 : 360, Math.max(0, angle));
-}
+const parkingAngleLabels = PARKING_ANGLE_LABELS;
 const nbodyRoute = shallowRef<RoutePlan | null>(null);
 const nbodyPending = ref(false);
 const nbodyError = ref('');
@@ -1370,11 +1304,6 @@ watch(
 const hohmannWindowOpen = ref(false);
 const departureParkingScale = computed(() => originBody.value?.fiction?.work === '星际拓荒' ? originBody.value.orbit?.parkingAltKm : undefined);
 const arrivalParkingScale = computed(() => destBody.value?.fiction?.work === '星际拓荒' ? destBody.value.orbit?.parkingAltKm : undefined);
-
-function parkingAltitudeForScale(altitude: number, compactDefault?: number) {
-  if (compactDefault) return altitude <= compactDefault * 1.4 ? altitude : compactDefault;
-  return altitude;
-}
 
 const departureParkingAltitude = computed({
   get: () => parkingAltitudeForScale(originOrbitAltKm.value, departureParkingScale.value),
@@ -1644,92 +1573,43 @@ function stopNavigation() {
   }
 }
 
-function toggleFollowShipNav() {
-  cockpitView.value = false;
-  followShipNav.value = !followShipNav.value;
-  if (followShipNav.value) {
-    mapRef.value?.focusCameraOnRoute(0.55);
-  }
-}
-
-function toggleCockpitView() {
-  cockpitView.value = !cockpitView.value;
-  if (cockpitView.value) {
-    viewMode.value = '3d';
-  } else {
-    mapRef.value?.focusCameraOnRoute();
-  }
-}
-
-function toggleMapView() {
-  cockpitView.value = false;
-  viewMode.value = viewMode.value === '3d' ? '2d' : '3d';
-}
+const { toggleFollowShipNav, toggleCockpitView, toggleMapView } = useViewActions({
+  followShipNav,
+  focusRoute: (distanceLy) => mapRef.value?.focusCameraOnRoute(distanceLy),
+});
 
 /**
  * Build a compact shareable URL encoding the active route, spacecraft, reference frame, and orbit parameters.
  */
 function buildShareUrl(): string {
-  const params = new URLSearchParams();
-  params.set('from', originId.value);
-  params.set('to', destId.value);
-  for (const [index, stop] of waypoints.value.entries()) {
-    params.append('via', stop.bodyId);
-    if (stop.refuelTons > 0) params.set(`fuel${index}`, String(stop.refuelTons));
-  }
-  params.set('mode', propulsionMode.value);
-  params.set('ship', selectedShipId.value);
-  params.set('frame', referenceFrame.value);
-  if (referenceFrame.value === 'body_inertial') {
-    params.set('forig', customFrameOriginId.value);
-  }
-  if (viewMode.value === '2d') {
-    params.set('view', '2d');
-  }
-  if (propulsionMode.value === 'hohmann' && hohmannSpeedFactor.value > 1.02) params.set('spd', hohmannSpeedFactor.value.toFixed(1));
-  if (propulsionMode.value !== 'nbody_maneuver') {
-    if (originOrbitAltKm.value !== 200) params.set('oalt', String(originOrbitAltKm.value));
-    if (originOrbitEcc.value > 0.01) params.set('oecc', originOrbitEcc.value.toFixed(2));
-    if (originBurnAnomalyDeg.value > 0) params.set('onu', String(originBurnAnomalyDeg.value));
-    for (const side of ['departure', 'arrival'] as const) {
-      const orientation = parkingOrientations[side];
-      if (orientation.manual) params.set(side === 'departure' ? 'oplane' : 'tplane', orientation.angles.join(','));
-    }
-    if (targetCaptureMode.value !== 'auto') params.set('cap', targetCaptureMode.value);
-    if (targetCaptureMode.value !== 'flyby' && (targetCaptureMode.value !== 'auto' || arrivalParkingScale.value)) {
-      params.set('talt', String(targetOrbitAltKm.value));
-    }
-    if (targetCaptureMode.value === 'elliptical') {
-      params.set('tecc', targetOrbitEcc.value.toFixed(2));
-    }
-  }
-  if (propulsionMode.value === 'constant_accel' || propulsionMode.value === 'accel_coast_decel') {
-    params.set('acc', customAccelG.value.toFixed(2));
-    if (propulsionMode.value === 'accel_coast_decel') params.set('coast', String(coastSpeedKmS.value));
-  } else if (propulsionMode.value === 'warp') {
-    params.set('warp', customWarp.value.toFixed(2));
-  } else if (propulsionMode.value === 'hyperspace') {
-    params.set('hyp', customHyperClass.value.toFixed(2));
-  }
-  const base = `${window.location.origin}${window.location.pathname}`;
-  const isHash = window.location.hash.startsWith('#/');
-  return isHash ? `${base}#/?${params.toString()}` : `${base}?${params.toString()}`;
+  return routeShareUrl(encodeRouteShare({
+    originId: originId.value,
+    destId: destId.value,
+    waypoints: waypoints.value,
+    mode: propulsionMode.value,
+    shipId: selectedShipId.value,
+    frame: referenceFrame.value,
+    frameOriginId: customFrameOriginId.value,
+    viewMode: viewMode.value,
+    hohmannSpeedFactor: hohmannSpeedFactor.value,
+    originOrbitAltKm: originOrbitAltKm.value,
+    originOrbitEcc: originOrbitEcc.value,
+    originBurnAnomalyDeg: originBurnAnomalyDeg.value,
+    parkingOrientations,
+    targetCaptureMode: targetCaptureMode.value,
+    targetOrbitAltKm: targetOrbitAltKm.value,
+    targetOrbitEcc: targetOrbitEcc.value,
+    arrivalParkingScale: arrivalParkingScale.value,
+    customAccelG: customAccelG.value,
+    coastSpeedKmS: coastSpeedKmS.value,
+    customWarp: customWarp.value,
+    customHyperClass: customHyperClass.value,
+  }), window.location);
 }
 
-async function copyShareLink() {
+function copyShareLink() {
   const url = buildShareUrl();
-  try {
-    await navigator.clipboard.writeText(url);
-  } catch {
-    const ta = document.createElement('textarea');
-    ta.value = url;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
-  }
+  void copyTextToClipboard(url);
   // Also update browser address bar cleanly without reloading
   window.history.replaceState(null, '', url);
   shareCopied.value = true;
@@ -1743,9 +1623,7 @@ async function copyShareLink() {
  * Parse shared URL query parameters (works for both ?... and #/?...) and restore the exact route & parameters.
  */
 function applyRouteFromUrl(query?: string): boolean {
-  const hashQIdx = window.location.hash.indexOf('?');
-  const rawQuery = query ??
-    (hashQIdx >= 0 ? window.location.hash.slice(hashQIdx + 1) : window.location.search.replace(/^\?/, ''));
+  const rawQuery = query ?? readRouteQuery(window.location.hash, window.location.search);
   if (!rawQuery) return false;
 
   const params = new URLSearchParams(rawQuery);
@@ -1827,29 +1705,6 @@ function applyRouteFromUrl(query?: string): boolean {
 }
 
 // Search & Filtering
-const searchCategories = computed(() => [...new Set(allBodies.value.map((body) => body.category))]);
-const hasSearchFilters = computed(() => searchCategory.value !== 'all' || searchMaxDistance.value !== '');
-const searchResults = computed(() => {
-  if (!hasSearchFilters.value) return bodyCatalog.value.search(searchQuery.value);
-  const limit = searchMaxDistance.value === '' ? Infinity : Number(searchMaxDistance.value);
-  const results = bodyCatalog.value.query(searchQuery.value, (body) =>
-    (searchCategory.value === 'all' || searchCategory.value === body.category) && body.distLy <= limit,
-  );
-  if (!searchQuery.value.trim()) results.sort((a, b) => a.distLy - b.distLy);
-  return results.slice(0, 16);
-});
-const mapSearchMatches = computed(() => searchOpen.value && (searchQuery.value.trim() || hasSearchFilters.value)
-  ? searchResults.value : []);
-
-function toggleSearchFilters() {
-  searchFiltersOpen.value = !searchOpen.value || !searchFiltersOpen.value;
-  searchOpen.value = true;
-}
-
-function resetSearchFilters() {
-  searchCategory.value = 'all';
-  searchMaxDistance.value = '';
-}
 
 
 function clearSearch() {
@@ -2035,17 +1890,7 @@ function ctxSetFrameOrigin() {
   contextMenu.value = null;
 }
 
-function isFavorite(bodyId: string): boolean {
-  return favoriteBodyIds.value.includes(bodyId);
-}
-
-function toggleFavorite(bodyId: string) {
-  if (favoriteBodyIds.value.includes(bodyId)) {
-    favoriteBodyIds.value = favoriteBodyIds.value.filter((id) => id !== bodyId);
-  } else {
-    favoriteBodyIds.value = [bodyId, ...favoriteBodyIds.value];
-  }
-}
+const { isFavorite, toggleFavorite } = useFavorites();
 
 function ctxToggleFavorite() {
   if (!contextMenu.value?.body) return;
@@ -2200,21 +2045,6 @@ function resetSavedSettings() {
 }
 
 
-function updateBootSplash(pct: number, text: string) {
-  const bar = document.getElementById('boot-splash-bar');
-  const status = document.getElementById('boot-splash-status');
-  if (bar) bar.style.width = `${Math.max(8, Math.min(100, pct))}%`;
-  if (status) status.textContent = text;
-}
-
-function dismissBootSplash() {
-  const el = document.getElementById('astronav-boot-splash');
-  if (!el) return;
-  updateBootSplash(100, '星图与轨道引擎已就绪');
-  el.classList.add('is-ready');
-  setTimeout(() => el.remove(), 480);
-}
-
 onMounted(async () => {
   const galaxiesRequest = loadGalaxyCatalog(deepSpaceBodies.value);
   try {
@@ -2331,6 +2161,16 @@ watch(
 </script>
 
 <style scoped lang="scss" src="./page.scss"></style>
+
+
+
+
+
+
+
+
+
+
 
 
 
