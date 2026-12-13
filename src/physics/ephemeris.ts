@@ -12,6 +12,15 @@ const ranks: Record<EphemerisPrecision, number> = { coarse: 0, standard: 1, prec
 type Source = Pick<EphemerisSeries, 'source' | 'precision' | 'positionErrorKm'>;
 type Edge = { centerId: string | null; state: OrbitalState; source: Source };
 const zero = (): OrbitalState => ({ positionKm: [0, 0, 0], velocityKmS: [0, 0, 0] });
+const MAX_DATE_EPOCH_MS = 8.64e15;
+const finiteState = (state: OrbitalState): boolean =>
+  state.positionKm.every(Number.isFinite) && state.velocityKmS.every(Number.isFinite);
+const staticState = (body: CelestialBody, epochMs: number, referenceMs: number): OrbitalState => {
+  const velocityKmS = body.velKmS ?? [0, 0, 0];
+  const elapsedSec = Number.isFinite(epochMs - referenceMs) ? (epochMs - referenceMs) / 1000 : 0;
+  const positionKm = add(scale(body.posLy, LY_IN_KM), scale(velocityKmS, elapsedSec));
+  return finiteState({ positionKm, velocityKmS }) ? { positionKm, velocityKmS } : zero();
+};
 
 /** One resolver per catalog/solver request. Dataset selection is local to each orbital edge. */
 export function createEphemeris(lookup: ReadonlyMap<string, CelestialBody>, referenceMs: number, options: EphemerisOptions = {}) {
@@ -30,19 +39,20 @@ export function createEphemeris(lookup: ReadonlyMap<string, CelestialBody>, refe
     (a.positionErrorKm ?? Infinity) - (b.positionErrorKm ?? Infinity));
 
   function builtin(body: CelestialBody, epochMs: number): Edge {
-    if (isSolarEphemerisBody(body)) {
+    if (isSolarEphemerisBody(body) && Math.abs(epochMs) <= MAX_DATE_EPOCH_MS) {
       const parent = body.orbit?.parentId;
       const centerId = parent && lookup.has(parent) && isSolarSystemEphemerisBody(parent) ? parent : null;
       return { centerId, state: solarStateAt(body.id, epochMs, centerId ?? 'sol'),
         source: { source: 'solar-analytic', precision: 'standard' } };
     }
-    if (body.orbit && lookup.has(body.orbit.parentId)) {
+    if (body.orbit && lookup.has(body.orbit.parentId) && Math.abs(epochMs) <= MAX_DATE_EPOCH_MS) {
       const rel = computeOrbitPositionLy(body.orbit, new Date(epochMs));
-      return { centerId: body.orbit.parentId, state: { positionKm: scale(rel.posLy, LY_IN_KM), velocityKmS: rel.velKmS },
-        source: { source: 'catalog-kepler', precision: 'standard' } };
+      const state = { positionKm: scale(rel.posLy, LY_IN_KM), velocityKmS: rel.velKmS };
+      if (finiteState(state)) {
+        return { centerId: body.orbit.parentId, state, source: { source: 'catalog-kepler', precision: 'standard' } };
+      }
     }
-    const v = body.orbit ? zero().velocityKmS : body.velKmS ?? zero().velocityKmS;
-    return { centerId: null, state: { positionKm: add(scale(body.posLy, LY_IN_KM), scale(v, (epochMs - referenceMs) / 1000)), velocityKmS: v },
+    return { centerId: null, state: staticState(body, epochMs, referenceMs),
       source: { source: 'catalog-linear', precision: 'coarse' } };
   }
 
@@ -72,9 +82,10 @@ export function createEphemeris(lookup: ReadonlyMap<string, CelestialBody>, refe
   }
 
   function stateAt(body: CelestialBody, epochMs: number, center?: CelestialBody) {
-    if (!Number.isFinite(epochMs) || Math.abs(epochMs) > 8.64e15) return;
+    if (!Number.isFinite(epochMs)) return;
     if (center?.id === body.id) return { state: zero(), sources: [] as Source[] };
     const first = path(body, epochMs);
+    if (!first) return;
     const second = center ? path(center, epochMs) : [];
     if (!first || !second) return;
     const startAt = center ? second.findIndex(edge => edge.centerId === body.id) : -1;
@@ -89,7 +100,8 @@ export function createEphemeris(lookup: ReadonlyMap<string, CelestialBody>, refe
     const sum = (edges: Edge[]) => edges.reduce((acc, edge) => ({ positionKm: add(acc.positionKm, edge.state.positionKm), velocityKmS: add(acc.velocityKmS, edge.state.velocityKmS) }), zero());
     const a = sum(positive);
     const b = sum(negative);
-    return { state: { positionKm: subtract(a.positionKm, b.positionKm), velocityKmS: subtract(a.velocityKmS, b.velocityKmS) }, sources };
+    const state = { positionKm: subtract(a.positionKm, b.positionKm), velocityKmS: subtract(a.velocityKmS, b.velocityKmS) };
+    return finiteState(state) ? { state, sources } : undefined;
   }
   function requireState(body: CelestialBody, epochMs: number, center?: CelestialBody): OrbitalState {
     const result = stateAt(body, epochMs, center);

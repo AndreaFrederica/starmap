@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stationSpec } from '../data/fictionStations';
+import { computeSafeBoundingSphere } from './geometrySafety';
 
 const steel = 0x8394a6,
   white = 0xe2e6e7,
@@ -279,7 +280,7 @@ export function createStationModel(id: string, color: string) {
   // Bake paint and transforms together so the whole station rotates as one mesh.
   const geometry = mergeGeometries(parts);
   geometry.center();
-  geometry.computeBoundingSphere();
+  computeSafeBoundingSphere(geometry, `station:${id}`);
   const size = 1 / geometry.boundingSphere!.radius;
   geometry.scale(size, size, size);
   const mesh = new T.Mesh(

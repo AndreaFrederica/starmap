@@ -21,6 +21,17 @@ import { C_KM_S, computeShipDeltaVKmS, G0_KM_S2, HAIL_MARY_CONSTANT_ACCEL } from
 import { formatSpeed } from '@/physics/format';
 import { estimateStellarMassSolar } from '@/data/stellarParameters';
 import { catalogStateAt, createEphemeris, type EphemerisOptions } from '@/physics/ephemeris';
+
+const MAX_DATE_EPOCH_MS = 8_640_000_000_000_000n;
+function epochMsWithinDateRange(baseMs: number, offsetSec: number): number | undefined {
+  if (!Number.isFinite(baseMs) || !Number.isFinite(offsetSec)) return;
+  const base = BigInt(Math.trunc(baseMs));
+  const offset = BigInt(Math.trunc(offsetSec * 1000));
+  const epoch = base + offset;
+  if (epoch < -MAX_DATE_EPOCH_MS || epoch > MAX_DATE_EPOCH_MS) return;
+  return Number(epoch);
+}
+
 import { bodyAncestry, bodyGravity } from './system';
 import { add, cross, dot, norm, propagateKepler, scale, subtract, type OrbitalState } from '@/physics/orbits';
 import { sampleTransferArc, transferCandidates, type TransferArc } from '@/physics/transfer';
@@ -1044,10 +1055,16 @@ export function computeConstantAccelRoute(
   const initialTimeSec = flightForDistance(interceptDistLy).timeSec;
   let lowSec = 0;
   let highSec = initialTimeSec / 8;
+  const maxOffsetSec = Number(MAX_DATE_EPOCH_MS - BigInt(Math.trunc(launchMs))) / 1000;
   for (let attempt = 0; attempt < 120; attempt++) {
-    const position = getTargetPosAtOffsetSec(highSec);
-    const range = distanceLy(startPosLy, position);
-    if (!Number.isFinite(range) || highSec > (8.64e15 - launchMs) / 1000) break;
+    if (!Number.isFinite(highSec) || highSec > maxOffsetSec) break;
+    const targetEpochMs = epochMsWithinDateRange(launchMs, highSec);
+    if (targetEpochMs === undefined) break;
+    const position = ephemeris.requireState(destination, targetEpochMs);
+    const arrival = arrivalOnOrbit(position);
+    const targetPosition = scale(add(position.positionKm, arrival?.state.positionKm ?? [0, 0, 0]), 1 / LY_IN_KM);
+    const range = distanceLy(startPosLy, targetPosition);
+    if (!Number.isFinite(range)) break;
     if (flightForDistance(range).timeSec <= highSec) {
       for (let refinement = 0; refinement < 48; refinement++) {
         const middleSec = (lowSec + highSec) / 2;
@@ -1081,8 +1098,41 @@ export function computeConstantAccelRoute(
   const dAccCapKm = (distKm - dCoastKm) / 2;
   const peakBeta = peakVelKmS / C_KM_S;
   const peakSpeedLabel = formatSpeed(peakVelKmS, peakBeta);
-  // Relativistic Δv is ONLY spent during acceleration + deceleration (zero propellant spent during coast!)
-  const arrivalCenter = ephemeris.requireState(destination, launchMs + coordTimeSec * 1000);
+  // Relativistic Δv is ONLY spent during acceleration + deceleration (zero propellant spent during coast!).
+  // Keep the long-duration calculation in floating-point seconds, but use BigInt for the
+  // epoch range check so a huge duration cannot overflow into an invalid JavaScript Date.
+  const arrivalEpochMs = epochMsWithinDateRange(launchMs, coordTimeSec);
+  if (arrivalEpochMs === undefined || !Number.isFinite(coordTimeSec) || coordTimeSec <= 0) {
+    return {
+      id: `constant-accel-${origin.id}-${destination.id}`,
+      title: '没有可用的相对论转移解',
+      subtitle: '航程时间超出星历日期范围',
+      mode,
+      color: '#38bdf8',
+      origin,
+      destination,
+      ship,
+      directDistanceLy: distanceLy(origin.posLy, destination.posLy),
+      pathDistanceLy: 0,
+      requiredDeltaVKmS: 0,
+      shipDeltaVKmS: shipDv,
+      deltaVUtilization: 0,
+      feasible: false,
+      feasibilityNote: '航程时间超出当前星历和日历的可表示范围，已使用 BigInt 检查并停止继续传播。',
+      propellantNeededTons: 0,
+      coordTimeSec: 0,
+      properTimeSec: 0,
+      peakVelKmS: 0,
+      peakBeta: 0,
+      peakGamma: 1,
+      accelUsedG: accelG,
+      pointsLy: [],
+      pointTimesSec: [],
+      steps: [],
+      notes: ['长时间算术使用 BigInt 进行范围保护。'],
+    };
+  }
+  const arrivalCenter = ephemeris.requireState(destination, arrivalEpochMs);
   const arrival = arrivalOnOrbit(arrivalCenter);
   destArrivalPosLy = scale(add(arrivalCenter.positionKm, arrival?.state.positionKm ?? [0, 0, 0]), 1 / LY_IN_KM);
   const chord = scale(subtract(destArrivalPosLy, startPosLy), LY_IN_KM);

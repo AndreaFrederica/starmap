@@ -249,6 +249,7 @@ import { formatDistanceLy, formatDurationSec, formatSpeed } from '@/physics/form
 import { sampleRouteAtProgress } from '@/physics/trajectory';
 import { missionCenterPosition, type MissionCenters } from '@/data/historicalMissions';
 import { transformToFrame, type FrameContext } from '@/physics/frames';
+import { computeSafeBoundingSphere, isFinitePosition } from '@/rendering/geometrySafety';
 import {
   getAccretionDiskTexture,
   getCrispStarTexture,
@@ -692,11 +693,13 @@ function updateMissionBodyOrbit(line: THREE.Line, body: CelestialBody, unitLy: n
       position[2] - sampledParent[2] + parent[2],
     ] : position;
     icrsToScene(anchoredPosition, unitLy, scenePoint);
-    attribute.setXYZ(i, scenePoint.x, scenePoint.y, scenePoint.z);
+    attribute.setXYZ(i, isFinitePosition(scenePoint.x, scenePoint.y, scenePoint.z) ? scenePoint.x : 0,
+      isFinitePosition(scenePoint.x, scenePoint.y, scenePoint.z) ? scenePoint.y : 0,
+      isFinitePosition(scenePoint.x, scenePoint.y, scenePoint.z) ? scenePoint.z : 0);
   }
   line.visible = true;
   attribute.needsUpdate = true;
-  line.geometry.computeBoundingSphere();
+  computeSafeBoundingSphere(line.geometry, 'mission orbit');
   return true;
 }
 
@@ -1586,7 +1589,8 @@ function rebuildStarCatalogBuffers() {
 
   for (let i = 0; i < count; i++) {
     const s = props.catalog.stars[i]!;
-    starFrameCache[i] = transformToFrame(s.posLy, props.referenceFrame, ctx);
+    const transformed = transformToFrame(s.posLy, props.referenceFrame, ctx);
+    starFrameCache[i] = transformed.every(Number.isFinite) ? transformed : [0, 0, 0];
     col.set(s.color);
     colors[i * 3] = col.r;
     colors[i * 3 + 1] = col.g;
@@ -2031,7 +2035,8 @@ function rebuildCatalogGalaxyPoints() {
 
   const positions = new Float32Array(props.catalog.galaxies.length * 3);
   for (const [index, galaxy] of props.catalog.galaxies.entries()) {
-    positions.set(galaxy.posLy, index * 3);
+    const position = galaxy.posLy.every(Number.isFinite) ? galaxy.posLy : [0, 0, 0] as Vec3;
+    positions.set(position, index * 3);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -2179,7 +2184,7 @@ function updateSolarSystemFrame(unitLy: number): { visible: number; culled: numb
         dst[i * 3 + 2] = tmpPos.z;
       }
       attr.needsUpdate = true;
-      node.orbitLine.geometry.computeBoundingSphere();
+      computeSafeBoundingSphere(node.orbitLine.geometry, 'solar orbit');
     }
   }
 
@@ -2680,7 +2685,7 @@ function updateAndromedaImage(unitLy: number) {
       positions.setXYZ(i, right, up / foreshortening, 0);
     }
     positions.needsUpdate = true;
-    andromedaImage.geometry.computeBoundingSphere();
+    computeSafeBoundingSphere(andromedaImage.geometry, 'Andromeda image');
     andromedaImage.material.map = texture;
     andromedaImage.material.needsUpdate = true;
   }
@@ -2928,7 +2933,7 @@ function updateDynamicVectors(unitLy: number) {
       : 0;
     activeRouteLine.geometry.setDrawRange(Math.max(0, visibleStart), activeRouteCurvePtsLy.length - Math.max(0, visibleStart));
     attr.needsUpdate = true;
-    activeRouteLine.geometry.computeBoundingSphere();
+    computeSafeBoundingSphere(activeRouteLine.geometry, 'active route');
   }
 
   // 1b. Selected Celestial Body Highlighted Orbit (Solar planets/Moon Principia orbit OR Star proper-motion trail!)
@@ -2986,7 +2991,7 @@ function updateDynamicVectors(unitLy: number) {
           }
         }
         attr.needsUpdate = true;
-        selectedOrbitLine.geometry.computeBoundingSphere();
+        computeSafeBoundingSphere(selectedOrbitLine.geometry, 'selected orbit');
         (selectedOrbitLine.material as THREE.LineBasicMaterial).color.set(sel.color || '#38bdf8');
         }
       }
@@ -3009,7 +3014,7 @@ function updateDynamicVectors(unitLy: number) {
           dst[i * 3 + 2] = tmp.z;
         }
         attr.needsUpdate = true;
-        selectedOrbitLine.geometry.computeBoundingSphere();
+        computeSafeBoundingSphere(selectedOrbitLine.geometry, 'selected orbit');
         (selectedOrbitLine.material as THREE.LineBasicMaterial).color.set(sel.color || '#60a5fa');
       } else {
         selectedOrbitLine.visible = false;
@@ -3035,7 +3040,7 @@ function updateDynamicVectors(unitLy: number) {
         dst[i * 3 + 2] = tmp.z;
       }
       attr.needsUpdate = true;
-      selectedOrbitLine.geometry.computeBoundingSphere();
+      computeSafeBoundingSphere(selectedOrbitLine.geometry, 'selected orbit');
       (selectedOrbitLine.material as THREE.LineBasicMaterial).color.set(sel.color || '#fbbf24');
     } else if (sel.velKmS && Math.hypot(sel.velKmS[0], sel.velKmS[1], sel.velKmS[2]) > 0.5) {
       // Nearby star real 3D space-velocity proper motion trajectory (±25,000 years)
@@ -3058,7 +3063,7 @@ function updateDynamicVectors(unitLy: number) {
           dst[i * 3 + 2] = tmp.z;
         }
         attr.needsUpdate = true;
-        selectedOrbitLine.geometry.computeBoundingSphere();
+        computeSafeBoundingSphere(selectedOrbitLine.geometry, 'selected orbit');
         (selectedOrbitLine.material as THREE.LineBasicMaterial).color.set('#60a5fa');
       }
     } else {
@@ -3167,7 +3172,7 @@ function updateDynamicVectors(unitLy: number) {
         dst[i * 3 + 2] = tmp.z;
       }
       attr.needsUpdate = true;
-      parkingOrbitLine.geometry.computeBoundingSphere();
+      computeSafeBoundingSphere(parkingOrbitLine.geometry, 'parking orbit');
     }
   }
 
@@ -3259,7 +3264,7 @@ function updateDynamicVectors(unitLy: number) {
           dst[i * 3 + 2] = tmp.z;
         }
         attr.needsUpdate = true;
-        ellipseLine.geometry.computeBoundingSphere();
+        computeSafeBoundingSphere(ellipseLine.geometry, 'conic ellipse');
       }
 
       // Draw Hyperbolic Escape (interplanetary departure only; local planet-moon main curve already departs Pe tangentially!)
@@ -3319,7 +3324,7 @@ function updateDynamicVectors(unitLy: number) {
         }
         attr.needsUpdate = true;
         hyperLine.geometry.setDrawRange(0, CONIC_HYPER_SAMPLES + 1);
-        hyperLine.geometry.computeBoundingSphere();
+        computeSafeBoundingSphere(hyperLine.geometry, 'conic hyperbola');
       }
 
       // Compute exact Pe, Burn Point (when ν > 0), & Ap 3D marker positions for KSP floating badges
@@ -4541,7 +4546,8 @@ watch(
     ) {
       const ctx = getFrameContext();
       for (let i = 0; i < props.catalog.stars.length; i++) {
-        starFrameCache[i] = transformToFrame(props.catalog.stars[i]!.posLy, props.referenceFrame, ctx);
+        const transformed = transformToFrame(props.catalog.stars[i]!.posLy, props.referenceFrame, ctx);
+        starFrameCache[i] = transformed.every(Number.isFinite) ? transformed : [0, 0, 0];
       }
       starBufferDirty = true;
     }
