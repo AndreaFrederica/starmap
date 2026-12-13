@@ -1,17 +1,27 @@
 <template>
-  <div class="right-map-tools">
+  <div class="right-map-tools" :class="{ 'has-inspector': inspectorOpen }">
     <button
       v-if="compactLayout"
       class="tool-item"
       :class="{ active: mobileToolsOpen }"
       :aria-expanded="mobileToolsOpen"
+      aria-controls="mobile-map-tool-group"
       aria-label="地图工具"
       @click="$emit('toggle-mobile-tools')"
     >
       <q-icon name="tune" size="20px" />
       <span>工具</span>
     </button>
-    <div class="tool-group" :class="{ 'is-open': mobileToolsOpen }">
+    <div id="mobile-map-tool-group" class="tool-group" :class="{ 'is-open': mobileToolsOpen }">
+      <button
+        v-if="compactLayout"
+        class="tool-item tool-collapse-item"
+        aria-label="收起地图工具"
+        title="收起工具"
+        @click="$emit('toggle-mobile-tools')"
+      >
+        <q-icon name="chevron_right" size="20px" /><span>收起</span>
+      </button>
       <button class="tool-item" aria-label="云端星表编辑器" @click="$emit('open', 'cloud')">
         <q-icon name="edit" size="18px" /><span>编辑</span>
       </button>
@@ -192,6 +202,7 @@ defineProps<{
   compactLayout: boolean;
   mobileToolsOpen: boolean;
   communityAccount: CommunityAccount | null;
+  inspectorOpen?: boolean;
 }>();
 defineEmits<{
   'toggle-mobile-tools': [];
@@ -336,7 +347,30 @@ const displayPopoverOpen = ref(false);
     padding: 3px;
   }
   .right-map-tools > .tool-item:first-child {
-    display: none;
+    display: flex;
+  }
+  .tool-group {
+    display: flex;
+    max-height: 0;
+    opacity: 0;
+    transform: translateX(8px);
+    visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+    transition: max-height 220ms ease, opacity 160ms ease, transform 220ms ease, visibility 0s linear 220ms;
+  }
+  .tool-group.is-open {
+    max-height: calc(100dvh - var(--map-top, 8px) - var(--map-bottom, 8px) - 158px);
+    opacity: 1;
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+  .tool-collapse-item {
+    color: #64748b;
+    border-bottom: 1px solid #e5e7eb;
+    border-radius: 7px 7px 0 0;
   }
   .tool-divider {
     display: none;

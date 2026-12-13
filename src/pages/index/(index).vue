@@ -259,6 +259,7 @@
       :compact-layout="compactLayout"
       :mobile-tools-open="mobileToolsOpen"
       :community-account="communityAccount"
+      :inspector-open="Boolean(selectedBody && (!compactLayout || (!mobilePlannerOpen && !searchOpen)))"
       @toggle-mobile-tools="toggleMobileTools"
       @open="openTool"
       @toggle-view="toggleMapView"

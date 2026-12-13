@@ -1905,8 +1905,15 @@
   }
 
   .tool-group {
-    display: none;
+    display: grid;
     position: absolute;
+    max-height: 0;
+    opacity: 0;
+    transform: translateX(8px);
+    visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+    transition: max-height 220ms ease, opacity 160ms ease, transform 220ms ease, visibility 0s linear 220ms;
     top: 0;
     right: calc(100% + 6px);
     grid-template-columns: repeat(4, minmax(44px, 1fr));
@@ -1919,7 +1926,12 @@
     box-shadow: 0 4px 16px rgb(0 0 0 / 22%);
 
     &.is-open {
-      display: grid;
+      max-height: calc(100dvh - var(--map-top) - var(--map-bottom) - 158px);
+      opacity: 1;
+      transform: translateX(0);
+      visibility: visible;
+      pointer-events: auto;
+      transition-delay: 0s;
     }
   }
 
@@ -1974,7 +1986,7 @@
 
   .inspector-card {
     left: var(--map-left);
-    right: var(--map-right);
+    right: calc(var(--map-right) + 58px);
     bottom: calc(var(--map-bottom) + 58px);
     width: auto;
     max-height: 48dvh;
