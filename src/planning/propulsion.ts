@@ -40,6 +40,7 @@ import { computeNBodyManeuverRoute, type NBodyManeuverParams } from './nbody';
 import { findGravityAssists } from './gravityAssist';
 import { findRangeWaypoints, rangeLimitedEngine } from './rangeRouting';
 import { parkingBasis, parkingStateOnBasis, propagateLocalEncounter } from '@/physics/localEncounter';
+import { addSecondsToEpochMsBigInt, secondsToMillisecondsBigInt, toEpochMsBigInt } from '@/physics/epoch';
 
 const SEC_PER_YEAR = 365.25 * 86400;
 
@@ -1109,6 +1110,9 @@ export function computeConstantAccelRoute(
       subtitle: '航程时间超出星历日期范围',
       mode,
       color: '#38bdf8',
+      launchEpochMsBigInt: BigInt(Math.trunc(launchMs)),
+      coordTimeMsBigInt: BigInt(Math.trunc(coordTimeSec * 1000)),
+      arrivalEpochMsBigInt: BigInt(Math.trunc(launchMs)) + BigInt(Math.trunc(coordTimeSec * 1000)),
       origin,
       destination,
       ship,
@@ -1120,7 +1124,7 @@ export function computeConstantAccelRoute(
       feasible: false,
       feasibilityNote: '航程时间超出当前星历和日历的可表示范围，已使用 BigInt 检查并停止继续传播。',
       propellantNeededTons: 0,
-      coordTimeSec: 0,
+      coordTimeSec,
       properTimeSec: 0,
       peakVelKmS: 0,
       peakBeta: 0,
@@ -1267,6 +1271,9 @@ export function computeConstantAccelRoute(
         : `Δv 超出飞船携带燃料上限（需 ${requiredDeltaVKmS.toFixed(0)} km/s，可用 ${shipDv.toFixed(0)} km/s）`,
     propellantNeededTons: propNeeded,
     coordTimeSec,
+    coordTimeMsBigInt: BigInt(Math.trunc(coordTimeSec * 1000)),
+    launchEpochMsBigInt: BigInt(Math.trunc(launchMs)),
+    arrivalEpochMsBigInt: BigInt(Math.trunc(launchMs)) + BigInt(Math.trunc(coordTimeSec * 1000)),
     properTimeSec,
     peakVelKmS,
     peakBeta,
@@ -1895,6 +1902,29 @@ export function computeRoute(
   };
 }
 
+function planRoute(
+  mode: PropulsionMode,
+  origin: CelestialBody,
+  destination: CelestialBody,
+  ship: ShipSpec,
+  allBodies: CelestialBody[],
+  wormholes: WormholeLink[],
+  options: PlanOptions,
+): RoutePlan {
+  const route = planRouteRaw(mode, origin, destination, ship, allBodies, wormholes, options);
+  const launchMs = options.launchEpochMs ?? route.launchEpochMs ?? Date.now();
+  const exactLaunch = toEpochMsBigInt(route.launchEpochMs ?? launchMs);
+  const exactDuration = secondsToMillisecondsBigInt(route.coordTimeSec);
+  const exactArrival = addSecondsToEpochMsBigInt(route.launchEpochMs ?? launchMs, route.coordTimeSec);
+  return {
+    ...route,
+    launchEpochMs: route.launchEpochMs ?? launchMs,
+    ...(exactLaunch === undefined ? {} : { launchEpochMsBigInt: exactLaunch }),
+    ...(exactDuration === undefined ? {} : { coordTimeMsBigInt: exactDuration }),
+    ...(exactArrival === undefined ? {} : { arrivalEpochMsBigInt: exactArrival }),
+  };
+}
+
 export function computeItinerary(
   mode: PropulsionMode,
   stops: readonly [CelestialBody, ...CelestialBody[], CelestialBody],
@@ -2098,6 +2128,9 @@ export function computeItinerary(
   if (!last) return computeRoute(mode, origin, destination, ship, allBodies, wormholes, options);
   const valid = !failure && elapsed > 0;
   const sufficient = deltaV <= budget;
+  const exactLaunch = toEpochMsBigInt(launchEpochMs);
+  const exactDuration = secondsToMillisecondsBigInt(elapsed);
+  const exactArrival = addSecondsToEpochMsBigInt(launchEpochMs, elapsed);
   const plan: RoutePlan = {
     id: `itinerary-${stops.map(({ id }) => id).join('-')}`,
     title: '多段航线',
@@ -2130,6 +2163,9 @@ export function computeItinerary(
           : '至少一个航段超出飞船的航行能力'),
     propellantNeededTons: refueling && canRefuel ? spentTons : computePropellantNeededTons(ship, deltaV),
     coordTimeSec: elapsed,
+    ...(exactDuration === undefined ? {} : { coordTimeMsBigInt: exactDuration }),
+    ...(exactLaunch === undefined ? {} : { launchEpochMsBigInt: exactLaunch }),
+    ...(exactArrival === undefined ? {} : { arrivalEpochMsBigInt: exactArrival }),
     properTimeSec: properTime,
     peakVelKmS: peak,
     peakBeta: peak / C_KM_S,
@@ -2162,7 +2198,7 @@ export function computeItinerary(
   return plan;
 }
 
-function planRoute(
+function planRouteRaw(
   mode: PropulsionMode,
   origin: CelestialBody,
   destination: CelestialBody,

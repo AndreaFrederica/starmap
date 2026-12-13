@@ -304,6 +304,12 @@ export interface RoutePlan {
   mode: PropulsionMode;
   /** Epoch corresponding to zero seconds in the trajectory samples. */
   launchEpochMs?: number;
+  /** Exact launch epoch in integer milliseconds for long-duration routes. */
+  launchEpochMsBigInt?: bigint;
+  /** Exact coordinate duration in integer milliseconds for long-duration routes. */
+  coordTimeMsBigInt?: bigint;
+  /** Exact arrival epoch in integer milliseconds for long-duration routes. */
+  arrivalEpochMsBigInt?: bigint;
   /** Recorded spacecraft ephemeris displayed for historical playback. */
   historical?: boolean;
   encounterOrbits?: LocalOrbitConic[];
