@@ -1912,17 +1912,7 @@ function planRoute(
   options: PlanOptions,
 ): RoutePlan {
   const route = planRouteRaw(mode, origin, destination, ship, allBodies, wormholes, options);
-  const launchMs = options.launchEpochMs ?? route.launchEpochMs ?? Date.now();
-  const exactLaunch = toEpochMsBigInt(route.launchEpochMs ?? launchMs);
-  const exactDuration = secondsToMillisecondsBigInt(route.coordTimeSec);
-  const exactArrival = addSecondsToEpochMsBigInt(route.launchEpochMs ?? launchMs, route.coordTimeSec);
-  return {
-    ...route,
-    launchEpochMs: route.launchEpochMs ?? launchMs,
-    ...(exactLaunch === undefined ? {} : { launchEpochMsBigInt: exactLaunch }),
-    ...(exactDuration === undefined ? {} : { coordTimeMsBigInt: exactDuration }),
-    ...(exactArrival === undefined ? {} : { arrivalEpochMsBigInt: exactArrival }),
-  };
+  return attachExactRouteTimes(route, options.launchEpochMs ?? route.launchEpochMs ?? Date.now());
 }
 
 export function computeItinerary(
@@ -2131,6 +2121,9 @@ export function computeItinerary(
   const exactLaunch = toEpochMsBigInt(launchEpochMs);
   const exactDuration = secondsToMillisecondsBigInt(elapsed);
   const exactArrival = addSecondsToEpochMsBigInt(launchEpochMs, elapsed);
+  const exactPointEpochs = exactLaunch === undefined
+    ? undefined
+    : pointTimesSec.map((seconds) => addSecondsToEpochMsBigInt(exactLaunch, seconds));
   const plan: RoutePlan = {
     id: `itinerary-${stops.map(({ id }) => id).join('-')}`,
     title: '多段航线',
@@ -2166,6 +2159,7 @@ export function computeItinerary(
     ...(exactDuration === undefined ? {} : { coordTimeMsBigInt: exactDuration }),
     ...(exactLaunch === undefined ? {} : { launchEpochMsBigInt: exactLaunch }),
     ...(exactArrival === undefined ? {} : { arrivalEpochMsBigInt: exactArrival }),
+    ...(exactPointEpochs?.every((epoch): epoch is bigint => epoch !== undefined) ? { pointEpochMsBigInt: exactPointEpochs } : {}),
     properTimeSec: properTime,
     peakVelKmS: peak,
     peakBeta: peak / C_KM_S,
@@ -2196,6 +2190,28 @@ export function computeItinerary(
     if (mass) plan.sublightMass = mass;
   }
   return plan;
+}
+
+function attachExactRouteTimes(route: RoutePlan, launchMs: number): RoutePlan {
+  const exactLaunch = toEpochMsBigInt(route.launchEpochMs ?? launchMs);
+  const exactDuration = secondsToMillisecondsBigInt(route.coordTimeSec);
+  const exactArrival = addSecondsToEpochMsBigInt(route.launchEpochMs ?? launchMs, route.coordTimeSec);
+  const pointEpochs = exactLaunch === undefined
+    ? undefined
+    : route.pointTimesSec.map((seconds) => addSecondsToEpochMsBigInt(exactLaunch, seconds));
+  const steps = route.steps.map((step) => {
+    const duration = secondsToMillisecondsBigInt(step.coordTimeSec);
+    return duration === undefined ? step : { ...step, coordTimeMsBigInt: duration };
+  });
+  return {
+    ...route,
+    launchEpochMs: route.launchEpochMs ?? launchMs,
+    steps,
+    ...(exactLaunch === undefined ? {} : { launchEpochMsBigInt: exactLaunch }),
+    ...(exactDuration === undefined ? {} : { coordTimeMsBigInt: exactDuration }),
+    ...(exactArrival === undefined ? {} : { arrivalEpochMsBigInt: exactArrival }),
+    ...(pointEpochs?.every((epoch): epoch is bigint => epoch !== undefined) ? { pointEpochMsBigInt: pointEpochs } : {}),
+  };
 }
 
 function planRouteRaw(

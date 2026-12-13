@@ -267,6 +267,8 @@ export interface RouteSegment {
   distanceKm: number;
   deltaVKmS: number;
   coordTimeSec: number;
+  /** Exact integer milliseconds for this segment duration. */
+  coordTimeMsBigInt?: bigint;
   properTimeSec: number;
   kind: 'burn' | 'coast' | 'flip' | 'warp' | 'hyperspace' | 'wormhole';
 }
@@ -391,6 +393,8 @@ export interface RoutePlan {
   pointsLy: Vec3[];
   /** Coordinate time offset (seconds from departure) for each sample point — enables KSP Principia rotating-frame trajectory plotting! */
   pointTimesSec: number[];
+  /** Exact absolute epoch in integer milliseconds for each sample point. */
+  pointEpochMsBigInt?: bigint[];
   /** Physical instantaneous orbital speed (km/s) at each sample point (strictly obeys energy conservation!) */
   pointSpeedsKmS?: number[];
   pointVelocitiesKmS?: Vec3[];
