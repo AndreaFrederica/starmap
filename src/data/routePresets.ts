@@ -1,7 +1,7 @@
 import { C_KM_S, HAIL_MARY_CONSTANT_ACCEL, RELATIVITY_DEMO_SHIP } from '@/data/ships';
 import type { PropulsionMode, ReferenceFrameId } from '@/types/astronomy';
 
-export interface RoutePreset {  label: string;
+export interface RoutePreset {  label: string;
   originMatch: string;
   destMatch: string;
   shipId: string;
@@ -18,7 +18,6 @@ export const ROUTE_PRESETS: RoutePreset[] = [
     destMatch: 'moon',
     shipId: 'apollo-csm',
     mode: 'hohmann',
-    frame: 'geocentric_equatorial',
   },
   {
     label: '火星 · 星舰V3',
@@ -111,6 +110,6 @@ export const ROUTE_PRESETS: RoutePreset[] = [
     mode: 'wormhole',
     frame: 'galactocentric',
   },
-];
+];
 
 

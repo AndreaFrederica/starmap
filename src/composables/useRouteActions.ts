@@ -19,11 +19,10 @@ export function useRouteActions(deps: {
   depotRefuelMode: Ref<'none' | 'leo_depot' | 'heeo_depot'>;
   propulsionMode: Ref<PropulsionMode>;
   referenceFrame: Ref<ReferenceFrameId>;
-  simEpochMs: Ref<number>;
-  planEpochMs: Ref<number>;
   coastSpeedKmS: Ref<number>;
   showWormholes: Ref<boolean>;
   focusRoute: () => void;
+  resetHohmannSettings: () => void;
 }) {
   function findBodyByKey(key: string): CelestialBody | undefined {
     return deps.bodiesById.value.get(key.toLowerCase()) ?? deps.bodyCatalog.value.search(key)[0];
@@ -31,13 +30,11 @@ export function useRouteActions(deps: {
 
   function setAsOrigin(body: CelestialBody) {
     deps.originBody.value = body;
-    deps.planEpochMs.value = deps.simEpochMs.value;
     setTimeout(deps.focusRoute, 60);
   }
 
   function setAsDest(body: CelestialBody) {
     deps.destBody.value = body;
-    deps.planEpochMs.value = deps.simEpochMs.value;
     setTimeout(deps.focusRoute, 60);
   }
 
@@ -46,7 +43,6 @@ export function useRouteActions(deps: {
     deps.originBody.value = deps.destBody.value;
     deps.destBody.value = tmp;
     deps.waypoints.value = [...deps.waypoints.value].reverse();
-    deps.planEpochMs.value = deps.simEpochMs.value;
   }
 
   function onSelectShip(ship: ShipSpec) {
@@ -79,10 +75,10 @@ export function useRouteActions(deps: {
       }
     }
     deps.propulsionMode.value = preset.mode;
+    if (preset.mode === 'hohmann') deps.resetHohmannSettings();
     if (preset.mode === 'accel_coast_decel') deps.coastSpeedKmS.value = preset.coastSpeedKmS ?? 0;
     if (preset.mode === 'wormhole') deps.showWormholes.value = true;
     if (preset.frame) deps.referenceFrame.value = preset.frame;
-    deps.planEpochMs.value = deps.simEpochMs.value;
     setTimeout(deps.focusRoute, 60);
   }
 

@@ -15,10 +15,12 @@ export interface StarMapSettingsState {
   viewMode: '3d' | '2d';
   starSizeScale: number;
   starBrightnessGain: number;
+  starBrightnessBoost: boolean;
   planetScaleBoost: number;
   hdrEnabled: boolean;
   hdrBloomEnabled: boolean;
   hdrBloomStrength: number;
+  ringBrightness: number;
   showGrid: boolean;
   showWormholes: boolean;
   showOrbits: boolean;
@@ -34,6 +36,7 @@ export interface StarMapSettingsState {
   originId: string;
   destId: string;
   waypoints: WaypointSetting[];
+  autoWaypoints: boolean;
   selectedShipId: string;
   propulsionMode: PropulsionMode;
   customAccelG: number;
@@ -44,6 +47,7 @@ export interface StarMapSettingsState {
   includeGravityWells: boolean;
   enableGravityAssist: boolean;
   hohmannSpeedFactor: number;
+  hohmannSamples: number;
   originOrbitAltKm: number;
   originOrbitEcc: number;
   originBurnAnomalyDeg: number;
@@ -75,10 +79,12 @@ function getDefaultState(): StarMapSettingsState {
     viewMode: '3d',
     starSizeScale: 1.0,
     starBrightnessGain: 1.0,
+    starBrightnessBoost: false,
     planetScaleBoost: 1,
     hdrEnabled: true,
     hdrBloomEnabled: false,
     hdrBloomStrength: 0.55,
+    ringBrightness: 1,
     showGrid: true,
     showWormholes: false,
     showOrbits: true,
@@ -94,6 +100,7 @@ function getDefaultState(): StarMapSettingsState {
     originId: 'earth',
     destId: 'mars',
     waypoints: [],
+    autoWaypoints: true,
     selectedShipId: 'starship-v3',
     propulsionMode: 'hohmann',
     customAccelG: 0.9,
@@ -104,6 +111,7 @@ function getDefaultState(): StarMapSettingsState {
     includeGravityWells: true,
     enableGravityAssist: true,
     hohmannSpeedFactor: 1.0,
+    hohmannSamples: 384,
     originOrbitAltKm: 200,
     originOrbitEcc: 0,
     originBurnAnomalyDeg: 0,
@@ -149,6 +157,7 @@ function loadHydratedState(): StarMapSettingsState {
     return {
       ...defaults,
       ...parsed,
+      autoWaypoints: parsed.autoWaypoints !== false,
       coastSpeedUnit: parsed.coastSpeedUnit === 'km/s' ? 'km/s' : 'c',
       waypoints: waypoints.flatMap((stop) =>
         typeof stop?.bodyId === 'string' && stop.bodyId.length > 0

@@ -14,6 +14,19 @@
       <button class="nbody-preset" :class="{ active: speedFactor === 3 }" @click="speedFactor = 3.0">极速直飞 3×</button>
       <button class="nbody-preset" :class="{ active: speedFactor === 10 }" @click="speedFactor = 10">高能直飞 10×</button>
     </div>
+    <div class="param-title-row q-mt-xs">
+      <span>转移弧采样</span>
+      <strong>{{ samples }} 段</strong>
+    </div>
+    <q-slider
+      v-model="samples"
+      aria-label="转移弧采样"
+      :min="64"
+      :max="2048"
+      :step="64"
+      color="primary"
+      dense
+    />
     <div v-if="speedFactor <= 1.02" class="param-title-row q-mt-xs">
       <span>搜索单次无动力引力辅助</span>
       <q-toggle v-model="gravityAssist" color="positive" dense />
@@ -23,6 +36,7 @@
 
 <script setup lang="ts">
 const speedFactor = defineModel<number>('speedFactor', { required: true });
+const samples = defineModel<number>('samples', { required: true });
 const gravityAssist = defineModel<boolean>('gravityAssist', { required: true });
 defineProps<{ maxSpeedFactor: number; windowAvailable: boolean }>();
 defineEmits<{ 'open-window': [] }>();

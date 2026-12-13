@@ -15,7 +15,7 @@
     <q-btn flat dense color="primary" label="聚焦航天器" @click="$emit('focus-spacecraft')" />
     <q-btn v-if="historicalMission.id === 'cassini'" flat dense color="primary" label="查看绕土星轨道" @click="$emit('saturn-tour')" />
   </div>
-  <template v-else-if="isNavigating && activeRoute">
+  <div v-else-if="isNavigating && activeRoute" class="navigation-hud">
     <div class="nav-header-banner">
       <q-icon :name="currentNavStepIcon" size="26px" color="white" />
       <div class="nav-header-text">
@@ -30,7 +30,7 @@
         <span>剩余航程 {{ formatDistanceLy(liveNavMetrics?.remainingLy ?? 0) }}</span>
       </div>
       <input class="nav-timeline" type="range" min="0" max="100000" step="1"
-        :value="Math.round(flightProgress * 100000)" :style="{ '--progress': `${flightProgress * 100}%` }"
+        :value="Math.round(flightProgress * 100000)"
         aria-label="模拟导航时间进度" :aria-valuetext="`${(flightProgress * 100).toFixed(1)}%`"
         @input="$emit('seek', $event)" />
 
@@ -59,13 +59,13 @@
         <button class="btn-outline" type="button" aria-label="重播导航" title="从出发时刻重新播放" @click="$emit('replay')">
           <q-icon name="replay" size="18px" />重播
         </button>
-        <button class="btn-danger flex-1" @click="$emit('stop')">退出导航</button>
-        <button class="btn-outline" @click="voiceEnabled = !voiceEnabled">
+        <button class="btn-danger" type="button" @click="$emit('stop')">退出导航</button>
+        <button class="btn-outline" type="button" aria-label="语音播报" :aria-pressed="voiceEnabled" @click="voiceEnabled = !voiceEnabled">
           <q-icon :name="voiceEnabled ? 'volume_up' : 'volume_off'" size="18px" />
         </button>
       </div>
     </div>
-  </template>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -112,20 +112,21 @@ const { relativisticView, cockpitView, voiceEnabled } = storeToRefs(store);
 .param-panel { margin: 0 14px 10px; padding: 10px 12px; background: #f9fafb; border-radius: 8px; font-size: 12px; color: #374151; }
 .param-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .param-muted { color: #6b7280; font-size: 11.5px; }
-.nav-header-banner { display: flex; align-items: center; gap: 10px; margin: 0 14px 10px; padding: 12px; border-radius: 10px; background: linear-gradient(135deg, #1677ff, #0958d9); color: #fff; }
-.nav-header-text { min-width: 0; }
+.navigation-hud { min-width: 0; padding: 12px 14px; }
+.nav-header-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 12px; border-radius: 10px; background: linear-gradient(135deg, #1677ff, #0958d9); color: #fff; }
+.nav-header-banner > .q-icon { flex: none; }
+.nav-header-text { min-width: 0; overflow-wrap: anywhere; }
 .nav-step-title { font-size: 14px; font-weight: 700; }
 .nav-step-sub { margin-top: 2px; font-size: 11.5px; opacity: 0.85; }
-.nav-section { margin: 0 14px; }
-.progress-row { display: flex; justify-content: space-between; font-size: 11.5px; color: #4b5563; }
-.nav-timeline { width: 100%; margin: 6px 0 2px; accent-color: #1677ff; }
-.metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.progress-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 11.5px; color: #4b5563; }
+.nav-timeline { display: block; width: 100%; height: 24px; margin: 4px 0 0; accent-color: #1677ff; cursor: pointer; }
+.metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .metric-box { padding: 7px 8px; border-radius: 7px; background: #f8fafc; border: 1px solid #f1f5f9; }
 .metric-box.span-2 { grid-column: span 2; }
 .metric-k { font-size: 10.5px; color: #6b7280; }
-.metric-v { margin-top: 2px; font-size: 12.5px; font-weight: 600; color: #111827; &.primary { color: #1677ff; } &.success { color: #059669; } }
-.nav-toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.metric-v { margin-top: 2px; font-size: 12.5px; font-weight: 600; color: #111827; overflow-wrap: anywhere; &.primary { color: #1677ff; } &.success { color: #059669; } }
+.nav-toggle-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
 .seg-btn { border: 1px solid #e5e7eb; background: #fff; color: #4b5563; border-radius: 7px; padding: 6px 8px; font-size: 11.5px; cursor: pointer; &.active { border-color: #1677ff; color: #1677ff; background: #eff6ff; } }
-.nav-action-row { display: flex; gap: 8px; margin-top: 12px; }
-.flex-1 { flex: 1; }
+.nav-action-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; gap: 8px; margin-top: 12px; }
+.nav-action-row button { min-width: 0; }
 </style>

@@ -279,7 +279,7 @@ const showDetails = ref(false);
 .dv-row { flex-wrap: wrap; gap: 4px; min-width: 0; }
 .dv-row > span { min-width: 0; overflow-wrap: anywhere; }
 .result-head { flex-wrap: wrap; }
-.nav-action-row { flex-wrap: wrap; }
+.nav-action-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .nav-action-row button { min-width: 0; }
 @media (max-width: 820px), (pointer: coarse) and (max-height: 540px) {
   .route-result { padding: 10px 12px 12px; }

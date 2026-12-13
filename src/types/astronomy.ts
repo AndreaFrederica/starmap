@@ -160,6 +160,7 @@ export type PropulsionMode =
   | 'accel_coast_decel'
   | 'nbody_maneuver'
   | 'warp'
+  | 'jump'
   | 'hyperspace'
   | 'wormhole';
 
@@ -185,6 +186,8 @@ export interface ShipSpec {
   cruiseAccelG: number;
   /** Max emergency acceleration in Earth g */
   maxAccelG: number;
+  /** Equivalent vacuum thrust for the single-stage impulsive burn estimate. */
+  thrustKN?: number;
   /** Maximum sublight cruise speed as fraction of c (e.g. 0.15 for 15% c, 0.0001 for ~30 km/s) */
   maxSublightBeta: number;
   /** Supported propulsion modes */
@@ -194,6 +197,10 @@ export interface ShipSpec {
   /** Star Trek TNG Warp factor (if warp capable) */
   cruiseWarp?: number;
   maxWarp?: number;
+  engines?: Array<
+    | { mode: 'jump'; name: string; rangeLy: number; chargeDays: number; cooldownDays: number }
+    | { mode: 'warp'; name: string; rangeLy: number }
+  >;
   /** Fixed apparent cruise speed for fictional curvature propulsion, in multiples of c. */
   curvatureSpeedC?: number;
   /** Star Wars Hyperdrive class (lower is faster, e.g. 0.5 = Millennium Falcon) */
@@ -302,6 +309,7 @@ export interface RoutePlan {
   encounterOrbits?: LocalOrbitConic[];
   /** Body relative to which speeds on a Lambert transfer are measured. */
   speedReferenceBodyId?: string;
+  autoWaypoints?: CelestialBody[];
   legs?: Array<{
     origin: CelestialBody;
     destination: CelestialBody;

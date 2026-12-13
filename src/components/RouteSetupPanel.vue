@@ -14,6 +14,13 @@
       </div>
       <div class="od-sep" />
       <template v-if="propulsionMode !== 'nbody_maneuver'">
+        <q-toggle v-if="rangeLimited && !waypoints.length" v-model="autoWaypoints"
+          dense size="sm" color="primary" label="自动途经点" class="q-my-xs" />
+        <div v-for="(body, index) in automaticStops" :key="body.id" class="waypoint-row">
+          <span class="waypoint-number">{{ index + 1 }}</span>
+          <span class="od-text" :title="body.zh">{{ body.zh }}</span>
+          <span class="param-muted">自动</span>
+        </div>
         <div v-for="(stop, index) in resolvedWaypoints" :key="stop.index">
           <div class="waypoint-row">
             <span class="waypoint-number">{{ index + 1 }}</span>
@@ -100,6 +107,7 @@ export interface RoutePreset {
 }
 
 const propulsionMode = defineModel<PropulsionMode>('propulsionMode', { required: true });
+const autoWaypoints = defineModel<boolean>('autoWaypoints', { required: true });
 const depotRefuelMode = defineModel<'none' | 'leo_depot' | 'heeo_depot'>('depotRefuelMode', { required: true });
 const starshipPayloadTons = defineModel<number>('starshipPayloadTons', { required: true });
 
@@ -109,6 +117,8 @@ defineProps<{
   destBody: CelestialBody | null;
   resolvedWaypoints: readonly { index: number; body: CelestialBody }[];
   waypoints: readonly { refuelTons: number }[];
+  rangeLimited: boolean;
+  automaticStops: readonly CelestialBody[];
   waypointRefuelAvailable: boolean;
   routePresets: readonly RoutePreset[];
   selectedShip: ShipSpec;

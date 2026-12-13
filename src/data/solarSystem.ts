@@ -116,6 +116,32 @@ export function computeOrbitPositionLy(
   };
 }
 
+// JPL SBDB sstr=number, mean anomaly propagated back to J2000 using the listed period.
+// Display radii and GM are rounded estimates, not precision navigation constants.
+const minorBodies = [
+  ['vesta', 'Vesta', '灶神星', 4, 263, 17.288, 2.36, 0.0902, 7.14, 104, 151, 347.681203, 1330],
+  ['pallas', 'Pallas', '智神星', 2, 256, 13.6, 2.77, 0.231, 34.9, 173, 311, 344.964286, 1680],
+  ['hygiea', 'Hygiea', '健神星', 10, 217, 5.8, 3.15, 0.107, 3.83, 283, 312, 348.088235, 2040],
+  ['haumea', 'Haumea', '妊神星', 136108, 780, 267, 43.1, 0.194, 28.2, 122, 241, 189.252621, 103000],
+  [
+    'makemake',
+    'Makemake',
+    '鸟神星',
+    136472,
+    715,
+    207,
+    45.6,
+    0.159,
+    29,
+    79.3,
+    297,
+    138.964464,
+    112000,
+  ],
+  ['quaoar', 'Quaoar', '创神星', 50000, 555, 80, 43.2, 0.0352, 7.99, 189, 163, 259.577115, 104000],
+  ['sedna', 'Sedna', '塞德娜', 90377, 498, 34, 544, 0.86, 11.9, 145, 311, 358.249248, 4630000],
+] as const;
+
 export function createSolarSystemBodies(epochDate: Date = new Date()): CelestialBody[] {
   const rawDefs: Array<Omit<CelestialBody, 'posLy' | 'distLy' | 'velKmS'>> = [
     {
@@ -128,6 +154,7 @@ export function createSolarSystemBodies(epochDate: Date = new Date()): Celestial
       color: '#ffdd66',
       spect: 'G2V',
       massSolar: 1,
+      radiusKm: 696_340,
       massKg: 1.98847e30,
       massSource: 'catalog',
       mag: -26.74,
@@ -595,7 +622,72 @@ export function createSolarSystemBodies(epochDate: Date = new Date()): Celestial
     },
   ];
 
-  for (const [parentId, horizonsId, name, zh, radiusKm, gm, axisKm, e, iDeg, omegaNodeDeg, argPeriDeg, meanAnomalyJ2000Deg, periodDays] of SOLAR_MOONS) {
+  for (const [
+    id,
+    name,
+    zh,
+    number,
+    radiusKm,
+    muKm3S2,
+    aAU,
+    e,
+    iDeg,
+    omegaNodeDeg,
+    argPeriDeg,
+    meanAnomalyJ2000Deg,
+    days,
+  ] of minorBodies) {
+    const belt = aAU < 5;
+    const dwarf = name === 'Haumea' || name === 'Makemake';
+    const region = belt
+      ? '主小行星带'
+      : name === 'Sedna'
+        ? '远日天体，可能与内奥尔特云有关，归属未定'
+        : '柯伊伯带';
+    rawDefs.push({
+      id,
+      name,
+      zh,
+      aliases: [
+        String(number),
+        region,
+        belt ? 'Asteroid Belt' : name === 'Sedna' ? 'Oort Cloud' : 'Kuiper Belt',
+      ],
+      category: dwarf ? 'dwarf_planet' : 'planet',
+      kind: dwarf ? 'dwarf_planet' : 'asteroid',
+      color: belt ? '#b7aba0' : '#e2bba5',
+      note: `${region}。JPL SBDB ${number} 轨道根数，二体近似；半径及引力参数为估值。`,
+      orbit: {
+        parentId: 'sol',
+        aAU,
+        e,
+        iDeg,
+        omegaNodeDeg,
+        argPeriDeg,
+        meanAnomalyJ2000Deg,
+        periodYears: days / 365.25,
+        radiusKm,
+        muKm3S2,
+        parkingAltKm: 50,
+      },
+    });
+  }
+
+  for (const [
+    parentId,
+    horizonsId,
+    name,
+    zh,
+    radiusKm,
+    gm,
+    axisKm,
+    e,
+    iDeg,
+    omegaNodeDeg,
+    argPeriDeg,
+    meanAnomalyJ2000Deg,
+    periodDays,
+  ] of SOLAR_MOONS) {
     rawDefs.push({
       id: name.toLowerCase(),
       name,

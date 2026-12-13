@@ -3,6 +3,17 @@ import type { ShipSpec } from '@/types/astronomy';
 export const G0_KM_S2 = 0.00980665;
 export const C_KM_S = 299_792.458;
 
+/**
+ * Stellaris uses abstract galaxy-map units. The shipped game defines a standard
+ * jump range of 100 units and the psi upgrade as +50%. We expose the route
+ * planner in light-years by mapping the Large/Huge map diameter (900 units)
+ * onto a 100,000 ly Milky Way. This is a planner calibration, not game canon.
+ */
+const STELLARIS_MAP_UNIT_LY = 100_000 / 900;
+const STELLARIS_STANDARD_JUMP_RANGE_LY = Math.round(100 * STELLARIS_MAP_UNIT_LY);
+const STELLARIS_PSI_JUMP_RANGE_LY = Math.round(150 * STELLARIS_MAP_UNIT_LY);
+const STELLARIS_SUBSPACE_RANGE_LY = Math.round(50 * STELLARIS_MAP_UNIT_LY);
+
 export type DepotRefuelMode = 'none' | 'leo_depot' | 'heeo_depot';
 
 /**
@@ -119,6 +130,7 @@ export const SHIP_ROSTER: ShipSpec[] = [
     propellantMassTons: 125.4,
     exhaustVelKmS: 3.65, // blended S-IVB (4.13 km/s) + SPS (3.08 km/s)
     ispSec: 372,
+    thrustKN: 1000, // Rounded effective thrust for the combined Apollo model, not staged telemetry.
     cruiseAccelG: 0.85,
     maxAccelG: 3.8,
     maxSublightBeta: 0.00005, // ~15 km/s chemical TLI cap
@@ -880,9 +892,8 @@ export const SHIP_ROSTER: ShipSpec[] = [
     zh: '泰坦级旗舰 (《群星》灵能跃迁 + 暗物质引擎)',
     franchise: '《群星》Stellaris',
     era: 'space_opera',
-    tagline: '灵能跃迁引擎 Class 0.25 · 暗物质推进器 · L-星门通行',
-    description:
-      '装备失落帝国级暗物质推进器（亚光速 Δv ≈ 160,000 km/s）与虚境灵能跃迁引擎（Psi Jump Drive），可无视超航道拓扑瞬间横跨数万光年，并自由穿越远古星门与 L-星门。',
+    tagline: '灵能跃迁 · 暗物质推进器 · L-星门通行',
+    description: '灵能跃迁无需沿超航道航行。配备暗物质推进器，可经远古星门与 L-星门通行。',
     dryMassTons: 12_000_000,
     propellantMassTons: 4_000_000,
     exhaustVelKmS: 550_000,
@@ -890,8 +901,12 @@ export const SHIP_ROSTER: ShipSpec[] = [
     cruiseAccelG: 8.0,
     maxAccelG: 40.0,
     maxSublightBeta: 0.5, // Stellaris Dark Matter Thrusters sublight cap
-    supportedModes: ['hyperspace', 'warp', 'wormhole', 'constant_accel'],
-    defaultMode: 'hyperspace',
+    supportedModes: ['jump', 'hyperspace', 'warp', 'wormhole', 'constant_accel'],
+    engines: [
+      { mode: 'jump', name: '灵能跃迁（+50% 跃迁距离）', rangeLy: STELLARIS_PSI_JUMP_RANGE_LY, chargeDays: 14, cooldownDays: 200 },
+      { mode: 'warp', name: '旧式曲速 III（规划估算）', rangeLy: 1200 },
+    ],
+    defaultMode: 'jump',
     cruiseWarp: 9.2,
     maxWarp: 9.9,
     hyperdriveClass: 0.25,
@@ -906,8 +921,7 @@ export const SHIP_ROSTER: ShipSpec[] = [
     franchise: '《群星》Stellaris',
     era: 'space_opera',
     tagline: '行星级终极兵器 · 标准跃迁引擎 · 超航道主力',
-    description:
-      '长达数十公里的帝国终极兵器平台，搭载标准跃迁引擎（Hyperdrive Class 0.45）与暗物质亚光速引擎，可经由星门与虫洞快速投送至星海任意角落。',
+    description: '标准跃迁引擎与超空间引擎独立工作，另配暗物质亚光速引擎。',
     dryMassTons: 85_000_000,
     propellantMassTons: 25_000_000,
     exhaustVelKmS: 480_000,
@@ -915,7 +929,11 @@ export const SHIP_ROSTER: ShipSpec[] = [
     cruiseAccelG: 4.0,
     maxAccelG: 15.0,
     maxSublightBeta: 0.3, // Colossus sublight cap
-    supportedModes: ['hyperspace', 'wormhole', 'warp', 'constant_accel'],
+    supportedModes: ['jump', 'hyperspace', 'wormhole', 'warp', 'constant_accel'],
+    engines: [
+      { mode: 'jump', name: '标准跃迁', rangeLy: STELLARIS_STANDARD_JUMP_RANGE_LY, chargeDays: 14, cooldownDays: 200 },
+      { mode: 'warp', name: '旧式曲速 II（规划估算）', rangeLy: 900 },
+    ],
     defaultMode: 'wormhole',
     cruiseWarp: 8.0,
     maxWarp: 9.5,
@@ -932,7 +950,7 @@ export const SHIP_ROSTER: ShipSpec[] = [
     era: 'space_opera',
     tagline: '星系勘探 · 异常调查 · L-星团先驱',
     description:
-      '装备超航道 III 级引擎与实验性亚空间导航（Experimental Subspace Navigation），适合深入未知恒星系、虫洞彼岸与 L-星团终末出口执行科考任务。',
+      '适合星系勘探、异常调查与虫洞通行。规划器的跃迁模式模拟亚空间引擎组件，不模拟按超航道距离计时的实验性亚空间导航指令。',
     dryMassTons: 85_000,
     propellantMassTons: 35_000,
     exhaustVelKmS: 180_000,
@@ -940,7 +958,11 @@ export const SHIP_ROSTER: ShipSpec[] = [
     cruiseAccelG: 6.0,
     maxAccelG: 25.0,
     maxSublightBeta: 0.4, // Science Ship sublight cap
-    supportedModes: ['hyperspace', 'wormhole', 'warp', 'constant_accel'],
+    supportedModes: ['jump', 'hyperspace', 'wormhole', 'warp', 'constant_accel'],
+    engines: [
+      { mode: 'jump', name: '亚空间引擎（-50% 跃迁距离）', rangeLy: STELLARIS_SUBSPACE_RANGE_LY, chargeDays: 14, cooldownDays: 150 },
+      { mode: 'warp', name: '旧式曲速 I（规划估算）', rangeLy: 600 },
+    ],
     defaultMode: 'wormhole',
     cruiseWarp: 7.0,
     maxWarp: 9.0,

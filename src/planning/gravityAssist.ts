@@ -1,8 +1,8 @@
-import { AU_IN_KM, MU_SUN_KM3_S2 } from '@/data/solarSystem';
-import { solarStateAt } from '@/physics/ephemeris';
-import { dot, norm, subtract } from '@/physics/orbits';
+import { AU_IN_KM } from '@/data/solarSystem';
+import { dot, norm, subtract, type OrbitalState } from '@/physics/orbits';
 import { transferCandidates, verifyTransferEndpoint, type TransferArc } from '@/physics/transfer';
 import type { CelestialBody } from '@/types/astronomy';
+import { bodyGravity } from './system';
 
 interface Flyby {
   body: CelestialBody;
@@ -11,7 +11,7 @@ interface Flyby {
   periapsisKm: number;
   excessKmS: number;
   turnDeg: number;
-  heliocentricSpeedChangeKmS: number;
+  centerRelativeSpeedChangeKmS: number;
 }
 
 /** Search single, unpowered flybys at a fixed departure epoch and total flight time. */
@@ -21,21 +21,24 @@ export function findGravityAssists(
   bodies: CelestialBody[],
   launchMs: number,
   durationSec: number,
+  center: { id: string; mu: number; radiusKm: number },
+  stateAt: (body: CelestialBody, epochMs: number) => OrbitalState,
 ): Flyby[] {
-  const start = solarStateAt(origin.id, launchMs);
-  const end = solarStateAt(destination.id, launchMs + durationSec * 1000);
+  const start = stateAt(origin, launchMs);
+  const end = stateAt(destination, launchMs + durationSec * 1000);
   const results: Flyby[] = [];
   for (const body of bodies) {
     const orbit = body.orbit;
     if (
       body.id === origin.id ||
       body.id === destination.id ||
-      body.category !== 'planet' ||
       !orbit ||
-      orbit.parentId !== 'sol'
+      orbit.parentId !== center.id
     )
       continue;
     if (!origin.orbit || !destination.orbit) continue;
+    const gravity = bodyGravity(body);
+    if (!(gravity.muKm3S2 > 0 && gravity.radiusKm > 0)) continue;
     const distanceAU =
       Math.abs(orbit.aAU - origin.orbit.aAU) + Math.abs(orbit.aAU - destination.orbit.aAU);
     if (distanceAU * AU_IN_KM > durationSec * 100) continue;
@@ -43,14 +46,14 @@ export function findGravityAssists(
     const at = (fraction: number) => {
       const firstDuration = durationSec * fraction;
       const flybyMs = launchMs + firstDuration * 1000;
-      const state = solarStateAt(body.id, flybyMs);
+      const state = stateAt(body, flybyMs);
       const incoming = transferCandidates(
         start.positionKm,
         state.positionKm,
         firstDuration,
-        MU_SUN_KM3_S2,
-        696_340,
-        'sol',
+        center.mu,
+        center.radiusKm,
+        center.id,
         launchMs,
         false,
       );
@@ -58,9 +61,9 @@ export function findGravityAssists(
         state.positionKm,
         end.positionKm,
         durationSec - firstDuration,
-        MU_SUN_KM3_S2,
-        696_340,
-        'sol',
+        center.mu,
+        center.radiusKm,
+        center.id,
         flybyMs,
         false,
       );
@@ -112,7 +115,7 @@ export function findGravityAssists(
         const incoming = verifyTransferEndpoint(match.first);
         const outgoing = verifyTransferEndpoint(match.second);
         if (!incoming || !outgoing) continue;
-        const encounter = solarStateAt(body.id, outgoing.launchMs);
+        const encounter = stateAt(body, outgoing.launchMs);
         const entry = subtract(incoming.end.velocityKmS, encounter.velocityKmS);
         const exit = subtract(outgoing.start.velocityKmS, encounter.velocityKmS);
         const entrySpeed = norm(entry);
@@ -120,11 +123,11 @@ export function findGravityAssists(
         if (Math.abs(entrySpeed - exitSpeed) > 1e-4 || entrySpeed <= 0 || exitSpeed <= 0) continue;
         const turn = Math.acos(Math.max(-1, Math.min(1, dot(entry, exit) / (entrySpeed * exitSpeed))));
         const excessKmS = (entrySpeed + exitSpeed) / 2;
-        const periapsisKm = orbit.muKm3S2 / excessKmS ** 2 * (1 / Math.sin(turn / 2) - 1);
-        const hillRadiusKm = norm(encounter.positionKm) * Math.cbrt(orbit.muKm3S2 / (3 * MU_SUN_KM3_S2));
-        if (!(periapsisKm >= orbit.radiusKm + orbit.parkingAltKm && periapsisKm <= hillRadiusKm)) continue;
+        const periapsisKm = gravity.muKm3S2 / excessKmS ** 2 * (1 / Math.sin(turn / 2) - 1);
+        const hillRadiusKm = norm(encounter.positionKm) * Math.cbrt(gravity.muKm3S2 / (3 * center.mu));
+        if (!(periapsisKm >= gravity.radiusKm + orbit.parkingAltKm && periapsisKm <= hillRadiusKm)) continue;
         results.push({ body, incoming, outgoing, periapsisKm, excessKmS, turnDeg: turn * 180 / Math.PI,
-          heliocentricSpeedChangeKmS: norm(outgoing.start.velocityKmS) - norm(incoming.end.velocityKmS) });
+          centerRelativeSpeedChangeKmS: norm(outgoing.start.velocityKmS) - norm(incoming.end.velocityKmS) });
       }
       previous = current;
       previousFraction = fraction;

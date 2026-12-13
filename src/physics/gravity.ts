@@ -1,7 +1,7 @@
 import { getSolarBodyPosAtMs, LY_IN_KM, MU_SUN_KM3_S2 } from '@/data/solarSystem';
 import type { Vec3 } from '@/types/astronomy';
 
-interface GravityBodyDef {
+export interface GravityBodyDef {
   id: string;
   muKm3S2: number;
   radiusKm: number;
@@ -34,14 +34,18 @@ export function getBodyVelKmSById(id: string, timeMs: number): Vec3 {
   return [(p2[0] - p1[0]) / (2 * dt), (p2[1] - p1[1]) / (2 * dt), (p2[2] - p1[2]) / (2 * dt)];
 }
 
-/**
- * Compute simultaneous 10-body gravitational acceleration (km/s^2) at heliocentric ICRS position rKm & timeMs.
- */
+export interface GravityField {
+  bodies: GravityBodyDef[];
+  rootId: string;
+  position: typeof getBodyPosKm;
+}
+const defaultField: GravityField = { bodies: GRAVITY_BODIES, rootId: 'sol', position: getBodyPosKm };
 export function computeNBodyAccel(
   rx: number,
   ry: number,
   rz: number,
   timeMs: number,
+  field: GravityField = defaultField,
 ): {
   ax: number;
   ay: number;
@@ -54,13 +58,13 @@ export function computeNBodyAccel(
   let ay = 0;
   let az = 0;
   let minLocalDistKm = Infinity;
-  let dominantId = 'sol';
+  let dominantId = field.rootId;
   let maxAccelMag = 0;
   let stepLimitSec = Infinity;
 
-  for (let i = 0; i < GRAVITY_BODIES.length; i++) {
-    const gb = GRAVITY_BODIES[i]!;
-    const bPos = getBodyPosKm(gb.id, timeMs);
+  for (let i = 0; i < field.bodies.length; i++) {
+    const gb = field.bodies[i]!;
+    const bPos = field.position(gb.id, timeMs);
     const dx = bPos[0] - rx;
     const dy = bPos[1] - ry;
     const dz = bPos[2] - rz;
@@ -79,7 +83,7 @@ export function computeNBodyAccel(
       dominantId = gb.id;
     }
 
-    if (gb.id !== 'sol') {
+    if (gb.id !== field.rootId) {
       const trueDist = Math.sqrt(r2);
       if (trueDist < minLocalDistKm) {
         minLocalDistKm = trueDist;
@@ -101,6 +105,7 @@ export function propagateGravityStep(
   tMs: number,
   dt: number,
   k1a: ReturnType<typeof computeNBodyAccel>,
+  field?: GravityField,
 ) {
   // RK4 Stage 2
   const rx2 = rx + 0.5 * dt * vx;
@@ -109,7 +114,7 @@ export function propagateGravityStep(
   const vx2 = vx + 0.5 * dt * k1a.ax;
   const vy2 = vy + 0.5 * dt * k1a.ay;
   const vz2 = vz + 0.5 * dt * k1a.az;
-  const k2a = computeNBodyAccel(rx2, ry2, rz2, tMs + 0.5 * dt * 1000);
+  const k2a = computeNBodyAccel(rx2, ry2, rz2, tMs + 0.5 * dt * 1000, field);
 
   // RK4 Stage 3
   const rx3 = rx + 0.5 * dt * vx2;
@@ -118,7 +123,7 @@ export function propagateGravityStep(
   const vx3 = vx + 0.5 * dt * k2a.ax;
   const vy3 = vy + 0.5 * dt * k2a.ay;
   const vz3 = vz + 0.5 * dt * k2a.az;
-  const k3a = computeNBodyAccel(rx3, ry3, rz3, tMs + 0.5 * dt * 1000);
+  const k3a = computeNBodyAccel(rx3, ry3, rz3, tMs + 0.5 * dt * 1000, field);
 
   // RK4 Stage 4
   const rx4 = rx + dt * vx3;
@@ -127,7 +132,7 @@ export function propagateGravityStep(
   const vx4 = vx + dt * k3a.ax;
   const vy4 = vy + dt * k3a.ay;
   const vz4 = vz + dt * k3a.az;
-  const k4a = computeNBodyAccel(rx4, ry4, rz4, tMs + dt * 1000);
+  const k4a = computeNBodyAccel(rx4, ry4, rz4, tMs + dt * 1000, field);
 
   // Advance state
   rx += (dt / 6) * (vx + 2 * vx2 + 2 * vx3 + vx4);
@@ -146,15 +151,16 @@ export function estimateGravityStep(
   stepSec: number,
   acceleration: ReturnType<typeof computeNBodyAccel>,
   positionToleranceKm: number,
+  field?: GravityField,
 ) {
   const { rx, ry, rz, vx, vy, vz } = state;
-  const full = propagateGravityStep(rx, ry, rz, vx, vy, vz, epochMs, stepSec, acceleration);
+  const full = propagateGravityStep(rx, ry, rz, vx, vy, vz, epochMs, stepSec, acceleration, field);
   const halfSec = stepSec / 2;
-  const half = propagateGravityStep(rx, ry, rz, vx, vy, vz, epochMs, halfSec, acceleration);
+  const half = propagateGravityStep(rx, ry, rz, vx, vy, vz, epochMs, halfSec, acceleration, field);
   const halfEpochMs = epochMs + halfSec * 1000;
   const end = propagateGravityStep(
     half.rx, half.ry, half.rz, half.vx, half.vy, half.vz,
-    halfEpochMs, halfSec, computeNBodyAccel(half.rx, half.ry, half.rz, halfEpochMs),
+    halfEpochMs, halfSec, computeNBodyAccel(half.rx, half.ry, half.rz, halfEpochMs, field), field,
   );
   const positionErrorKm = Math.hypot(end.rx - full.rx, end.ry - full.ry, end.rz - full.rz) / 15;
   const velocityErrorKmS = Math.hypot(end.vx - full.vx, end.vy - full.vy, end.vz - full.vz) / 15;

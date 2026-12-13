@@ -28,7 +28,7 @@
         :style="{ transform: `translate3d(${selectedReticle.x}px, ${selectedReticle.y}px, 0)` }"
       />
 
-      <!-- Clean Minimal Map Labels (No bulky AI pills; only Origin/Dest have map pins) -->
+      <!-- Route pins share the body-label projection. -->
       <div
         v-for="item in projectedLabels"
         :key="item.id"
@@ -37,6 +37,7 @@
         :class="{
           'is-origin': item.isOrigin,
           'is-dest': item.isDest,
+          'is-waypoint': item.waypoint !== undefined,
           'is-selected': item.isSelected,
           'is-search-match': item.isSearchMatch,
         }"
@@ -48,6 +49,7 @@
       >
         <span v-if="item.isOrigin" class="map-pin origin">起</span>
         <span v-else-if="item.isDest" class="map-pin dest">终</span>
+        <span v-else-if="item.waypoint !== undefined" class="map-pin waypoint">{{ item.waypoint }}</span>
         <q-icon v-else-if="item.isSearchMatch" name="place" size="20px" />
         <span v-else-if="item.showDot" class="subpixel-dot" :style="{ backgroundColor: item.color }" />
         <span class="label-text">{{ item.label }}</span>
@@ -240,7 +242,9 @@ import { ANDROMEDA_DISK, TRIANGULUM_DISK } from '@/data/galaxyDisks';
 import { buildAndromedaStellarModel } from '@/rendering/galaxyModel';
 import { aberrationGlsl, CockpitAberration, dopplerColorGlsl } from '@/rendering/relativisticView';
 import { bodyOrientationIcrs } from '@/data/bodyOrientation';
-import { stationSpec, type StationSpec } from '@/data/fictionStations';
+import { createStationModel } from '@/rendering/stationModel';
+import { talosDetails, talosSurface } from '@/rendering/talos';
+import { gateway, solarFields } from '@/rendering/solarFields';
 import { formatDistanceLy, formatDurationSec, formatSpeed } from '@/physics/format';
 import { sampleRouteAtProgress } from '@/physics/trajectory';
 import { missionCenterPosition, type MissionCenters } from '@/data/historicalMissions';
@@ -274,10 +278,12 @@ const props = defineProps<{
   viewMode: '3d' | '2d';
   starSizeScale: number;
   starBrightnessGain: number;
+  starBrightnessBoost: boolean;
   planetScaleBoost: number;
   hdrEnabled: boolean;
   hdrBloomEnabled: boolean;
   hdrBloomStrength: number;
+  ringBrightness: number;
   origin: CelestialBody | null;
   destination: CelestialBody | null;
   selectedBody: CelestialBody | null;
@@ -370,6 +376,7 @@ interface ProjectedLabel {
   opacity: number;
   isOrigin: boolean;
   isDest: boolean;
+  waypoint?: number;
   isSelected: boolean;
   isSearchMatch: boolean;
   showDot: boolean;
@@ -379,6 +386,14 @@ interface ProjectedLabel {
 const containerRef = ref<HTMLDivElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const projectedLabels = ref<ProjectedLabel[]>([]);
+const routeWaypoints = computed(() => {
+  const route = props.activeRoute;
+  const stops = new Map<string, { body: CelestialBody; index: number }>();
+  if (!props.showRouteEndpoints || !route || route.historical) return stops;
+  const bodies = route.autoWaypoints ?? route.legs?.slice(0, -1).map(leg => leg.destination) ?? [];
+  for (const [index, body] of bodies.entries()) stops.set(body.id, { body, index: index + 1 });
+  return stops;
+});
 const gridDistanceLabels = ref<Array<{ radius: number; text: string; x: number; y: number }>>([]);
 const selectedReticle = ref<{ visible: boolean; x: number; y: number } | null>(null);
 const midpointLabel = ref<{ visible: boolean; x: number; y: number; text: string } | null>(null);
@@ -419,6 +434,9 @@ const effectiveBeta = computed(() => {
   if (!props.isNavigating || !props.relativisticView || !props.cockpitView) return 0;
   return props.liveBeta >= 0 && props.liveBeta < 1 ? props.liveBeta : 0;
 });
+// Keep the visual aberration finite at extreme demo speeds. Route metrics and
+// the displayed Lorentz factor continue to use the physical beta.
+const visualAberrationBeta = computed(() => Math.min(effectiveBeta.value, 0.985));
 const cockpitActive = computed(() => props.isNavigating && props.cockpitView);
 
 // ==================== FLOAT64 FLOATING-ORIGIN CAMERA STATE ====================
@@ -543,8 +561,27 @@ const distantGalaxyLabels = computed(() => props.catalog.galaxies.slice(localGal
 
 // Dynamic grid, wormholes, route, selected-body Principia orbit
 const gridGroup = new THREE.Group();
+const ringMaterial = new THREE.LineBasicMaterial({
+  color: '#91b6de',
+  transparent: true,
+  depthWrite: false,
+});
 const GRID_RING_RADII = [1, 2, 5, 10];
 const wormholeGroup = new THREE.Group();
+const fields = solarFields();
+const gates = new Map<string, { body: CelestialBody; model: THREE.Group; slot: number }>();
+const gateGroup = new THREE.Group();
+function clearGates() {
+  gateGroup.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) obj.dispose();
+    if (obj instanceof THREE.Mesh) {
+      obj.geometry.dispose();
+      obj.material.dispose();
+    }
+  });
+  gateGroup.clear();
+  gates.clear();
+}
 const routeGroup = new THREE.Group();
 const messierTextures = new Map<string, THREE.Texture>();
 let andromedaImage: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
@@ -577,7 +614,9 @@ const exoOrbitRelCache = new Map<string, Vec3[]>();
 const galacticOrbitsGroup = new THREE.Group();
 const galacticOrbitLines = new Map<string, THREE.Line>();
 // Cached frame context
+let renderContext: FrameContext | undefined;
 function getFrameContext(timeMsOverride?: number): FrameContext {
+  if (renderContext && (timeMsOverride === undefined || timeMsOverride === renderContext.timeMs)) return renderContext;
   const tMs = timeMsOverride ?? props.simEpochMs;
   const earthPosLy = getSolarBodyPosAtMs('earth', tMs);
   let shipPosLy: Vec3 | undefined;
@@ -1108,7 +1147,7 @@ function flyToBody(body: CelestialBody) {
   } else if (body.orbit) {
     // Fly right down to 4.8x true planetary radius!
     const radiusLy = body.orbit.radiusKm / LY_IN_KM;
-    desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, radiusLy * 4.8);
+    desiredCamDistLy = Math.max(CAM_DIST_MIN_LY, radiusLy * (body.id === 'talos-giant-endfield' ? 9 : 4.8));
   } else if (body.category === 'galaxy') {
     desiredCamDistLy = Math.max(10_000, Math.min(4_000_000, body.distLy * 0.1));
   } else if (body.category === 'scifi_galaxy') {
@@ -1375,14 +1414,22 @@ function buildSolarSystemNodes() {
     const isStation = body.kind === 'station';
     let sphere: THREE.Mesh;
     if (isStation) {
-      const material = new THREE.MeshStandardMaterial({
-        color: body.color, metalness: 0.55, roughness: 0.45,
-      });
-      const station = createStationModel(stationSpec(body.id), material);
-      group.add(station);
-      sphere = station.children[0] as THREE.Mesh;
+      sphere = createStationModel(body.id, body.color);
+      group.add(sphere);
     } else {
       const sphereGeom = new THREE.SphereGeometry(1, isMoon ? 24 : 48, isMoon ? 18 : 36);
+      if (body.id === 'haumea') sphereGeom.scale(1.42, 0.67, 1.03);
+      if (body.kind === 'asteroid' && body.orbit && body.orbit.aAU < 5) {
+        const v = sphereGeom.getAttribute('position');
+        for (let i = 0; i < v.count; i++) {
+          const x = v.getX(i),
+            y = v.getY(i),
+            z = v.getZ(i);
+          const r = 1 + 0.042 * Math.sin(8 * x + 3 * y) * Math.cos(7 * z + body.id.length);
+          v.setXYZ(i, x * r * 1.1, y * r * 0.84, z * r);
+        }
+        sphereGeom.computeVertexNormals();
+      }
       const tex = loadRealTexture(body.id, () => getPlanetTexture(isMoon ? 'moon' : body.id));
       let sphereMat: THREE.Material;
       if (body.id === 'sol') {
@@ -1562,6 +1609,17 @@ function rebuildStarCatalogBuffers() {
   geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geom.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
   geom.setAttribute('aHdrLum', new THREE.BufferAttribute(hdrLuminances, 1));
+  geom.setAttribute(
+    'aReferenceLy',
+    new THREE.BufferAttribute(
+      Float32Array.from(props.catalog.stars, (s) => s.distLy),
+      1,
+    ),
+  );
+  geom.setAttribute(
+    'aSkyScale',
+    new THREE.BufferAttribute(new Float32Array(hdrLuminances.length).fill(1), 1),
+  );
 
   starfieldMat = new THREE.ShaderMaterial({
     uniforms: {
@@ -1570,8 +1628,10 @@ function rebuildStarCatalogBuffers() {
       uAberrationBeta: cockpitAberration.beta,
       uFrameOrigin: { value: new THREE.Vector3() },
       uFrameScale: { value: 0 },
+      uUnitLy: { value: 1 },
       uSizeScale: { value: props.starSizeScale },
       uBrightness: { value: props.starBrightnessGain },
+      uLegacyBrightness: { value: props.starBrightnessBoost },
       uDetailOpacity: { value: 1 },
       uHdrEnabled: { value: props.hdrEnabled ? 1.0 : 0.0 },
       uInlineToneMap: { value: props.hdrEnabled && !props.hdrBloomEnabled ? 1.0 : 0.0 },
@@ -1582,6 +1642,10 @@ function rebuildStarCatalogBuffers() {
       ${dopplerColorGlsl}
       attribute float size;
       attribute float aHdrLum;
+      attribute float aReferenceLy;
+      attribute float aSkyScale;
+      uniform bool uLegacyBrightness;
+      uniform float uUnitLy;
       varying vec3 vColor;
       varying float vBoost;
       varying float vHdrLum;
@@ -1592,8 +1656,10 @@ function rebuildStarCatalogBuffers() {
 
       void main() {
         vec3 pos = position;
+        vec3 physicalPos = position * aSkyScale;
         if (uFrameScale > 0.0) {
           pos = (pos - uFrameOrigin) * uFrameScale;
+          physicalPos = pos;
           float radiusSquared = dot(pos, pos);
           if (radiusSquared > 1225000000.0) pos *= 32000.0 * inversesqrt(radiusSquared);
         }
@@ -1604,6 +1670,11 @@ function rebuildStarCatalogBuffers() {
         vColor = dopplerColor(color, doppler);
         vBoost = boost;
         vHdrLum = aHdrLum;
+        if (!uLegacyBrightness) {
+          float observerLy = max(1e-7, length(physicalPos - cameraPosition) * uUnitLy);
+          float ratio = aReferenceLy > 0.0 ? aReferenceLy / observerLy : 1.0;
+          vHdrLum = min(64.0, aHdrLum * ratio * ratio);
+        }
         float dist = max(12.0, -mvPosition.z);
         // Subtle distance attenuation while keeping skybox stars crisp pinpoint dots
         float scaleFactor = mix(1.0, clamp(160.0 / dist, 0.65, 2.1), step(dist, 28000.0));
@@ -1614,6 +1685,7 @@ function rebuildStarCatalogBuffers() {
     fragmentShader: `
       uniform sampler2D pointTexture;
       uniform float uBrightness;
+      uniform bool uLegacyBrightness;
       uniform float uDetailOpacity;
       uniform float uHdrEnabled;
       uniform float uInlineToneMap;
@@ -1630,6 +1702,7 @@ function rebuildStarCatalogBuffers() {
         // Concentrate HDR radiance in the stellar core so ACES Filmic rolls bright cores to white-hot while outer halo keeps spectral tint
         float core = pow(tex.a, 1.35);
         float sdrLum = min(1.85, 0.92 + 0.28 * log2(1.0 + vHdrLum));
+        if (!uLegacyBrightness) sdrLum *= min(1.0, vHdrLum / 0.55);
         float hdrLum = vHdrLum * (0.62 + 0.88 * core);
         float lum = mix(sdrLum, hdrLum, uHdrEnabled);
         vec3 finalCol = vColor * lum * (0.95 + 0.25 * vBoost) * uBrightness;
@@ -1663,6 +1736,7 @@ function updateStarfieldPositions(unitLy: number) {
   starPoints.visible = props.showStarField && detail > 0;
   if (!starPoints.visible) return;
   starfieldMat.uniforms.uDetailOpacity!.value = detail * detail;
+  starfieldMat.uniforms.uUnitLy!.value = unitLy;
   const arr = starPositionsAttr.array as Float32Array;
   const tx = targetFrameLy[0];
   const ty = targetFrameLy[1];
@@ -1691,6 +1765,8 @@ function updateStarfieldPositions(unitLy: number) {
   if (!starBufferDirty && !starsUseFramePositions) return;
   starsUseFramePositions = false;
   const skyClamp = 32000;
+  const skyScale = starPoints.geometry.getAttribute('aSkyScale');
+  skyScale.needsUpdate = true;
 
   for (let i = 0; i < starFrameCache.length; i++) {
     const f = starFrameCache[i]!;
@@ -1700,6 +1776,7 @@ function updateStarfieldPositions(unitLy: number) {
 
     // Stars beyond 35,000 units seamlessly project onto celestial sphere (real constellations in Solar System!)
     const r2 = x * x + y * y + z * z;
+    skyScale.setX(i, r2 > 35000 * 35000 ? Math.sqrt(r2) / skyClamp : 1);
     if (r2 > 35000 * 35000) {
       const inv = skyClamp / Math.sqrt(r2);
       x *= inv;
@@ -1983,6 +2060,23 @@ function updateSolarSystemFrame(unitLy: number): { visible: number; culled: numb
   const pxPerRad = h / (2 * Math.tan(fovRad * 0.5));
 
   const showSolarRange = camDistLy < 0.08; // Beyond ~5,000 AU, cull all planetary 3D meshes!
+  for (const { points, inner, outer } of fields) {
+    const au = camDistLy / AU_IN_LY;
+    points.visible =
+      props.showSolarModels &&
+      au > inner * 0.08 &&
+      au < outer * 14 &&
+      Math.hypot(...targetIcrsLy) < (outer + au * 2) * AU_IN_LY;
+    if (!points.visible) continue;
+    const origin = icrsToScene([0, 0, 0], unitLy, points.position);
+    const axis = (v: Vec3) => icrsToScene(v, unitLy).sub(origin).normalize();
+    points.quaternion.setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(axis([1, 0, 0]), axis([0, 1, 0]), axis([0, 0, 1])),
+    );
+    points.scale.setScalar(AU_IN_LY / unitLy);
+    points.material.opacity =
+      (inner > 100 ? 0.31 : 0.58) * Math.min(1, au / inner, (outer * 3) / au);
+  }
   const showOrbitRange = props.showOrbits && camDistLy > 0.0000015 && camDistLy < 0.03;
   orbitsGroup.visible = props.showOrbits && camDistLy < 0.03;
 
@@ -2193,127 +2287,8 @@ function createRingGeometry(inner: number, outer: number, thickness: number, seg
   return geometry;
 }
 
-function createStationModel(spec: StationSpec, material: THREE.Material): THREE.Group {
-  const group = new THREE.Group();
-  const add = (mesh: THREE.Mesh) => { group.add(mesh); return mesh; };
-  switch (spec.model) {
-    case 'torus': {
-      const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.15, 12, 48), material));
-      ring.rotation.x = Math.PI / 2;
-      for (let k = 0; k < 4; k++) {
-        const spoke = add(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.05, 0.05), material));
-        spoke.rotation.y = (k * Math.PI) / 4;
-      }
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 8), material));
-      break;
-    }
-    case 'spindle': {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.2, 12), material));
-      for (const y of [-0.7, 0, 0.7]) {
-        const band = add(new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 32), material));
-        band.rotation.x = Math.PI / 2;
-        band.position.y = y;
-      }
-      break;
-    }
-    case 'box': {
-      add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.7), material));
-      break;
-    }
-    case 'relay': {
-      add(new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), material));
-      for (const side of [-1, 1]) {
-        const arm = add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.08), material));
-        arm.position.x = side * 0.8;
-      }
-      const antenna = add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 8), material));
-      antenna.position.y = 0.7;
-      break;
-    }
-    case 'shipyard': {
-      add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 0.4), material));
-      for (const x of [-0.9, 0, 0.9]) {
-        const dock = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.9), material));
-        dock.position.set(x, 0.1, 0);
-      }
-      break;
-    }
-    case 'satellite': {
-      add(new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.1, 0.45), material));
-      const panel = add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.04, 0.4), material));
-      panel.position.x = 0;
-      break;
-    }
-    case 'cannon': {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 1.1, 16), material));
-      const barrel = add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.8, 12), material));
-      barrel.rotation.z = Math.PI / 2;
-      barrel.position.x = 0.9;
-      break;
-    }
-    case 'dish': {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8), material));
-      const dish = add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), material));
-      dish.position.y = 0.5;
-      break;
-    }
-    case 'iss': {
-      // ISS: long integrated truss, four solar-array pairs, central pressurized modules.
-      add(new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.06, 0.06), material));
-      for (const x of [-1.35, -0.75, 0.75, 1.35]) {
-        for (const z of [-0.55, 0.55]) {
-          const panel = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.9), material));
-          panel.position.set(x, 0, z);
-        }
-      }
-      const core = add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 16), material));
-      core.rotation.x = Math.PI / 2;
-      const node = add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), material));
-      node.position.z = 0.55;
-      for (const x of [-0.55, 0.55]) {
-        const radiator = add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, 0.7), material));
-        radiator.position.set(x, -0.16, 0);
-      }
-      break;
-    }
-    case 'css': {
-      // Tiangong: T-shaped core + two lab modules, solar wings at the module ends.
-      const core = add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.9, 16), material));
-      core.rotation.x = Math.PI / 2;
-      for (const x of [-0.55, 0.55]) {
-        const lab = add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.9, 14), material));
-        lab.rotation.z = Math.PI / 2;
-        lab.position.x = x;
-        for (const z of [-0.45, 0.45]) {
-          const wing = add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, 0.65), material));
-          wing.position.set(x, 0, z);
-        }
-      }
-      const dock = add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.2, 12), material));
-      dock.position.z = 0.5;
-      break;
-    }
-    default: {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.3, 12), material));
-      for (const side of [-1, 1]) {
-        const panel = add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.5), material));
-        panel.position.x = side * 1.15;
-      }
-    }
-  }
-  for (let i = 0; i < spec.panels; i++) {
-    const panel = add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.35), material));
-    panel.position.set((i % 2 === 0 ? -1 : 1) * 0.85, -0.35, (Math.floor(i / 2) - 0.5) * 0.3);
-  }
-  if (spec.dish) {
-    const dish = add(new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), material));
-    dish.position.y = 0.55;
-  }
-  group.scale.set(spec.scale[0], spec.scale[1], spec.scale[2]);
-  return group;
-}
-
-const proceduralRingTextures = new Map<string, THREE.Texture>();function getProceduralRingTexture(color: string): THREE.Texture {
+const proceduralRingTextures = new Map<string, THREE.Texture>();
+function getProceduralRingTexture(color: string): THREE.Texture {
   const cached = proceduralRingTextures.get(color);
   if (cached) return cached;
   const canvas = document.createElement('canvas');
@@ -2344,6 +2319,46 @@ const proceduralRingTextures = new Map<string, THREE.Texture>();function getProc
 /**
  * Lazily build a procedural 3D model for any star, exoplanet, sci-fi planet, or black hole!
  */
+const debrisIds = new Set(['aaron-halo', 'marisol-belt', 'velsers-ring-sw']);
+function isDebris(body: CelestialBody) {
+  return !!body.orbit && (debrisIds.has(body.id) || body.id.includes('asteroid-belt'));
+}
+
+function createDebris(body: CelestialBody) {
+  const orbit = body.orbit!;
+  const count = body.id === 'jarilo-asteroid-belt' ? 480 : 1600;
+  const mesh = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1),
+    new THREE.MeshBasicMaterial({
+      color: body.color,
+      transparent: true,
+      opacity: 0.66,
+      depthWrite: false,
+    }),
+    count,
+  );
+  const transform = new THREE.Object3D();
+  let seed = 17;
+  for (const ch of body.id) seed = Math.imul(seed, 31) + ch.charCodeAt(0);
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const period = orbit.periodYears * 365.25 * 86400000;
+  const width = body.id === 'aaron-halo' ? 0.015 : 0.105;
+  for (let i = 0; i < count; i++) {
+    const {
+      posLy: [x, y, z],
+    } = computeOrbitPositionLy(orbit, new Date(Date.UTC(2000, 0, 1, 12) + rand() * period));
+    const k = (1 + (width * (rand() + rand() - 1)) / 2) / (orbit.aAU * AU_IN_LY);
+    transform.position.set(x * k, z * k + (rand() - 0.5) * 0.009, -y * k);
+    const r = 0.0009 + rand() ** 4 * 0.003;
+    transform.scale.set(r, r * 0.64, r * 1.3);
+    transform.rotation.set(rand() * 6, rand() * 6, rand() * 6);
+    transform.updateMatrix();
+    mesh.setMatrixAt(i, transform.matrix);
+    mesh.setColorAt(i, new THREE.Color().setScalar(0.38 + rand() * 0.62));
+  }
+  return mesh;
+}
+
 function getOrCreateDynamicBodyModel(body: CelestialBody): DynamicBodyRenderEntry {
   const existing = dynamicBodyModels.get(body.id);
   if (existing) return existing;
@@ -2402,23 +2417,16 @@ function getOrCreateDynamicBodyModel(body: CelestialBody): DynamicBodyRenderEntr
     );
     corona.scale.set(4.2, 4.2, 1);
     group.add(corona);
-  } else if (body.id === 'stranger-ow') {
-    sphere = new THREE.Mesh(
-      new THREE.TorusGeometry(0.82, 0.17, 12, 48),
-      new THREE.MeshStandardMaterial({ color: body.color, metalness: 0.42, roughness: 0.65 }),
-    );
+  } else if (body.kind === 'station' || body.id === 'stranger-ow') {
+    sphere = createStationModel(body.id, body.color);
     group.add(sphere);
-  } else if (['sun-station-ow', 'orbital-probe-cannon-ow', 'skyshutter-ow',
-    'deep-space-satellite-ow', 'white-hole-station-ow'].includes(body.id)) {
-    const material = new THREE.MeshStandardMaterial({ color: body.color, metalness: 0.35, roughness: 0.66 });
-    sphere = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.35, 1.6, 12), material);
-    group.add(sphere);
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.35), material);
-    group.add(panel);
   } else if (body.id === 'brittle-hollow-black-hole-ow' || body.id === 'white-hole-ow') {
     sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), new THREE.MeshBasicMaterial({
       color: body.id === 'white-hole-ow' ? '#eff5ff' : '#08070b',
     }));
+    group.add(sphere);
+  } else if (isDebris(body)) {
+    sphere = createDebris(body);
     group.add(sphere);
   } else if (body.kind === 'ring') {
     // Real thickness: an extruded annulus (top/bottom faces + inner/outer walls).
@@ -2429,14 +2437,6 @@ function getOrCreateDynamicBodyModel(body: CelestialBody): DynamicBodyRenderEntr
       transparent: true, opacity: 0.92, depthWrite: false, roughness: 0.9, metalness: 0,
     }));
     group.add(sphere);
-  } else if (body.kind === 'station') {
-    const spec = stationSpec(body.id);
-    const material = new THREE.MeshStandardMaterial({
-      color: spec.color ?? body.color ?? '#9ca9ba', metalness: 0.5, roughness: 0.5,
-    });
-    const station = createStationModel(spec, material);
-    group.add(station);
-    sphere = station.children[0] as THREE.Mesh;
   } else if (body.kind === 'asteroid') {
     sphere = new THREE.Mesh(
       new THREE.DodecahedronGeometry(1, 1),
@@ -2448,13 +2448,16 @@ function getOrCreateDynamicBodyModel(body: CelestialBody): DynamicBodyRenderEntr
     sphere = new THREE.Mesh(
       new THREE.SphereGeometry(1, 40, 32),
       new THREE.MeshStandardMaterial({
-        map: getProceduralExoTexture(body.id, body.color),
+        map: body.id.endsWith('-endfield') ? talosSurface(body.id) : getProceduralExoTexture(body.id, body.color),
         roughness: 0.76,
         metalness: 0.06,
       }),
     );
     group.add(sphere);
-    group.add(createAtmosphereMesh(body.color || '#60a5fa', 0.45));
+    if (body.id.endsWith('-endfield')) talosDetails(body.id, sphere);
+    if (!body.id.endsWith('-endfield') || body.id === 'talos-ii-endfield' || body.kind === 'gas_giant') {
+      group.add(createAtmosphereMesh(body.color || '#60a5fa', 0.45));
+    }
   } else {
     // Star modeled by authentic MK Spectral & Luminosity Class with physical HDR radiance!
     const kind = classifyStarVisualKind(body);
@@ -2588,9 +2591,10 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
         candidates.push(host);
       }
       if (host && localStarLight) {
-        icrsToScene(host.posLy, unitLy, tmpPos);
+        const lightSource = exo.id.endsWith('-endfield') ? props.catalog.byId.get('talos-system-endfield') ?? host : host;
+        icrsToScene(lightSource.posLy, unitLy, tmpPos);
         localStarLight.position.copy(tmpPos);
-        localStarLight.color.set(host.color || '#fff4e0');
+        localStarLight.color.set(lightSource.color || '#fff4e0');
         localStarLight.intensity = 3.2;
       }
     }
@@ -2610,17 +2614,23 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
       continue;
     }
 
+    const belt = isDebris(body) ? body.orbit : undefined;
+    const center = belt ? props.catalog.byId.get(belt.parentId)?.posLy : body.posLy;
+    if (!center) continue;
+    const extent = belt ? belt.aAU * AU_IN_LY : 0;
     const dToTarget = Math.hypot(
-      body.posLy[0] - targetIcrsLy[0],
-      body.posLy[1] - targetIcrsLy[1],
-      body.posLy[2] - targetIcrsLy[2],
+      center[0] - targetIcrsLy[0],
+      center[1] - targetIcrsLy[1],
+      center[2] - targetIcrsLy[2],
     );
-    if (dToTarget > camDistLy * 6) continue;
+    if (dToTarget > camDistLy * 6 + extent * 1.2) continue;
 
-    icrsToScene(body.posLy, unitLy, tmpPos);
+    icrsToScene(center, unitLy, tmpPos);
     const radiusKm = estimateBodyRadiusKm(body);
     const isPlanet = body.category === 'exoplanet' || body.category === 'scifi_planet';
-    const rScene = ((radiusKm / LY_IN_KM) / unitLy) * (isPlanet ? Math.max(1, props.planetScaleBoost) : 1);
+    const rScene = belt
+      ? extent / unitLy
+      : (radiusKm / LY_IN_KM / unitLy) * (isPlanet ? Math.max(1, props.planetScaleBoost) : 1);
     const distToCam = camera ? Math.max(0.001, tmpPos.distanceTo(camera.position)) : 100;
     const pxDiameter = ((2 * rScene) / distToCam) * pxPerRad;
 
@@ -2630,7 +2640,7 @@ function updateDynamicBodyModels(unitLy: number, dt: number): number {
       model.group.visible = true;
       model.group.position.copy(tmpPos);
       model.group.scale.setScalar(rScene);
-      model.sphere.rotation.y += dt * 0.08;
+      if (!belt) model.sphere.rotation.y += dt * 0.08;
       visibleCount++;
     }
   }
@@ -3395,6 +3405,10 @@ function updateDynamicVectors(unitLy: number) {
   // 2. Dynamic Scale Concentric Distance Rings (10x power-of-10 nice ring!)
   gridGroup.visible = props.showGrid;
   if (props.showGrid) {
+    ringMaterial.opacity = Math.min(
+      1,
+      props.ringBrightness * (props.hdrBloomEnabled ? 0.32 : 0.26),
+    );
     const niceStepLy = Math.pow(10, Math.floor(Math.log10(camDistLy * 0.45)));
     const ringScale = niceStepLy / unitLy;
     gridGroup.scale.setScalar(ringScale);
@@ -3404,6 +3418,22 @@ function updateDynamicVectors(unitLy: number) {
 
   // 3. Wormholes (culled when zoomed deep inside Solar System < 0.005 ly)
   wormholeGroup.visible = props.showWormholes && camDistLy > 0.005;
+  gateGroup.visible = props.showWormholes && !cockpitActive.value;
+  if (gateGroup.visible && camera) {
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    for (const { body, model, slot } of gates.values()) {
+      icrsToScene(body.posLy, unitLy, model.position);
+      const dist = camera.position.distanceTo(model.position);
+      const size = dist * Math.tan((camera.fov * Math.PI) / 360) * 0.056;
+      const radius =
+        (estimateBodyRadiusKm(body) * Math.max(1, props.planetScaleBoost)) / LY_IN_KM / unitLy;
+      model.visible = dist < (4 * camDistLy) / unitLy && radius < dist * 0.55;
+      model.position.addScaledVector(right, radius + size * (1.65 + slot * 2.55));
+      model.quaternion.copy(camera.quaternion);
+      model.rotateY(0.32);
+      model.scale.setScalar(size);
+    }
+  }
   if (wormholeGroup.visible) {
     const tmpA = new THREE.Vector3();
     const tmpB = new THREE.Vector3();
@@ -3436,12 +3466,7 @@ function buildStaticGrid() {
       const a = (i / 96) * Math.PI * 2;
       pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
     }
-    gridGroup.add(
-      new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(pts),
-        new THREE.LineBasicMaterial({ color: '#475569', transparent: true, opacity: 0.22 }),
-      ),
-    );
+    gridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ringMaterial));
   }
   const axis = (to: THREE.Vector3, color: string) =>
     new THREE.Line(
@@ -3454,6 +3479,7 @@ function buildStaticGrid() {
 }
 
 function rebuildWormholeLines() {
+  clearGates();
   while (wormholeGroup.children.length > 0) {
     const c = wormholeGroup.children[0] as THREE.Line;
     wormholeGroup.remove(c);
@@ -3474,6 +3500,21 @@ function rebuildWormholeLines() {
     const a = findBody(wh.fromId);
     const b = findBody(wh.toId);
     if (!a || !b) continue;
+    if (wh.kind !== 'hyperlane' && !wh.id.startsWith('wh-lcluster-')) {
+      const style = wh.id.startsWith('wh-lgate-')
+        ? 'L'
+        : wh.id.startsWith('wh-gateway-')
+          ? 'ancient'
+          : 'portal';
+      for (const body of [a, b]) {
+        const key = `${body.id}:${style}`;
+        if (gates.has(key)) continue;
+        const slot = [...gates.values()].filter((g) => g.body.id === body.id).length;
+        const model = gateway(style);
+        gates.set(key, { body, model, slot });
+        gateGroup.add(model);
+      }
+    }
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(25 * 3), 3));
     const line = new THREE.Line(
@@ -3546,8 +3587,13 @@ function rebuildRouteLine() {
 }
 
 // ==================== CLEAN PROJECTED LABELS & RETICLE ====================
-function updateGridDistanceLabels(camera: THREE.Camera, width: number, height: number, unitLy: number) {
-  if (!gridGroup.visible || cockpitActive.value) {
+function updateGridDistanceLabels(
+  camera: THREE.Camera,
+  width: number,
+  height: number,
+  unitLy: number,
+) {
+  if (!gridGroup.visible || !props.ringBrightness || cockpitActive.value) {
     if (gridDistanceLabels.value.length) gridDistanceLabels.value = [];
     return;
   }
@@ -3665,6 +3711,8 @@ function updateProjectedOverlay(unitLy: number) {
   const destination = props.showRouteEndpoints ? props.destination : null;
   ensure(origin);
   ensure(destination);
+  const waypoints = routeWaypoints.value;
+  if (!cockpitActive.value) for (const { body } of waypoints.values()) ensure(props.catalog.byId.get(body.id) ?? body);
   ensure(props.selectedBody);
   const systemMembers = props.showLabels && props.selectedBody
     ? props.catalog.multipleStarSystems.get(props.selectedBody.id)?.members ?? [] : [];
@@ -3692,6 +3740,8 @@ function updateProjectedOverlay(unitLy: number) {
     const rank = (x: CelestialBody) =>
       x.id === origin?.id || x.id === destination?.id
         ? 100
+        : waypoints.has(x.id)
+          ? 95
         : x.id === props.selectedBody?.id
           ? 90
           : searchIds.has(x.id)
@@ -3710,11 +3760,13 @@ function updateProjectedOverlay(unitLy: number) {
   for (const body of candidates) {
     const isOrigin = body.id === origin?.id;
     const isDest = body.id === destination?.id;
+    const waypoint = cockpitActive.value ? undefined : waypoints.get(body.id)?.index;
+    const isRoutePin = isOrigin || isDest || waypoint !== undefined;
     const isSelected = body.id === props.selectedBody?.id;
     const isSystemMember = systemMembers.includes(body);
     const isSearchMatch = searchIds.has(body.id) && !cockpitActive.value;
     if (cockpitActive.value && (isOrigin || isDest)) continue;
-    if ((!props.showLabels || !bodyLayerVisible(body)) && !isOrigin && !isDest && !isSelected && !isSearchMatch) continue;
+    if ((!props.showLabels || !bodyLayerVisible(body)) && !isRoutePin && !isSelected && !isSearchMatch) continue;
 
     icrsToScene(body.posLy, unitLy, tmp);
     const len = tmp.length();
@@ -3729,7 +3781,7 @@ function updateProjectedOverlay(unitLy: number) {
     if (cockpitActive.value && Math.abs(sx - w / 2) < 128 && Math.abs(sy - h / 2) < 60) continue;
     if (sx < -30 || sx > w + 30 || sy < -30 || sy > h + 30) continue;
 
-    if (!isOrigin && !isDest && !isSelected) {
+    if (!isRoutePin && !isSelected) {
       const overlaps = () => occupied.some((o) => Math.abs(o.x - sx) < 76 && Math.abs(o.y - sy) < 22);
       if (isSystemMember) {
         while (overlaps()) sy += 24;
@@ -3754,15 +3806,16 @@ function updateProjectedOverlay(unitLy: number) {
       color: body.color,
       x: Math.round(sx),
       y: Math.round(sy),
-      opacity: isOrigin || isDest || isSelected ? 1 : 0.82,
+      opacity: isRoutePin || isSelected ? 1 : 0.82,
       isOrigin,
       isDest,
+      ...(waypoint !== undefined ? { waypoint } : {}),
       isSelected,
       isSearchMatch,
       showDot,
       body,
     });
-    if (labels.length >= 24) break;
+    if (labels.length >= 24 && !isRoutePin) break;
   }
   projectedLabels.value = labels;
 
@@ -4046,6 +4099,7 @@ function updateProjectedOverlay(unitLy: number) {
 
 // ==================== MAIN RENDER LOOP ====================
 function animate() {
+  renderContext = undefined;
   animFrameId = requestAnimationFrame(animate);
   const dt = Math.min(0.05, clock.getDelta());
 
@@ -4135,6 +4189,7 @@ function animate() {
   if (starfieldMat) {
     starfieldMat.uniforms.uSizeScale!.value = props.starSizeScale;
     starfieldMat.uniforms.uBrightness!.value = props.starBrightnessGain;
+    starfieldMat.uniforms.uLegacyBrightness!.value = props.starBrightnessBoost;
     starfieldMat.uniforms.uHdrEnabled!.value = props.hdrEnabled ? 1.0 : 0.0;
     starfieldMat.uniforms.uInlineToneMap!.value = props.hdrEnabled && !useBloomPipeline ? 1.0 : 0.0;
     starfieldMat.uniforms.uExposure!.value = exposure;
@@ -4228,7 +4283,7 @@ function animate() {
       camera.position.copy(dir).multiplyScalar(-1.2);
       camera.lookAt(dir.clone().multiplyScalar(100));
 
-      cockpitAberration.beta.value = effectiveBeta.value;
+      cockpitAberration.beta.value = visualAberrationBeta.value;
     } else {
       // Standard Float64 orbital camera at radius 100 around (0,0,0)
       if (topDown) {
@@ -4257,7 +4312,9 @@ function animate() {
   const { visible, culled } = updateSolarSystemFrame(unitLy);
   const dynVisible = updateDynamicBodyModels(unitLy, dt);
   updateGalacticAndHaloOrbits(unitLy);
+  renderContext = getFrameContext();
   updateDynamicVectors(unitLy);
+  renderContext = undefined;
 
   if (renderer && scene && camera) {
     if (useBloomPipeline && composer && bloomPass) {
@@ -4375,6 +4432,8 @@ onMounted(() => {
     solarRootGroup,
     dynamicBodiesGroup,
     wormholeGroup,
+    gateGroup,
+    ...fields.map((f) => f.points),
     routeGroup,
   );
 
@@ -4436,6 +4495,11 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  clearGates();
+  for (const { points } of fields) {
+    points.geometry.dispose();
+    points.material.dispose();
+  }
   for (const line of waypointOrbitLines) {
     line.geometry.dispose();
     (line.material as THREE.Material).dispose();
@@ -4607,6 +4671,7 @@ watch(
   }
 
   &.is-origin,
+  &.is-waypoint,
   &.is-dest {
     margin-left: -10px;
     margin-top: -12px;
@@ -4645,6 +4710,9 @@ watch(
   }
   &.dest {
     background: #ef4444;
+  }
+  &.waypoint {
+    background: #2563eb;
   }
 }
 

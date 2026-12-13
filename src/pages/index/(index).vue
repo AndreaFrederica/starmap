@@ -11,10 +11,12 @@
       :view-mode="viewMode"
       :star-size-scale="starSizeScale"
       :star-brightness-gain="starBrightnessGain"
+      :star-brightness-boost="starBrightnessBoost"
       :planet-scale-boost="planetScaleBoost"
       :hdr-enabled="hdrEnabled"
       :hdr-bloom-enabled="hdrBloomEnabled"
       :hdr-bloom-strength="hdrBloomStrength"
+      :ring-brightness="ringBrightness"
       :origin="historicalRoute ? null : originBody"
       :destination="historicalRoute ? null : destBody"
       :selected-body="selectedBody"
@@ -122,8 +124,18 @@
 
         <!-- ROUTE PLANNER MODE -->
         <template v-else>
+          <div class="row items-center q-gutter-x-xs q-mb-sm" :class="{ 'q-pr-xl': compactLayout }">
+            <q-btn flat dense color="primary" icon="sync" label="同步" @click="planEpochMs = simEpochMs">
+              <q-tooltip>取当前星图时间作为规划时间</q-tooltip>
+            </q-btn>
+            <q-input class="col" :model-value="planTimestamp" type="datetime-local" step="1"
+              label="规划时间 · UTC" stack-label dense outlined @change="setPlanTime" />
+          </div>
           <RouteSetupPanel
             v-model:propulsion-mode="propulsionMode"
+            v-model:auto-waypoints="autoWaypoints"
+            :range-limited="!!rangeLimitedEngine(propulsionMode, selectedShip)"
+            :automatic-stops="activeRoute?.autoWaypoints ?? []"
             v-model:depot-refuel-mode="depotRefuelMode"
             v-model:starship-payload-tons="starshipPayloadTons"
             :propulsion-modes="propulsionModes"
@@ -146,7 +158,13 @@
             @open-ship="shipDialogOpen = true"
           />
           <PropulsionSettingsPanel
-            v-if="propulsionMode === 'constant_accel' || propulsionMode === 'accel_coast_decel' || propulsionMode === 'warp' || propulsionMode === 'hyperspace'"
+            v-if="
+              propulsionMode === 'constant_accel' ||
+              propulsionMode === 'accel_coast_decel' ||
+              propulsionMode === 'warp' ||
+              propulsionMode === 'jump' ||
+              propulsionMode === 'hyperspace'
+            "
             v-model:accel-g="customAccelG"
             v-model:coast-speed="displayCoastSpeed"
             v-model:unit="coastSpeedUnit"
@@ -181,10 +199,11 @@
           />          <HohmannPanel
             v-else-if="propulsionMode === 'hohmann'"
             v-model:speed-factor="hohmannSpeedFactor"
+            v-model:samples="hohmannSamples"
             v-model:gravity-assist="enableGravityAssist"
             :max-speed-factor="MAX_HOHMANN_SPEED_FACTOR"
             :window-available="!!hohmannWindowRoute"
-            @open-window="timePaused = true; hohmannWindowOpen = true"
+            @open-window="hohmannWindowOpen = true"
           />
           <OrbitInsertionPanel
             v-if="propulsionMode !== 'nbody_maneuver'"
@@ -365,7 +384,7 @@
       :format-distance-ly="formatDistanceLy"
       @select="(body) => { messierCatalogOpen = false; openSearchPlace(body); }"
     />
-    <HohmannWindowDialog v-model="hohmannWindowOpen" :route="hohmannWindowRoute" :epoch-ms="simEpochMs" @choose="applyCalendarEpoch" />
+    <HohmannWindowDialog v-model="hohmannWindowOpen" :route="hohmannWindowRoute" :epoch-ms="planEpochMs" @choose="planEpochMs = $event" />
 
     <CatalogQueryDialog
       v-model="catalogOpen"
@@ -467,6 +486,7 @@ import HohmannWindowDialog from '@/components/HohmannWindowDialog.vue';
 import type { WindowRoute } from '@/planning/hohmannWindows';
 import SimulationCalendar from '@/components/SimulationCalendar.vue';
 import { buildEphemerisRoute, missionCenterPosition } from '@/data/historicalMissions';
+import { gravitySystemCatalog, transferSystemBodies } from '@/planning/system';
 import type { computeNBodyManeuverRoute } from '@/planning/nbody';
 import {
   hitBodyStat,
@@ -499,6 +519,7 @@ import { createBodyCatalog } from '@/data/bodyCatalog';
 import { NEW_MESSIER_BODIES, withMessierMetadata } from '@/data/messier';
 import { C_KM_S, computeShipDeltaVKmS, SHIP_ROSTER } from '@/data/ships';
 import { REFERENCE_FRAMES, transformToFrame } from '@/physics/frames';
+import { rangeLimitedEngine } from '@/planning/rangeRouting';
 import {
   computeItinerary,
   MAX_HOHMANN_SPEED_FACTOR,
@@ -516,12 +537,12 @@ const mapRef = ref<InstanceType<typeof StarMap3D> | null>(null);
 
 // Catalog State
 const loadingStars = ref(true);
-const hygStars = ref<CelestialBody[]>([]);
-const solarBodies = ref<CelestialBody[]>(createSolarSystemBodies(new Date()));
-const deepSpaceBodies = ref<CelestialBody[]>(
+const hygStars = shallowRef<CelestialBody[]>([]);
+const solarBodies = shallowRef<CelestialBody[]>(createSolarSystemBodies(new Date()));
+const deepSpaceBodies = shallowRef<CelestialBody[]>(
   [...DEEP_SPACE_LANDMARKS, ...SCIFI_LANDMARKS, ...NEW_MESSIER_BODIES].map(withMessierMetadata),
 );
-const exoplanetBodies = ref<CelestialBody[]>([]);
+const exoplanetBodies = shallowRef<CelestialBody[]>([]);
 const galaxies = shallowRef<CelestialBody[]>([]);
 const cloudEntries = shallowRef<CloudEntry[]>([]);
 const cloudEditorOpen = ref(false);
@@ -561,7 +582,7 @@ const layerOptions = [
   { key: 'showGrid', label: '参考系网格' },
   { key: 'showWormholes', label: '科幻航道' },
   { key: 'showLabels', label: '天体标注' },
-  { key: 'showRouteEndpoints', label: '起点和终点' },
+  { key: 'showRouteEndpoints', label: '航线标记' },
 ] as const;
 const messierBodies = computed(() =>
   allBodies.value.filter((body) => body.messier).sort((a, b) => a.messier!.number - b.messier!.number),
@@ -579,10 +600,12 @@ const {
   viewMode,
   starSizeScale,
   starBrightnessGain,
+  starBrightnessBoost,
   planetScaleBoost,
   hdrEnabled,
   hdrBloomEnabled,
   hdrBloomStrength,
+  ringBrightness,
   showGrid,
   showWormholes,
   showOrbits,
@@ -597,6 +620,7 @@ const {
   originId,
   destId,
   waypoints,
+  autoWaypoints,
   selectedShipId,
   propulsionMode,
   customAccelG,
@@ -607,6 +631,7 @@ const {
   includeGravityWells,
   enableGravityAssist,
   hohmannSpeedFactor,
+  hohmannSamples,
   originOrbitAltKm,
   originOrbitEcc,
   originBurnAnomalyDeg,
@@ -658,10 +683,12 @@ const displayPopoverOpen = ref(false);
 function resetDisplaySliders() {
   starSizeScale.value = 1.0;
   starBrightnessGain.value = 1.0;
+  starBrightnessBoost.value = false;
   planetScaleBoost.value = 1;
   hdrEnabled.value = true;
   hdrBloomEnabled.value = false;
   hdrBloomStrength.value = 0.55;
+  ringBrightness.value = 1;
 }
 const primaryFrameIds: ReferenceFrameId[] = [
   'heliocentric_ecliptic',
@@ -730,7 +757,6 @@ function applyCalendarEpoch(epochMs: number) {
   if (isNavigating.value) stopNavigation();
   timePaused.value = true;
   setSimulationEpoch(epochMs);
-  planEpochMs.value = epochMs;
   calendarOpen.value = false;
 }
 
@@ -987,7 +1013,6 @@ function removeActiveNode() {
 }
 
 function applyNBodyExperiment(kind: 'lunar' | 'mars' | 'jupiter') {
-  planEpochMs.value = simEpochMs.value;
   const earth = findBodyByKey('earth');
   if (earth) originBody.value = earth;
   const experiment = NBODY_EXPERIMENTS[kind];
@@ -1050,9 +1075,28 @@ function removeWaypoint(index: number) {
   waypoints.value = removeWaypointAt(waypoints.value, index);
 }
 
-// Always anchor planning launch epoch to current bottom clock time (simEpochMs),
-// and freeze to frozenNavRoute ONLY while actively flying!
-const planEpochMs = ref<number>(Date.now());
+const isNavigating = ref(false);
+const planEpochMs = ref(simEpochMs.value);
+const planTimestamp = computed(() => new Date(planEpochMs.value).toISOString().slice(0, 19));
+function setPlanTime(value: string) {
+  const epoch = Date.parse(`${value}Z`);
+  if (Number.isFinite(epoch)) planEpochMs.value = epoch;
+}
+
+const planningCatalog = computed(() => {
+  const epoch = planEpochMs.value;
+  const copy = (body: CelestialBody) => ({ ...toRaw(body) });
+  const solar = solarBodies.value.map(copy);
+  const planets = exoplanetBodies.value.map(copy);
+  const cloud = cloudBodies.value.map(copy);
+  updateSolarBodiesAtMs(solar, epoch);
+  const snapshots = new Map([...solar, ...planets, ...cloud].map(body => [body.id, body]));
+  const bodies = allBodies.value.map(body => snapshots.get(body.id) ?? body);
+  const lookup = new Map(bodies.map(body => [body.id, body]));
+  updateExoplanetBodiesAtMs(planets, lookup, epoch);
+  updateExoplanetBodiesAtMs(cloud, lookup, epoch);
+  return { solar, bodies, at: (body: CelestialBody) => lookup.get(body.id) ?? body };
+});
 const frozenNavRoute = ref<RoutePlan | null>(null);
 const parkingOrientations = reactive({
   departure: { manual: false, angles: [0, 0, 0, 0] as ParkingOrientation },
@@ -1066,7 +1110,9 @@ const nbodyError = ref('');
 watch(
   () => {
     if (propulsionMode.value !== 'nbody_maneuver' || !originBody.value || !destBody.value) return null;
-    return JSON.stringify([toRaw(originBody.value), toRaw(destBody.value), toRaw(selectedShip.value), {
+    const { at } = planningCatalog.value;
+    return JSON.stringify([at(originBody.value), at(destBody.value), toRaw(selectedShip.value), {
+      systemBodies: gravitySystemCatalog(at(originBody.value), planningCatalog.value.bodies),
       parkingAltKm: nbodyParkingAltKm.value,
       burnPhaseDeg: nbodyBurnPhaseDeg.value,
       ...(parkingOrientations.departure.manual && { parkingEcc: originOrbitEcc.value, departureOrientation: parkingOrientations.departure.angles }),
@@ -1102,6 +1148,7 @@ watch(
         worker.onmessage = ({ data }: MessageEvent<RoutePlan | { error: string }>) => {
           if ('error' in data) {
             fail();
+            nbodyError.value = data.error.replace(/^Error: /, '');
             return;
           }
           nbodyRoute.value = { ...data, launchEpochMs: args[3].launchEpochMs };
@@ -1144,7 +1191,10 @@ const transferOptions = computed(() => ({
   originOrbitEcc: originOrbitEcc.value,
   originBurnAnomalyDeg: originBurnAnomalyDeg.value,
   targetCaptureMode: targetCaptureMode.value,
-  targetOrbitAltKm: arrivalParkingAltitude.value,
+  // Use the body's parking altitude when automatic capture hides the slider.
+  ...(targetCaptureMode.value !== 'auto' || arrivalParkingScale.value
+    ? { targetOrbitAltKm: arrivalParkingAltitude.value }
+    : {}),
   targetOrbitEcc: targetOrbitEcc.value,
   ...(parkingOrientations.departure.manual && { departureOrientation: [...parkingOrientations.departure.angles] as ParkingOrientation }),
   ...(parkingOrientations.arrival.manual && { arrivalOrientation: [...parkingOrientations.arrival.angles] as ParkingOrientation }),
@@ -1154,9 +1204,10 @@ const hohmannWindowRoute = computed<WindowRoute | null>(() => {
   const origin = originBody.value;
   const destination = destBody.value;
   if (!origin || !destination) return null;
-  const stops: WindowRoute['stops'] = [origin, ...waypointBodies.value, destination];
+  const { at } = planningCatalog.value;
+  const stops: WindowRoute['stops'] = [at(origin), ...waypointBodies.value.map(at), at(destination)];
   if (stops.some((body, index) => body.id === stops[index - 1]?.id)) return null;
-  const ephemerisBodies = new Map(solarBodies.value.map((body) => [body.id, body]));
+  const ephemerisBodies = new Map(transferSystemBodies(stops, planningCatalog.value.bodies).map((body) => [body.id, body]));
   for (const stop of stops) {
     let body: CelestialBody | undefined = stop;
     while (body && !ephemerisBodies.has(body.id)) {
@@ -1165,33 +1216,33 @@ const hohmannWindowRoute = computed<WindowRoute | null>(() => {
     }
   }
   return { stops, ship: selectedShip.value, ephemerisBodies: [...ephemerisBodies.values()],
-    options: { ...transferOptions.value, ephemerisReferenceMs: simEpochMs.value } };
+    options: { ...transferOptions.value, ephemerisReferenceMs: planEpochMs.value } };
 });
 
-const activeRoute = computed<RoutePlan | null>(() => {
-  if (historicalRoute.value) return historicalRoute.value;
-  if (isNavigating.value && frozenNavRoute.value) {
-    return frozenNavRoute.value;
-  }
-  if (propulsionMode.value === 'nbody_maneuver') return nbodyRoute.value;
+type ItineraryArgs = Parameters<typeof computeItinerary>;
+const itineraryArgs = computed<ItineraryArgs | null>(() => {
+  if (historicalRoute.value || isNavigating.value || propulsionMode.value === 'nbody_maneuver') return null;
   if (!originBody.value || !destBody.value ||
       (originBody.value.id === destBody.value.id && !waypointBodies.value.some((body) => body.id !== originBody.value?.id))) {
     return null;
   }
-  return computeItinerary(
+  const { at } = planningCatalog.value;
+  return [
     propulsionMode.value,
-    [originBody.value, ...waypointBodies.value, destBody.value],
+    [at(originBody.value), ...waypointBodies.value.map(at), at(destBody.value)],
     selectedShip.value,
-    allBodies.value,
+    planningCatalog.value.bodies,
     availableWormholes.value,
     {
       ...transferOptions.value,
+      autoWaypoints: autoWaypoints.value && !waypoints.value.length,
+      transferSampleCount: Math.max(64, Math.min(2048, Math.round(hohmannSamples.value) || 384)),
       accelG: customAccelG.value,
       coastSpeedKmS: coastSpeedKmS.value,
       warpFactor: customWarp.value,
       hyperdriveClass: customHyperClass.value,
       launchEpochMs: planEpochMs.value,
-      ephemerisReferenceMs: simEpochMs.value,
+      ephemerisReferenceMs: planEpochMs.value,
       nbodyParams: {
         parkingAltKm: nbodyParkingAltKm.value,
         burnPhaseDeg: nbodyBurnPhaseDeg.value,
@@ -1199,8 +1250,51 @@ const activeRoute = computed<RoutePlan | null>(() => {
         horizonDays: nbodyHorizonDays.value,
       },
     },
-  );
+  ];
 });
+
+const plannedRoute = shallowRef<RoutePlan | null>(null);
+watch(itineraryArgs, (args, _, cleanup) => {
+  plannedRoute.value = null;
+  if (!args) return;
+  const [mode, stops, ship, bodies, , options] = args;
+  const range = rangeLimitedEngine(mode, ship)?.rangeLy;
+  const delta = stops[0].posLy.map((x, i) => x - stops.at(-1)!.posLy[i]!);
+  const searchStops = range !== undefined && options?.autoWaypoints && stops.length === 2 && Math.hypot(...delta) > range;
+  const searchFlyby = mode === 'hohmann' && options?.enableGravityAssist;
+  if (!searchStops && !searchFlyby) {
+    plannedRoute.value = computeItinerary(...args);
+    return;
+  }
+  let worker: Worker | undefined;
+  let cancelled = false;
+  const timer = setTimeout(() => {
+    // The itinerary arguments already hold the independent planning epoch.
+    const relevant = searchFlyby ? transferSystemBodies(stops, bodies) : bodies;
+    const request = [mode, stops, ship, relevant, [], options] satisfies ItineraryArgs;
+    const fallback = () => {
+      worker?.terminate();
+      if (!cancelled) plannedRoute.value = computeItinerary(...request);
+    };
+    try {
+      worker = new Worker(new URL('../../planning/itinerary.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }: MessageEvent<RoutePlan>) => {
+        worker?.terminate();
+        if (!cancelled) plannedRoute.value = data;
+      };
+      worker.onerror = fallback;
+      worker.postMessage(JSON.parse(JSON.stringify(request)));
+    } catch { fallback(); }
+  }, 75);
+  cleanup(() => {
+    cancelled = true;
+    clearTimeout(timer);
+    worker?.terminate();
+  });
+}, { immediate: true });
+
+const activeRoute = computed(() => historicalRoute.value ??
+  (isNavigating.value ? frozenNavRoute.value : propulsionMode.value === 'nbody_maneuver' ? nbodyRoute.value : plannedRoute.value));
 
 const speedReferenceName = computed(() => {
   const id = activeRoute.value?.speedReferenceBodyId;
@@ -1209,7 +1303,6 @@ const speedReferenceName = computed(() => {
 });
 
 // Active Navigation Simulation State
-const isNavigating = ref(false);
 const followShipNav = ref(false);
 const shareCopied = ref(false);
 let shareCopiedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1302,7 +1395,6 @@ function startNavigation() {
   if (!originBody.value || !destBody.value || !lockedRoute) return;
   if (propulsionMode.value === 'nbody_maneuver' && nbodyPending.value) return;
   navLaunchEpochMs.value = lockedRoute.launchEpochMs ?? planEpochMs.value;
-  planEpochMs.value = navLaunchEpochMs.value;
   if (!lockedRoute || lockedRoute.pointsLy.length < 2 || !Number.isFinite(lockedRoute.coordTimeSec) || lockedRoute.coordTimeSec <= 0) return;
   frozenNavRoute.value = lockedRoute;
   isNavigating.value = true;
@@ -1387,7 +1479,6 @@ function stopNavigation() {
   isNavigating.value = false;
   followShipNav.value = false;
   frozenNavRoute.value = null;
-  planEpochMs.value = simEpochMs.value;
   cockpitView.value = false;
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
@@ -1680,12 +1771,38 @@ function onSelectBody(body: CelestialBody) {
   selectedBody.value = body;
 }
 
-const { findBodyByKey, setAsOrigin, setAsDest, swapOD, onSelectShip, applyPreset } = useRouteActions({
-  bodiesById, bodyCatalog, originBody, destBody, waypoints, selectedShip,
-  customAccelG, customWarp, customHyperClass, starshipPayloadTons, depotRefuelMode,
-  propulsionMode, referenceFrame, simEpochMs, planEpochMs, coastSpeedKmS, showWormholes,
-  focusRoute: () => mapRef.value?.focusCameraOnRoute(),
-});
+const { findBodyByKey, setAsOrigin, setAsDest, swapOD, onSelectShip, applyPreset } =
+  useRouteActions({
+    bodiesById,
+    bodyCatalog,
+    originBody,
+    destBody,
+    waypoints,
+    selectedShip,
+    customAccelG,
+    customWarp,
+    customHyperClass,
+    starshipPayloadTons,
+    depotRefuelMode,
+    propulsionMode,
+    referenceFrame,
+    coastSpeedKmS,
+    showWormholes,
+    resetHohmannSettings: () => {
+      starMapStore.$patch({
+        hohmannSpeedFactor: 1,
+        originOrbitAltKm: 200,
+        originOrbitEcc: 0,
+        originBurnAnomalyDeg: 0,
+        targetCaptureMode: 'auto',
+        targetOrbitAltKm: 300,
+        targetOrbitEcc: 0.7,
+      });
+      parkingOrientations.departure.manual = false;
+      parkingOrientations.arrival.manual = false;
+    },
+    focusRoute: () => mapRef.value?.focusCameraOnRoute(),
+  });
 const selectedFrameCoord = computed<[string, string, string]>(() => {
   if (!selectedBody.value) return ['0', '0', '0'];
   const earth = solarBodies.value.find((b) => b.id === 'earth');

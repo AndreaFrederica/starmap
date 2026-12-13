@@ -59,7 +59,7 @@
 
           <div class="ship-modes">
             <span v-for="m in ship.supportedModes" :key="m" class="mode-chip">
-              {{ modeLabel(m) }}
+              {{ ship.engines?.find((engine) => engine.mode === m)?.name ?? modeLabel(m) }}
             </span>
             <span v-if="ship.supportedModes.includes('constant_accel')" class="mode-chip">
               {{ modeLabel('accel_coast_decel') }}
@@ -120,6 +120,7 @@ function modeLabel(mode: PropulsionMode): string {
     accel_coast_decel: '加速·滑行·减速',
     nbody_maneuver: '多体变轨',
     warp: '曲速',
+    jump: '跃迁',
     hyperspace: '超空间',
     wormhole: '虫洞',
   };

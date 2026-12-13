@@ -44,8 +44,18 @@ export interface CloudEntry {
 export interface CloudQuota { count: number; bytes: number }
 
 const ID = /^[a-z0-9][a-z0-9_.:-]{0,127}$/i;
-const MODES = ['hohmann', 'nbody_maneuver', 'constant_accel', 'accel_coast_decel', 'warp', 'hyperspace', 'wormhole'];
-const ROUTE_KEYS = /^(from|to|via|fuel\d{1,3}|mode|ship|frame|forig|view|spd|oalt|oecc|onu|oplane|cap|talt|tecc|tplane|acc|coast|warp|hyp|wells|assist)$/;
+const MODES = [
+  'hohmann',
+  'nbody_maneuver',
+  'constant_accel',
+  'accel_coast_decel',
+  'warp',
+  'jump',
+  'hyperspace',
+  'wormhole',
+];
+const ROUTE_KEYS =
+  /^(from|to|via|fuel\d{1,3}|mode|ship|frame|forig|view|spd|oalt|oecc|onu|oplane|cap|talt|tecc|tplane|acc|coast|warp|hyp|wells|assist)$/;
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('需要 JSON 对象');

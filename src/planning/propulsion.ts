@@ -20,13 +20,14 @@ import {
 import { C_KM_S, computeShipDeltaVKmS, G0_KM_S2, HAIL_MARY_CONSTANT_ACCEL } from '@/data/ships';
 import { formatSpeed } from '@/physics/format';
 import { estimateStellarMassSolar } from '@/data/stellarParameters';
-import { catalogStateAt, catalogStateRelativeToAncestor, solarStateAt } from '@/physics/ephemeris';
-import { GALACTIC_CENTER_LY, GALACTIC_CENTRAL_EXCLUSION_KM, GALACTIC_MU, galacticGuidingCenterAt } from '@/physics/galacticEphemeris';
+import { catalogStateAt, createEphemeris, type EphemerisOptions } from '@/physics/ephemeris';
+import { bodyAncestry, bodyGravity } from './system';
 import { add, cross, dot, norm, propagateKepler, scale, subtract, type OrbitalState } from '@/physics/orbits';
 import { sampleTransferArc, transferCandidates, type TransferArc } from '@/physics/transfer';
 import { sampleSublightBurn, solveSublightFlight } from '@/physics/sublight';
 import { computeNBodyManeuverRoute, type NBodyManeuverParams } from './nbody';
 import { findGravityAssists } from './gravityAssist';
+import { findRangeWaypoints, rangeLimitedEngine } from './rangeRouting';
 import { parkingBasis, parkingStateOnBasis, propagateLocalEncounter } from '@/physics/localEncounter';
 
 const SEC_PER_YEAR = 365.25 * 86400;
@@ -34,7 +35,10 @@ const SEC_PER_YEAR = 365.25 * 86400;
 export type TargetCaptureMode = 'auto' | 'circular' | 'elliptical' | 'aerobrake' | 'flyby';
 
 export interface PlanOptions {
+  autoWaypoints?: boolean;
+  repeatJump?: boolean;
   ephemerisReferenceMs?: number;
+  ephemeris?: EphemerisOptions;
   waypointOrbit?: LocalOrbitConic;
   bodyLookup?: ReadonlyMap<string, CelestialBody>;
   /** Internal guard for a second automatic geometry solve. */
@@ -399,56 +403,28 @@ export function computeHohmannRoute(
     return unavailable('该目标采用固定地标位置，缺少可供霍曼转移的轨道状态。');
   }
   const lookup = options.bodyLookup ?? new Map([...allBodies, origin, destination].map((body) => [body.id, body]));
-  const ancestors = (body: CelestialBody) => {
-    const chain = [body];
-    while (body.orbit) {
-      const parent = lookup.get(body.orbit.parentId);
-      if (!parent || chain.some(({ id }) => id === parent.id)) return null;
-      chain.push(parent);
-      body = parent;
-    }
-    return chain;
-  };
   if (origin.id === destination.id) return unavailable('轨道转移需要不同的起点与终点。');
-  const originChain = ancestors(origin);
-  const destinationChain = ancestors(destination);
+  const originChain = bodyAncestry(origin, lookup);
+  const destinationChain = bodyAncestry(destination, lookup);
   if (!originChain || !destinationChain) return unavailable('星历缺少母体，或母体关系存在循环。');
   const center = originChain.find((body) => destinationChain.some(({ id }) => id === body.id));
-  const galactic = !center;
-  const inModel = (body: CelestialBody) => {
-    const radius = distanceLy(body.posLy, GALACTIC_CENTER_LY);
-    return radius * LY_IN_KM > GALACTIC_CENTRAL_EXCLUSION_KM && radius < 60_000;
-  };
+  if (center?.isBarycenter && allBodies.filter(body => body.orbit?.parentId === center.id &&
+    ['solar_star', 'nearby_star', 'bright_star', 'exoplanet_host'].includes(body.category)).length > 1) {
+    return unavailable('共同中心是多恒星质心，单中心转移近似不适用，请使用多体推演。');
+  }
+  if (!center) return unavailable('起点和终点不共享引力中心。请选择跨恒星系推进模式。');
   const departure = endpointOrbit(origin, true, options);
   const arrival = endpointOrbit(destination, false, options);
   if (!departure || !arrival) return unavailable('起点或终点缺少停泊轨道所需的质量和半径。');
-  if (galactic && ![originChain.at(-1)!, destinationChain.at(-1)!].every(inModel)) {
-    return unavailable('跨恒星系粗略霍曼仅覆盖银河盘，端点超出采用的银心引力模型范围。');
-  }
-  const centerId = center?.id ?? 'sgr-a';
-  const centerGravity = center && endpointOrbit(center, true, {});
-  const mu = galactic ? GALACTIC_MU : center?.isBarycenter ? center.orbit?.muKm3S2 : centerGravity?.muKm3S2;
-  const centerRadiusKm = galactic ? GALACTIC_CENTRAL_EXCLUSION_KM : center?.isBarycenter ? 0 : centerGravity?.bodyRadiusKm;
-  if (!mu || centerRadiusKm === undefined) return unavailable('缺少中心天体质量或半径。');
+  const centerId = center.id;
+  const centerGravity = bodyGravity(center);
+  const mu = centerGravity.muKm3S2;
+  const centerRadiusKm = center.isBarycenter ? 0 : centerGravity.radiusKm;
+  if (!(mu > 0) || (!center.isBarycenter && !(centerRadiusKm > 0))) return unavailable('缺少中心天体质量或半径。');
   const referenceMs = options.ephemerisReferenceMs ?? launchMs;
-  const centerAt = (epoch: number): OrbitalState => center ? catalogStateAt(center, epoch, referenceMs, lookup) :
-    { positionKm: scale(GALACTIC_CENTER_LY, LY_IN_KM), velocityKmS: [0, 0, 0] };
-  const relativeAt = (body: CelestialBody, epoch: number): OrbitalState => {
-    if (center && !isSolarSystemEphemerisBody(center.id)) {
-      const local = catalogStateRelativeToAncestor(body, center.id, epoch, lookup);
-      if (local) return local;
-    }
-    const state = catalogStateAt(body, epoch, galactic ? epoch : referenceMs, lookup);
-    if (!galactic) {
-      const parent = centerAt(epoch);
-      return { positionKm: subtract(state.positionKm, parent.positionKm), velocityKmS: subtract(state.velocityKmS, parent.velocityKmS) };
-    }
-    const root = (body.id === origin.id ? originChain : destinationChain).at(-1)!;
-    const rootState = catalogStateAt(root, epoch, epoch, lookup);
-    const guide = galacticGuidingCenterAt(root.posLy, (epoch - referenceMs) / 1000);
-    return { positionKm: add(guide.positionKm, subtract(state.positionKm, rootState.positionKm)),
-      velocityKmS: add(guide.velocityKmS, subtract(state.velocityKmS, rootState.velocityKmS)) };
-  };
+  const ephemeris = createEphemeris(lookup, referenceMs, options.ephemeris);
+  const centerAt = (epoch: number) => ephemeris.requireState(center, epoch);
+  const relativeAt = (body: CelestialBody, epoch: number) => ephemeris.requireState(body, epoch, center);
 
   const captureMode = options.targetCaptureMode ?? 'auto';
   const parkingRadius = (leaving: boolean) => centerRadiusKm + (leaving ? departure : arrival).periAltKm;
@@ -462,8 +438,7 @@ export function computeHohmannRoute(
   const halfPeriodSec = Math.PI * Math.sqrt(referenceAxis ** 3 / mu);
   // Nearby systems occupy a short arc of the Galactic orbit. A half-revolution
   // benchmark would send the spacecraft around the Galaxy over ~100 Myr.
-  const galacticBenchmarkSec = 4 * base.directDistanceLy * LY_IN_KM / Math.sqrt(mu / referenceAxis);
-  const durationSec = (galactic ? Math.min(halfPeriodSec, galacticBenchmarkSec, 200_000 * SEC_PER_YEAR) : halfPeriodSec) / factor;
+  const durationSec = halfPeriodSec / factor;
   const arrivalMs = launchMs + durationSec * 1000;
   if (!Number.isFinite(arrivalMs) || Math.abs(arrivalMs) > 8.64e15) return unavailable('估算抵达时间超出星历日期范围。');
   const bodyStart = relativeAt(origin, launchMs);
@@ -549,6 +524,13 @@ export function computeHohmannRoute(
       launchMs,
     )) {
       if (options.alternateLambertBranch && !arc.longWay) continue;
+      if (atDepartureCenter && !fixedStart && !departure.ecc) {
+        const r = norm(start.positionKm);
+        const radialKmS = dot(arc.start.velocityKmS, start.positionKm) / Math.max(1, r);
+        // A prograde departure burn must leave the parking orbit outward.
+        // Reject Lambert branches that initially dive toward the body.
+        if (radialKmS < -1e-5) continue;
+      }
       const cost = burns(arc, start, end);
       if (!Number.isFinite(cost.departureDv + cost.arrivalDv)) continue;
       if (!best || cost.departureDv + cost.arrivalDv < best.cost.departureDv + best.cost.arrivalDv)
@@ -559,9 +541,9 @@ export function computeHohmannRoute(
   if (
     options.enableGravityAssist &&
     factor <= 1.02 &&
-    centerId === 'sol' &&
-    origin.orbit?.parentId === 'sol' &&
-    destination.orbit?.parentId === 'sol'
+    center &&
+    origin.orbit?.parentId === center.id &&
+    destination.orbit?.parentId === center.id
   ) {
     for (const assist of findGravityAssists(
       origin,
@@ -569,6 +551,8 @@ export function computeHohmannRoute(
       allBodies,
       launchMs,
       durationSec,
+      { id: center.id, mu, radiusKm: centerRadiusKm },
+      relativeAt,
     )) {
       const cost = burns(assist.incoming, bodyStart, bodyEnd, assist.outgoing);
       const total = cost.departureDv + cost.arrivalDv;
@@ -642,9 +626,7 @@ export function computeHohmannRoute(
       const distanceKm = norm(relativeAt(body, launchMs).positionKm);
       const axisKm = body.orbit?.parentId === centerId ? body.orbit.aAU * AU_IN_KM : distanceKm;
       const hill = axisKm * Math.cbrt(spec.muKm3S2 / (3 * mu));
-      const radius = galactic
-        ? Math.min(hill * 0.55, Math.max(norm(park.positionKm) * 8, 0.002 * AU_IN_KM))
-        : hill * 0.55;
+      const radius = hill * 0.55;
       const arc = burn && propagateLocalEncounter(spec, burn, radius, 1);
       return arc && burn ? { arc, burn, radius } : undefined;
     };
@@ -668,12 +650,59 @@ export function computeHohmannRoute(
       const start = depPatch ? add(depCenter.positionKm, depPatch.positionKm) : best.start.positionKm;
       const end = arrPatch ? add(arrCenter.positionKm, arrPatch.positionKm) : best.end.positionKm;
       const findArc = (from: Vec3, to: Vec3, fromMs: number, toMs: number, longWay: boolean) =>
-        transferCandidates(from, to, (toMs - fromMs) / 1000, mu, centerRadiusKm, centerId, fromMs)
-          .find((arc) => arc.longWay === longWay);
-      const flybyPosition = selectedAssist && flybyEpoch !== undefined ? solarStateAt(selectedAssist.body.id, flybyEpoch).positionKm : undefined;
-      const first = findArc(start, flybyPosition ?? end,
-        depEpoch, flybyEpoch ?? arrEpoch, best.arc.longWay);
-      const last = flybyEpoch === undefined || !flybyPosition ? first : findArc(flybyPosition, end, flybyEpoch, arrEpoch, outerArrival.longWay);
+        transferCandidates(
+          from,
+          to,
+          (toMs - fromMs) / 1000,
+          mu,
+          centerRadiusKm,
+          centerId,
+          fromMs,
+        ).find((arc) => arc.longWay === longWay);
+      const flybyPosition =
+        selectedAssist && flybyEpoch !== undefined
+          ? relativeAt(selectedAssist.body, flybyEpoch).positionKm
+          : undefined;
+      let first = findArc(
+        start,
+        flybyPosition ?? end,
+        depEpoch,
+        flybyEpoch ?? arrEpoch,
+        best.arc.longWay,
+      );
+      // The lunar encounter moves the Lambert endpoint. Solve the departure phase
+      // against this boundary, not the original center-to-center approximation.
+      let launchPark = best.start;
+      if (
+        atDepartureCenter &&
+        !fixedStart &&
+        !departure.ecc &&
+        factor === 1 &&
+        arr &&
+        !selectedAssist
+      ) {
+        const target = { positionKm: end, velocityKmS: arrCenter.velocityKmS };
+        let lo = -0.45;
+        let hi = 0.45;
+        for (let iteration = 0; iteration < 20; iteration++) {
+          const offset = (lo + hi) / 2 || 1e-5;
+          const park = parkingState(target, Math.PI + offset, true);
+          const trial = findArc(park.positionKm, end, depEpoch, arrEpoch, offset < 0);
+          if (!trial) break;
+          const radial = dot(park.positionKm, trial.start.velocityKmS) / norm(park.positionKm);
+          if (radial < 0) lo = offset;
+          else hi = offset;
+          if (Math.abs(radial) < 1e-5) {
+            launchPark = park;
+            first = trial;
+            break;
+          }
+        }
+      }
+      const last =
+        flybyEpoch === undefined || !flybyPosition
+          ? first
+          : findArc(flybyPosition, end, flybyEpoch, arrEpoch, outerArrival.longWay);
       if (!first || !last) break;
       const depError = depPatch ? subtract(subtract(first.start.velocityKmS, depCenter.velocityKmS), depPatch.velocityKmS) : [0, 0, 0] as Vec3;
       const arrError = arrPatch ? subtract(subtract(last.end.velocityKmS, arrCenter.velocityKmS), arrPatch.velocityKmS) : [0, 0, 0] as Vec3;
@@ -684,17 +713,18 @@ export function computeHohmannRoute(
       }
       // Recheck the unpowered assist after moving the departure and arrival patches.
       if (selectedAssist) {
-        const flybyCenter = solarStateAt(selectedAssist.body.id, last.launchMs).velocityKmS;
+        const flybyCenter = relativeAt(selectedAssist.body, last.launchMs).velocityKmS;
         const vin = subtract(first.end.velocityKmS, flybyCenter);
         const vout = subtract(last.start.velocityKmS, flybyCenter);
         const inSpeed = norm(vin);
         const outSpeed = norm(vout);
         const orbit = selectedAssist.body.orbit!;
         const turn = Math.acos(Math.max(-1, Math.min(1, dot(vin, vout) / (inSpeed * outSpeed))));
-        const periapsis = orbit.muKm3S2 / ((inSpeed + outSpeed) / 2) ** 2 * (1 / Math.sin(turn / 2) - 1);
+        const gravity = bodyGravity(selectedAssist.body);
+        const periapsis = gravity.muKm3S2 / ((inSpeed + outSpeed) / 2) ** 2 * (1 / Math.sin(turn / 2) - 1);
         if (Math.abs(inSpeed - outSpeed) > 0.002 && flybyEpoch !== undefined) {
           const probeMs = flybyEpoch + 120_000;
-          const probeBody = solarStateAt(selectedAssist.body.id, probeMs);
+          const probeBody = relativeAt(selectedAssist.body, probeMs);
           const probeIn = findArc(start, probeBody.positionKm, depEpoch, probeMs, best.arc.longWay);
           const probeOut = findArc(probeBody.positionKm, end, probeMs, arrEpoch, outerArrival.longWay);
           if (!probeIn || !probeOut) break;
@@ -706,14 +736,14 @@ export function computeHohmannRoute(
           flybyEpoch -= correctionMs;
           continue;
         }
-        if (!(periapsis >= orbit.radiusKm + orbit.parkingAltKm &&
-          periapsis <= norm(flybyPosition!) * Math.cbrt(orbit.muKm3S2 / (3 * mu)))) {
+        if (!(periapsis >= gravity.radiusKm + orbit.parkingAltKm &&
+          periapsis <= norm(flybyPosition!) * Math.cbrt(gravity.muKm3S2 / (3 * mu)))) {
           return computeHohmannRoute(origin, destination, ship, { ...options, enableGravityAssist: false }, allBodies);
         }
         selectedAssist.periapsisKm = periapsis;
         selectedAssist.excessKmS = (inSpeed + outSpeed) / 2;
         selectedAssist.turnDeg = turn * 180 / Math.PI;
-        selectedAssist.heliocentricSpeedChangeKmS = norm(last.start.velocityKmS) - norm(first.end.velocityKmS);
+        selectedAssist.centerRelativeSpeedChangeKmS = norm(last.start.velocityKmS) - norm(first.end.velocityKmS);
       }
       const coast = sampleTransferArc(first, options.transferSampleCount, centerAt);
       const second = last === first ? undefined : sampleTransferArc(last, options.transferSampleCount, centerAt);
@@ -748,10 +778,20 @@ export function computeHohmannRoute(
       };
       appendCoast(coast, escapeTime, Boolean(dep));
       flybyIndex = sampled.pointsLy.length - 1;
-      if (second && flybyEpoch !== undefined) appendCoast(second, (flybyEpoch - launchMs) / 1000, true);
-      if (arr && patchArrival && !appendLocal(patchArrival, arr.burn, arr.radius, destination.id)) break;
-      if (dep && escapePark) departureDv = norm(subtract(dep.burn.velocityKmS, escapePark.velocityKmS));
-      if (arr && approachPark && !patchArrival?.isFlyby) arrivalDv = norm(subtract(arr.burn.velocityKmS, approachPark.velocityKmS));
+      if (second && flybyEpoch !== undefined)
+        appendCoast(second, (flybyEpoch - launchMs) / 1000, true);
+      if (arr && patchArrival && !appendLocal(patchArrival, arr.burn, arr.radius, destination.id))
+        break;
+      if (dep && escapePark)
+        departureDv = norm(subtract(dep.burn.velocityKmS, escapePark.velocityKmS));
+      if (atDepartureCenter) {
+        departureDv = norm(subtract(first.start.velocityKmS, launchPark.velocityKmS));
+        departure.burnDvKmS = departureDv;
+        if (!fixedStart) orientEndpointOrbit(departure, launchPark, first.start, true);
+        best.arc = first;
+      }
+      if (arr && approachPark && !patchArrival?.isFlyby)
+        arrivalDv = norm(subtract(arr.burn.velocityKmS, approachPark.velocityKmS));
       if (patchDeparture) patchDeparture.burnDvKmS = departureDv;
       if (patchArrival) {
         patchArrival.burnDvKmS = arrivalDv;
@@ -790,6 +830,27 @@ export function computeHohmannRoute(
     return unavailable('转移航段的时间顺序无效。');
   }
   const totalDv = departureDv + arrivalDv;
+  if (
+    !ship.kickStage &&
+    !ship.orbitalDepot &&
+    options.transferSampleCount !== 1 &&
+    shipDv >= totalDv
+  ) {
+    let mass = ship.dryMassTons + ship.propellantMassTons;
+    const thrust = ship.thrustKN ?? mass * ship.cruiseAccelG * 9.80665;
+    for (const spec of [departure, arrival]) {
+      if (spec.isFlyby || !(spec.burnDvKmS > 0 && thrust > 0 && ship.exhaustVelKmS > 0)) continue;
+      const radius = norm(parkingStateOnBasis(spec).positionKm);
+      const gravity = (1000 * spec.muKm3S2) / radius ** 2;
+      const after = mass * Math.exp(-spec.burnDvKmS / ship.exhaustVelKmS);
+      const seconds = ((mass - after) * ship.exhaustVelKmS * 1000) / thrust;
+      const period = 2 * Math.PI * Math.sqrt(radius ** 3 / spec.muKm3S2);
+      notes.push(
+        `${spec.bodyZh}${spec.isDeparture ? '离轨' : '捕获'} · 单级等效估算${ship.thrustKN ? '' : '（按满载巡航加速度反推）'}：${thrust.toFixed(1)} kN，${mass.toFixed(2)} → ${after.toFixed(2)} t，当地重力 ${gravity.toFixed(3)} m/s²，初始 TWR ${(thrust / mass / gravity).toFixed(3)}，燃烧 ${seconds.toFixed(1)} s。${seconds > period / 10 ? '燃烧超过当地圆轨周期的 10%，瞬时点火近似误差可能较大。' : ''}`,
+      );
+      mass = after;
+    }
+  }
   const peakSpeed = Math.max(...sampled.pointSpeedsKmS);
   const distance = sampled.pointsLy
     .slice(1)
@@ -801,12 +862,11 @@ export function computeHohmannRoute(
   notes.push(
     `局部起降与 Lambert 航段在有限半径交接，交接速度容差为 ${patchToleranceKmS * 1000} m/s。`,
   );
-  if (galactic) notes.push('跨恒星系采用银河盘圆轨粗略星历和银心等效点质量。1× 以当地银河公转速度的四分之一估算短弧航时，上限为 20 万年。');
-  else if (center?.massSource === 'game-catalog' || (origin.massSource === 'game-catalog' && destination.massSource === 'game-catalog')) {
+  if (center?.massSource === 'game-catalog' || (origin.massSource === 'game-catalog' && destination.massSource === 'game-catalog')) {
     notes.push('采用 KSP 1 原版天体参数。计算以停泊轨道为起终点，游戏的 0 秒轨道相位对应星图的 J2000 历元。');
-  } else if (centerId !== 'sol' && !isSolarSystemEphemerisBody(centerId)) notes.push('使用总星表的开普勒根数和恒星参数估算。');
+  } else if (centerId !== 'sol' && !isSolarSystemEphemerisBody(centerId)) notes.push('使用统一星历接口的轨道根数和恒星参数估算。');
   for (const [spec, body, epoch] of [[departure, origin, launchMs], [arrival, destination, arrivalMs]] as const) {
-    if (!isSolarSystemEphemerisBody(body.id) || galactic) spec.centerLy = scale(add(centerAt(epoch).positionKm, relativeAt(body, epoch).positionKm), 1 / LY_IN_KM);
+    if (options.ephemeris?.series?.length || !isSolarSystemEphemerisBody(body.id)) spec.centerLy = scale(add(centerAt(epoch).positionKm, relativeAt(body, epoch).positionKm), 1 / LY_IN_KM);
   }
   if (captureMode === 'aerobrake') notes.push('大气密度与热负荷尚未建模，捕获预算按推进制动计算。');
   if (selectedAssist) {
@@ -826,8 +886,8 @@ export function computeHohmannRoute(
       ? `轨道转移 · ${selectedAssist.body.zh}引力辅助`
       : factor > 1.02
         ? `快速高能转移 · ${factor.toFixed(1)}×`
-        : galactic ? '跨恒星系轨道转移' : '轨道转移 · 霍曼参考飞行时间',
-    subtitle: galactic ? '银心 Lambert 转移 · 粗略星历' : `${center?.zh ?? '太阳'}心 Lambert 转移`,
+        : '轨道转移 · 霍曼参考飞行时间',
+    subtitle: `${center.zh}心 Lambert 转移`,
     pathDistanceLy: distance,
     requiredDeltaVKmS: totalDv,
     deltaVUtilization: totalDv / Math.max(0.01, shipDv),
@@ -890,7 +950,7 @@ export function computeHohmannRoute(
         ? [
             {
               label: `无动力飞掠 ${selectedAssist.body.zh} 后继续滑行`,
-              detail: `行星参考系 v∞ ${selectedAssist.excessKmS.toFixed(2)} km/s · 偏转 ${selectedAssist.turnDeg.toFixed(1)}° · 近心高度 ${Math.round(selectedAssist.periapsisKm - selectedAssist.body.orbit!.radiusKm).toLocaleString('zh-CN')} km · 日心航速变化 ${selectedAssist.heliocentricSpeedChangeKmS.toFixed(2)} km/s`,
+              detail: `行星参考系 v∞ ${selectedAssist.excessKmS.toFixed(2)} km/s · 偏转 ${selectedAssist.turnDeg.toFixed(1)}° · 近心高度 ${Math.round(selectedAssist.periapsisKm - selectedAssist.body.orbit!.radiusKm).toLocaleString('zh-CN')} km · 相对中心天体航速变化 ${selectedAssist.centerRelativeSpeedChangeKmS.toFixed(2)} km/s`,
               distanceLy: 0,
               distanceKm: 0,
               deltaVKmS: 0,
@@ -943,8 +1003,9 @@ export function computeConstantAccelRoute(
   // Origin exact position at launch epoch t0
   const lookup = options.bodyLookup ?? new Map([[origin.id, origin], [destination.id, destination]]);
   const referenceMs = options.ephemerisReferenceMs ?? launchMs;
-  const fromState = catalogStateAt(origin, launchMs, referenceMs, lookup);
-  const initialTarget = catalogStateAt(destination, launchMs, referenceMs, lookup);
+  const ephemeris = createEphemeris(lookup, referenceMs, options.ephemeris);
+  const fromState = ephemeris.requireState(origin, launchMs);
+  const initialTarget = ephemeris.requireState(destination, launchMs);
   const direction = subtract(initialTarget.positionKm, fromState.positionKm);
   const departure = cruiseEndpoint(origin, true, options, direction);
   const launchPosition = add(fromState.positionKm, departure?.state.positionKm ?? [0, 0, 0]);
@@ -953,7 +1014,7 @@ export function computeConstantAccelRoute(
 
   // Helper: target exact position at t0 + dtSec (Keplerian orbit for Solar System, real HYG proper motion for stars/exoplanets)
   const getTargetPosAtOffsetSec = (dtSec: number): Vec3 => {
-    const center = catalogStateAt(destination, launchMs + dtSec * 1000, referenceMs, lookup);
+    const center = ephemeris.requireState(destination, launchMs + dtSec * 1000);
     const arrival = arrivalOnOrbit(center);
     return scale(add(center.positionKm, arrival?.state.positionKm ?? [0, 0, 0]), 1 / LY_IN_KM);
   };
@@ -1021,7 +1082,7 @@ export function computeConstantAccelRoute(
   const peakBeta = peakVelKmS / C_KM_S;
   const peakSpeedLabel = formatSpeed(peakVelKmS, peakBeta);
   // Relativistic Δv is ONLY spent during acceleration + deceleration (zero propellant spent during coast!)
-  const arrivalCenter = catalogStateAt(destination, launchMs + coordTimeSec * 1000, referenceMs, lookup);
+  const arrivalCenter = ephemeris.requireState(destination, launchMs + coordTimeSec * 1000);
   const arrival = arrivalOnOrbit(arrivalCenter);
   destArrivalPosLy = scale(add(arrivalCenter.positionKm, arrival?.state.positionKm ?? [0, 0, 0]), 1 / LY_IN_KM);
   const chord = scale(subtract(destArrivalPosLy, startPosLy), LY_IN_KM);
@@ -1260,7 +1321,7 @@ export function computeWarpRoute(
   const shipDv = options.shipDeltaVOverrideKmS ?? computeShipDeltaVKmS(ship);
   const directDistLy = distanceLy(origin.posLy, destination.posLy);
   const hasWarp = ship.supportedModes.includes('warp');
-  const warp = options.warpFactor ?? ship.cruiseWarp ?? 6.0;
+  const warp = Math.min(ship.maxWarp ?? 9.9, options.warpFactor ?? ship.cruiseWarp ?? 6.0);
   const curvature = ship.curvatureSpeedC !== undefined;
   const speedC = ship.curvatureSpeedC ?? warpFactorToSpeedC(warp);
   const driveName = curvature ? '曲率推进' : '曲速';
@@ -1605,8 +1666,8 @@ export function computeWormholeRoute(
       const hyperlane = seg.wormhole.kind === 'hyperlane';
       if (hyperlane) hyperlaneCount++;
       else wormholeCount++;
-      const departureCenter = catalogStateAt(seg.from, legEpoch, reference, lookup);
-      const arrivalCenter = catalogStateAt(seg.to, legEpoch + seg.wormhole.transitSeconds * 1000, reference, lookup);
+      const departureCenter = catalogStateAt(seg.from, legEpoch, reference, lookup, options.ephemeris);
+      const arrivalCenter = catalogStateAt(seg.to, legEpoch + seg.wormhole.transitSeconds * 1000, reference, lookup, options.ephemeris);
       const departureDv = norm(leave.state.velocityKmS);
       const arrivalDv = reach.spec.isFlyby ? 0 : norm(reach.state.velocityKmS);
       const gateDv = departureDv + arrivalDv;
@@ -1730,19 +1791,20 @@ export function computeRoute(
     ephemerisReferenceMs: reference,
     bodyLookup: lookup,
   });
-  const fictional = mode === 'warp' || mode === 'hyperspace' || mode === 'wormhole';
+  const fictional =
+    mode === 'warp' || mode === 'jump' || mode === 'hyperspace' || mode === 'wormhole';
   if (fictional && mode !== 'wormhole' && route.pointsLy.length > 1) {
     const toward = subtract(destination.posLy, origin.posLy);
     const departure = cruiseEndpoint(origin, true, options, toward);
     const arrival = cruiseEndpoint(destination, false, options, scale(toward, -1));
     if (departure && arrival) {
-      const launchCenter = catalogStateAt(origin, launchEpochMs, reference, lookup);
+      const launchCenter = catalogStateAt(origin, launchEpochMs, reference, lookup, options.ephemeris);
       const arrivalEpoch = launchEpochMs + route.coordTimeSec * 1000;
-      const arrivalCenter = catalogStateAt(destination, arrivalEpoch, reference, lookup);
+      const arrivalCenter = catalogStateAt(destination, arrivalEpoch, reference, lookup, options.ephemeris);
       const from = scale(add(launchCenter.positionKm, departure.state.positionKm), 1 / LY_IN_KM);
       const to = scale(add(arrivalCenter.positionKm, arrival.state.positionKm), 1 / LY_IN_KM);
       route.pointsLy = route.pointsLy.map((point, i, points) => {
-        const fraction = i / (points.length - 1);
+        const fraction = mode === 'jump' && i === 1 ? 0 : i / (points.length - 1);
         const old = lerpVec3(points[0]!, points.at(-1)!, fraction);
         return add(lerpVec3(from, to, fraction), subtract(point, old));
       });
@@ -1772,9 +1834,9 @@ export function computeRoute(
   }
   if (mode !== 'nbody_maneuver' && route.pointsLy.length > 1 &&
     (!route.patchedConics?.departure || !route.patchedConics.arrival)) {
-    const reason = '航线端点缺少停泊轨道所需的质量、半径或轨道解。';
+    const reason = '航线端点缺少停泊轨道所需的质量、半径或轨道解。已保留理论航线，端点入轨与燃烧结果仅供参考。';
     return { ...route, launchEpochMs, feasible: false, feasibilityNote: reason,
-      pointsLy: [], pointTimesSec: [], notes: [reason, ...route.notes] };
+      notes: [reason, ...route.notes] };
   }
   return {
     ...route,
@@ -1793,6 +1855,22 @@ export function computeItinerary(
 ): RoutePlan {
   const origin = stops[0];
   const destination = stops[stops.length - 1]!;
+  const engine = rangeLimitedEngine(mode, ship);
+  if (stops.length === 2 && options.autoWaypoints !== false && engine &&
+      distanceLy(origin.posLy, destination.posLy) > engine.rangeLy) {
+    const candidates = allBodies.filter(body => !body.isBarycenter && !body.orbit?.fixed &&
+      (body.kind === 'star' || ['solar_star', 'nearby_star', 'bright_star', 'exoplanet_host'].includes(body.category)) &&
+      endpointOrbit(body, true, {}) && endpointOrbit(body, false, {}));
+    const via = findRangeWaypoints(origin, destination, candidates, engine.rangeLy);
+    if (via?.length) {
+      const plan = computeItinerary(mode, [origin, ...via, destination], ship, allBodies, wormholes,
+        { ...options, autoWaypoints: false, waypointRefuelTons: [] });
+      return { ...plan, autoWaypoints: via, notes: [`自动规划 ${via.length} 个途经点（优先减少航段数，不安排补给）。`, ...plan.notes] };
+    }
+    const plan = computeRoute(mode, origin, destination, ship, allBodies, wormholes, options);
+    const reason = `星表中未找到每段均在 ${engine.rangeLy} 光年内的中转路线。`;
+    return { ...plan, subtitle: reason, feasibilityNote: reason, notes: [reason, ...plan.notes] };
+  }
   if (stops.length === 2 || mode === 'nbody_maneuver') {
     return computeRoute(mode, origin, destination, ship, allBodies, wormholes, options);
   }
@@ -1861,6 +1939,7 @@ export function computeItinerary(
       ...(last?.patchedConics?.arrival && { waypointOrbit: last.patchedConics.arrival }),
       launchEpochMs: launchEpochMs + elapsed * 1000,
       shipDeltaVOverrideKmS: legBudget,
+      repeatJump: mode === 'jump' && index > 1,
       ...(index < stops.length - 1 && options.targetCaptureMode === 'flyby'
         ? { targetCaptureMode: 'auto' as const }
         : {}),
@@ -1885,7 +1964,7 @@ export function computeItinerary(
         for (let sample = 1; sample <= 8; sample++) {
           const dt = wait * sample / 8;
           const coast = propagateKepler(start, dt, parking.muKm3S2)!;
-          const center = catalogStateAt(from, launchEpochMs + (elapsed + dt) * 1000, legOptions.ephemerisReferenceMs!, bodyLookup);
+          const center = catalogStateAt(from, launchEpochMs + (elapsed + dt) * 1000, legOptions.ephemerisReferenceMs!, bodyLookup, legOptions.ephemeris);
           const position = scale(add(center.positionKm, coast.positionKm), 1 / LY_IN_KM);
           pathDistance += distanceLy(pointsLy.at(-1)!, position);
           pointsLy.push(position);
@@ -2050,6 +2129,8 @@ function planRoute(
       return computeConstantAccelRoute(origin, destination, ship, options, mode);
     case 'nbody_maneuver':
       return computeNBodyManeuverRoute(origin, destination, ship, {
+        systemBodies: allBodies,
+        ...(options.ephemeris && { ephemeris: options.ephemeris }),
         parkingAltKm: options.nbodyParams?.parkingAltKm ?? 400,
         burnPhaseDeg: options.nbodyParams?.burnPhaseDeg ?? 0,
         ...(options.originOrbitEcc !== undefined && { parkingEcc: options.originOrbitEcc }),
@@ -2076,8 +2157,70 @@ function planRoute(
           ? { shipDeltaVOverrideKmS: options.shipDeltaVOverrideKmS }
           : {}),
       });
-    case 'warp':
-      return computeWarpRoute(origin, destination, ship, options);
+    case 'jump':
+    case 'warp': {
+      const engine = ship.engines?.find((e) => e.mode === mode);
+      const route = computeWarpRoute(origin, destination, ship, options);
+      if (mode === 'warp' && !engine) return route;
+      const dist = route.directDistanceLy;
+      if (!engine || dist > engine.rangeLy) {
+        const reason = engine
+          ? `单段 ${dist.toFixed(1)} 光年超出${engine.name}上限 ${engine.rangeLy} 光年，请添加途经点。`
+          : '未安装跃迁引擎';
+        return {
+          ...route,
+          mode,
+          id: `${mode}-${origin.id}-${destination.id}`,
+          title: reason,
+          subtitle: reason,
+          feasible: false,
+          feasibilityNote: reason,
+          pointsLy: [],
+          pointTimesSec: [],
+          steps: [],
+          notes: [reason],
+          coordTimeSec: 0,
+          properTimeSec: 0,
+          requiredDeltaVKmS: 0,
+          deltaVUtilization: 0,
+          propellantNeededTons: 0,
+          pathDistanceLy: 0,
+          peakVelKmS: 0,
+          peakBeta: 0,
+        };
+      }
+      if (engine.mode === 'warp') return route;
+      const wait = (engine.chargeDays + (options.repeatJump ? engine.cooldownDays : 0)) * 86400;
+      const duration = wait + 1;
+      delete route.warpFactorUsed;
+      return {
+        ...route,
+        mode: 'jump',
+        id: `jump-${origin.id}-${destination.id}`,
+        title: engine.name,
+        subtitle: `单跳上限 ${engine.rangeLy} 光年`,
+        color: ship.accentColor,
+        pointsLy: [origin.posLy, origin.posLy, destination.posLy],
+        pointTimesSec: [0, wait, duration],
+        coordTimeSec: duration,
+        properTimeSec: duration,
+        peakVelKmS: dist * LY_IN_KM,
+        peakBeta: dist * SEC_PER_YEAR,
+        notes: ['模拟值：跃迁以 1 秒表示，峰值为表观速度；冷却仅计入下一跳。'],
+        steps: [
+          {
+            kind: 'hyperspace',
+            label: engine.name,
+            detail: `${options.repeatJump ? `冷却 ${engine.cooldownDays} 天，再` : ''}充能 ${engine.chargeDays} 天，跃迁 ${dist.toFixed(2)} 光年`,
+            distanceLy: dist,
+            distanceKm: dist * LY_IN_KM,
+            coordTimeSec: duration,
+            properTimeSec: duration,
+            deltaVKmS: 0,
+          },
+        ],
+      };
+    }
     case 'hyperspace':
       return computeHyperspaceRoute(origin, destination, ship, options);
     case 'wormhole':

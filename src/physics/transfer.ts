@@ -53,12 +53,18 @@ export function verifyTransferEndpoint(arc: TransferArc): TransferArc | null {
   return { ...arc, end };
 }
 
-export function sampleTransferArc(arc: TransferArc, count = 128, centerAt = (epochMs: number) => solarStateAt(arc.centerId, epochMs)) {
+export function sampleTransferArc(
+  arc: TransferArc,
+  count = 384,
+  centerAt = (epochMs: number) => solarStateAt(arc.centerId, epochMs),
+) {
   const pointsLy: Vec3[] = [];
   const pointTimesSec: number[] = [];
   const pointSpeedsKmS: number[] = [];
   for (let index = 0; index <= count; index++) {
-    const time = (index / count) * arc.durationSec;
+    // Cluster exact Kepler samples at both ends, especially near parking-orbit periapsis.
+    const u = index / count;
+    const time = u * u * (3 - 2 * u) * arc.durationSec;
     const state = index === count ? arc.end : propagateKepler(arc.start, time, arc.mu);
     if (!state) return null;
     const center = centerAt(arc.launchMs + time * 1000);

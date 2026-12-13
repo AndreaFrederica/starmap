@@ -1,4 +1,5 @@
 import { LY_IN_KM } from '@/data/solarSystem';
+import { interpolateEphemeris } from '@/physics/ephemerisSeries';
 import { C_KM_S } from '@/data/ships';
 import type { CelestialBody, RoutePlan, ShipSpec, Vec3 } from '@/types/astronomy';
 
@@ -193,29 +194,8 @@ export function missionCenterPosition(
   id: string,
   epochMs: number,
 ): Vec3 | undefined {
-  const rows = centers[id];
-  const time = epochMs / 1000;
-  if (!rows?.length || time < rows[0]![0] || time > rows.at(-1)![0]) return undefined;
-  let low = 0;
-  let high = rows.length - 1;
-  while (high - low > 1) {
-    const mid = (low + high) >>> 1;
-    if (rows[mid]![0] <= time) low = mid;
-    else high = mid;
-  }
-  const start = rows[low]!;
-  const end = rows[high]!;
-  const span = end[0] - start[0];
-  const f = (time - start[0]) / span;
-  const f2 = f * f;
-  const f3 = f2 * f;
-  return ([1, 2, 3] as const).map(
-    (axis) =>
-      (start[axis] +
-        (3 * f2 - 2 * f3) * (end[axis] - start[axis]) +
-        span * ((f3 - 2 * f2 + f) * start[axis + 3]! + (f3 - f2) * end[axis + 3]!)) /
-      LY_IN_KM,
-  ) as Vec3;
+  const state = interpolateEphemeris(centers[id] ?? [], epochMs);
+  return state?.positionKm.map(value => value / LY_IN_KM) as Vec3 | undefined;
 }
 
 export async function loadMissionRoute(

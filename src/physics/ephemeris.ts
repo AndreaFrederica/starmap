@@ -1,6 +1,103 @@
 import { computeOrbitPositionLy, getSolarBodyPosAtMs, isSolarSystemEphemerisBody, LY_IN_KM } from '@/data/solarSystem';
 import type { CelestialBody } from '@/types/astronomy';
 import { add, scale, subtract, type OrbitalState } from './orbits';
+import { interpolateEphemeris, type EphemerisPrecision, type EphemerisSeries } from './ephemerisSeries';
+
+export interface EphemerisOptions {
+  series?: readonly EphemerisSeries[];
+  minimumPrecision?: EphemerisPrecision;
+}
+
+const ranks: Record<EphemerisPrecision, number> = { coarse: 0, standard: 1, precision: 2 };
+type Source = Pick<EphemerisSeries, 'source' | 'precision' | 'positionErrorKm'>;
+type Edge = { centerId: string | null; state: OrbitalState; source: Source };
+const zero = (): OrbitalState => ({ positionKm: [0, 0, 0], velocityKmS: [0, 0, 0] });
+
+/** One resolver per catalog/solver request. Dataset selection is local to each orbital edge. */
+export function createEphemeris(lookup: ReadonlyMap<string, CelestialBody>, referenceMs: number, options: EphemerisOptions = {}) {
+  const byBody = new Map<string, EphemerisSeries[]>();
+  for (const series of options.series ?? []) {
+    if (!series.bodyId || !series.source || series.centerId === series.bodyId || !Object.hasOwn(ranks, series.precision) || !series.rows.length ||
+      (series.positionErrorKm !== undefined && (!Number.isFinite(series.positionErrorKm) || series.positionErrorKm < 0)) ||
+      series.rows.some((row, i) => row.length !== 7 || !row.every(Number.isFinite) || (i > 0 && row[0] <= series.rows[i - 1]![0]))) {
+      throw new Error(`Invalid ephemeris dataset: ${series.source}`);
+    }
+    const list = byBody.get(series.bodyId) ?? [];
+    list.push(series);
+    byBody.set(series.bodyId, list);
+  }
+  for (const list of byBody.values()) list.sort((a, b) => ranks[b.precision] - ranks[a.precision] ||
+    (a.positionErrorKm ?? Infinity) - (b.positionErrorKm ?? Infinity));
+
+  function builtin(body: CelestialBody, epochMs: number): Edge {
+    if (isSolarEphemerisBody(body)) {
+      const parent = body.orbit?.parentId;
+      const centerId = parent && lookup.has(parent) && isSolarSystemEphemerisBody(parent) ? parent : null;
+      return { centerId, state: solarStateAt(body.id, epochMs, centerId ?? 'sol'),
+        source: { source: 'solar-analytic', precision: 'standard' } };
+    }
+    if (body.orbit && lookup.has(body.orbit.parentId)) {
+      const rel = computeOrbitPositionLy(body.orbit, new Date(epochMs));
+      return { centerId: body.orbit.parentId, state: { positionKm: scale(rel.posLy, LY_IN_KM), velocityKmS: rel.velKmS },
+        source: { source: 'catalog-kepler', precision: 'standard' } };
+    }
+    const v = body.orbit ? zero().velocityKmS : body.velKmS ?? zero().velocityKmS;
+    return { centerId: null, state: { positionKm: add(scale(body.posLy, LY_IN_KM), scale(v, (epochMs - referenceMs) / 1000)), velocityKmS: v },
+      source: { source: 'catalog-linear', precision: 'coarse' } };
+  }
+
+  function path(body: CelestialBody, epochMs: number, visited = new Set<string>()): Edge[] | undefined {
+    if (visited.has(body.id)) return;
+    visited.add(body.id);
+    function follow(edge: Edge): Edge[] | undefined {
+      if (edge.centerId === null) return [edge];
+      const parent = lookup.get(edge.centerId);
+      const tail = parent && path(parent, epochMs, visited);
+      return tail && [edge, ...tail];
+    }
+    try {
+      const fallback = builtin(body, epochMs);
+      for (const series of byBody.get(body.id) ?? []) {
+        if (ranks[series.precision] < ranks[fallback.source.precision]) break;
+        const state = interpolateEphemeris(series.rows, epochMs);
+        if (!state) continue;
+        const { source, precision, positionErrorKm } = series;
+        const result = follow({ centerId: series.centerId, state, source: { source, precision, ...(positionErrorKm !== undefined && { positionErrorKm }) } });
+        if (result) return result;
+      }
+      return follow(fallback);
+    } finally {
+      visited.delete(body.id);
+    }
+  }
+
+  function stateAt(body: CelestialBody, epochMs: number, center?: CelestialBody) {
+    if (!Number.isFinite(epochMs) || Math.abs(epochMs) > 8.64e15) return;
+    if (center?.id === body.id) return { state: zero(), sources: [] as Source[] };
+    const first = path(body, epochMs);
+    const second = center ? path(center, epochMs) : [];
+    if (!first || !second) return;
+    const startAt = center ? second.findIndex(edge => edge.centerId === body.id) : -1;
+    const secondIds = new Map<string | null, number>([[center?.id ?? null, 0]]);
+    second.forEach((edge, i) => secondIds.set(edge.centerId, i + 1));
+    const common = first.findIndex(edge => secondIds.has(edge.centerId));
+    if (common < 0) return;
+    const positive = startAt >= 0 ? [] : first.slice(0, common + 1);
+    const negative = second.slice(0, startAt >= 0 ? startAt + 1 : secondIds.get(first[common]!.centerId));
+    const sources = [...positive, ...negative].map(edge => edge.source);
+    if (sources.some(source => ranks[source.precision] < ranks[options.minimumPrecision ?? 'coarse'])) return;
+    const sum = (edges: Edge[]) => edges.reduce((acc, edge) => ({ positionKm: add(acc.positionKm, edge.state.positionKm), velocityKmS: add(acc.velocityKmS, edge.state.velocityKmS) }), zero());
+    const a = sum(positive);
+    const b = sum(negative);
+    return { state: { positionKm: subtract(a.positionKm, b.positionKm), velocityKmS: subtract(a.velocityKmS, b.velocityKmS) }, sources };
+  }
+  function requireState(body: CelestialBody, epochMs: number, center?: CelestialBody): OrbitalState {
+    const result = stateAt(body, epochMs, center);
+    if (!result) throw new Error(`No ephemeris meeting coverage and precision requirements for ${body.id} at ${epochMs}`);
+    return result.state;
+  }
+  return { stateAt, requireState };
+}
 
 export function solarStateAt(id: string, epochMs: number, centerId = 'sol'): OrbitalState {
   const relative = (ms: number) =>
@@ -30,6 +127,12 @@ export function catalogStateRelativeToAncestor(
   const visited = new Set<string>();
   const date = new Date(epochMs);
   while (body.id !== ancestorId) {
+    if (isSolarSystemEphemerisBody(body.id) && isSolarSystemEphemerisBody(ancestorId)) {
+      const relative = solarStateAt(body.id, epochMs, ancestorId);
+      offsets.positionKm = add(offsets.positionKm, relative.positionKm);
+      offsets.velocityKmS = add(offsets.velocityKmS, relative.velocityKmS);
+      return offsets;
+    }
     if (!body.orbit || visited.has(body.id)) return;
     const parent = lookup.get(body.orbit.parentId);
     if (!parent) return;
@@ -42,7 +145,8 @@ export function catalogStateRelativeToAncestor(
   return offsets;
 }
 
-export function catalogStateAt(body: CelestialBody, epochMs: number, referenceMs: number, lookup: ReadonlyMap<string, CelestialBody>): OrbitalState {
+export function catalogStateAt(body: CelestialBody, epochMs: number, referenceMs: number, lookup: ReadonlyMap<string, CelestialBody>, options?: EphemerisOptions): OrbitalState {
+  if (options) return createEphemeris(lookup, referenceMs, options).requireState(body, epochMs);
   if (isSolarEphemerisBody(body)) return solarStateAt(body.id, epochMs);
   const offsets: OrbitalState = { positionKm: [0, 0, 0], velocityKmS: [0, 0, 0] };
   const visited = new Set<string>();

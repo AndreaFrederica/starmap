@@ -11,22 +11,25 @@ import type {
 } from '@/types/astronomy';
 import {
   AU_IN_KM,
-  computeOrbitPositionLy,
+
   LY_IN_KM,
-  MU_SUN_KM3_S2,
+  createSolarSystemBodies,
 } from '@/data/solarSystem';
 import {
   computeNBodyAccel,
   estimateGravityStep,
-  getBodyPosKm,
-  getBodyVelKmSById,
-  GRAVITY_BODIES,
+  type GravityField,
 } from '@/physics/gravity';
 import { C_KM_S, computeShipDeltaVKmS } from '@/data/ships';
-import { cross, dot, norm, scale, subtract } from '@/physics/orbits';
+import { cross, dot, norm, scale, subtract, type OrbitalState } from '@/physics/orbits';
 import { parkingBasis, parkingStateOnBasis } from '@/physics/localEncounter';
 
+import { bodyGravity, gravitySystemBodies, influenceRadiusKm } from './system';
+import { createEphemeris, type EphemerisOptions } from '@/physics/ephemeris';
+
 export interface NBodyManeuverParams {
+  systemBodies?: CelestialBody[];
+  ephemeris?: EphemerisOptions;
   /** Parking orbit altitude above origin body surface (km) */
   parkingAltKm: number;
   /** True anomaly / burn phase angle around origin body (0..360 deg) */
@@ -45,13 +48,6 @@ export interface NBodyManeuverParams {
   maxStepSec?: number;
 }
 
-function getBodyVelKmS(body: CelestialBody, timeMs: number): Vec3 {
-  if (body.id === 'sol') return [0, 0, 0];
-  if (body.orbit && body.orbit.parentId === 'sol') {
-    return computeOrbitPositionLy(body.orbit, new Date(timeMs)).velKmS;
-  }
-  return getBodyVelKmSById(body.id, timeMs);
-}
 
 /**
  * Apply an instantaneous maneuver node burn in the spacecraft's local RTN orbital basis
@@ -67,9 +63,9 @@ function applyLocalRTNBurn(
   dominantId: string,
   timeMs: number,
   node: ManeuverNodeSpec,
+  stateAt: (id: string, ms: number) => OrbitalState,
 ): [number, number, number] {
-  const bPos = getBodyPosKm(dominantId, timeMs);
-  const bVel = getBodyVelKmSById(dominantId, timeMs);
+  const { positionKm: bPos, velocityKmS: bVel } = stateAt(dominantId, timeMs);
 
   const relRx = rx - bPos[0];
   const relRy = ry - bPos[1];
@@ -130,11 +126,22 @@ export function computeNBodyManeuverRoute(
     .sort((a, b) => a.tSec - b.tSec);
 
   // 1. Parked spacecraft initial position & circular velocity around `origin`
-  const originPosKm = getBodyPosKm(origin.id, t0Ms);
-  const originVelKmS = getBodyVelKmS(origin, t0Ms);
-
-  const originMu = origin.orbit?.muKm3S2 ?? (origin.id === 'sol' ? MU_SUN_KM3_S2 : 398600.4418);
-  const originRadiusKm = origin.orbit?.radiusKm ?? (origin.id === 'sol' ? 696_340 : 6371);
+  const { root, lookup, members } = gravitySystemBodies(origin, destination,
+    params.systemBodies ?? createSolarSystemBodies(new Date(t0Ms)));
+  const ephemeris = createEphemeris(lookup, t0Ms, params.ephemeris);
+  const stateAt = (id: string, ms: number) => ephemeris.requireState(lookup.get(id)!, ms, root);
+  const getBodyPosKm = (id: string, ms: number) => stateAt(id, ms).positionKm;
+  const sources = members.filter(body => !body.isBarycenter && bodyGravity(body).muKm3S2 > 0)
+    .map(body => ({ id: body.id, ...bodyGravity(body), soiKm: influenceRadiusKm(body, lookup) }));
+  const field: GravityField = { bodies: sources, rootId: root.id, position: getBodyPosKm };
+  const { positionKm: originPosKm, velocityKmS: originVelKmS } = stateAt(origin.id, t0Ms);
+  const { muKm3S2: originMu, radiusKm: originRadiusKm } = bodyGravity(origin);
+  if (!(originMu > 0 && originRadiusKm > 0) || origin.isBarycenter ||
+      (!root.isBarycenter && !(bodyGravity(root).muKm3S2 > 0))) throw new Error('缺少起点质量、半径或系统中心质量。');
+  const worldPoint = (seconds: number): Vec3 => {
+    const [x, y, z] = ephemeris.requireState(root, t0Ms + seconds * 1000).positionKm;
+    return [(rx + x) / LY_IN_KM, (ry + y) / LY_IN_KM, (rz + z) / LY_IN_KM];
+  };
   const orientation = params.departureOrientation ?? [0, 0, 0, params.burnPhaseDeg];
   const departure: LocalOrbitConic = {
     bodyId: origin.id, bodyZh: origin.zh, bodyRadiusKm: originRadiusKm, muKm3S2: originMu,
@@ -186,6 +193,7 @@ export function computeNBodyManeuverRoute(
         currentTSec === 0 ? origin.id : dominantId,
         t0Ms + currentTSec * 1000,
         node,
+        stateAt,
       );
       totalDv += nodeDv;
       maneuverMarkers.push({
@@ -194,7 +202,7 @@ export function computeNBodyManeuverRoute(
         label: node.label || `节点 #${nextNodePtr + 1}`,
         deltaVKmS: nodeDv,
         tSec: currentTSec,
-        posLy: [rx / LY_IN_KM, ry / LY_IN_KM, rz / LY_IN_KM],
+        posLy: worldPoint(currentTSec),
       });
       steps.push({
         label: `机动 #${nextNodePtr + 1} (${node.label}) · T+${node.tDays.toFixed(1)} 天`,
@@ -221,7 +229,7 @@ export function computeNBodyManeuverRoute(
   let acceptedSteps = 0;
   let precisionLimit = false;
 
-  const ptsLy: Vec3[] = [[rx / LY_IN_KM, ry / LY_IN_KM, rz / LY_IN_KM]];
+  const ptsLy: Vec3[] = [worldPoint(0)];
   const timesSec: number[] = [0];
   const speedsKmS: number[] = [Math.hypot(vx, vy, vz)];
 
@@ -233,12 +241,12 @@ export function computeNBodyManeuverRoute(
   let collision: string | undefined;
   const visitedSois = new Set<string>([origin.id]);
 
-  const destDef = GRAVITY_BODIES.find((g) => g.id === destination.id);
-  const destSoiKm = destDef?.soiKm ?? 600_000;
+  const destDef = sources.find((g) => g.id === destination.id);
+  const destSoiKm = destDef?.soiKm ?? 0;
 
   for (let step = 0; step < maxSteps && tSec < horizonSec; step++) {
     const tMs = t0Ms + tSec * 1000;
-    const k1a = computeNBodyAccel(rx, ry, rz, tMs);
+    const k1a = computeNBodyAccel(rx, ry, rz, tMs, field);
     visitedSois.add(k1a.dominantId);
 
     let dt = Math.min(maxDt, nextDt, k1a.stepLimitSec, horizonSec - tSec);
@@ -252,7 +260,7 @@ export function computeNBodyManeuverRoute(
       }
     }
 
-    const attempt = estimateGravityStep({ rx, ry, rz, vx, vy, vz }, tMs, dt, k1a, toleranceKm);
+    const attempt = estimateGravityStep({ rx, ry, rz, vx, vy, vz }, tMs, dt, k1a, toleranceKm, field);
     const error = attempt.errorRatio;
     if (!Number.isFinite(error) || (error > 1 && dt <= 0.01) || tSec + dt === tSec) {
       precisionLimit = true;
@@ -263,7 +271,7 @@ export function computeNBodyManeuverRoute(
     ({ rx, ry, rz, vx, vy, vz } = attempt.end);
     tSec += dt;
     acceptedSteps++;
-    collision = GRAVITY_BODIES.find((body) => {
+    collision = sources.find((body) => {
       const [x, y, z] = getBodyPosKm(body.id, t0Ms + tSec * 1000);
       return Math.hypot(rx - x, ry - y, rz - z) <= body.radiusKm;
     })?.id;
@@ -274,7 +282,7 @@ export function computeNBodyManeuverRoute(
       nextNodePtr < sortedNodes.length &&
       sortedNodes[nextNodePtr]!.tSec <= tSec + 1e-8
     ) {
-      const dom = computeNBodyAccel(rx, ry, rz, t0Ms + tSec * 1000).dominantId;
+      const dom = computeNBodyAccel(rx, ry, rz, t0Ms + tSec * 1000, field).dominantId;
       firePendingNodesAt(tSec, dom);
       burnSampleIndices.add(ptsLy.length);
     }
@@ -282,7 +290,7 @@ export function computeNBodyManeuverRoute(
     const vNow = Math.hypot(vx, vy, vz);
     if (vNow > peakVelKmS) peakVelKmS = vNow;
 
-    ptsLy.push([rx / LY_IN_KM, ry / LY_IN_KM, rz / LY_IN_KM]);
+    ptsLy.push(worldPoint(tSec));
     timesSec.push(tSec);
     speedsKmS.push(vNow);
 
@@ -310,7 +318,7 @@ export function computeNBodyManeuverRoute(
   if (completed && destinationOrbit && destinationOrbit.muKm3S2 > 0) {
     const endMs = t0Ms + tSec * 1000;
     const r = subtract([rx, ry, rz], getBodyPosKm(destination.id, endMs));
-    const v = subtract([vx, vy, vz], getBodyVelKmS(destination, endMs));
+    const v = subtract([vx, vy, vz], stateAt(destination.id, endMs).velocityKmS);
     const distance = norm(r);
     const h = cross(r, v);
     const hNorm = norm(h);
@@ -343,7 +351,7 @@ export function computeNBodyManeuverRoute(
   );
 
   steps.push({
-    label: `10 体引力自由滑行推演 (${params.horizonDays} 天)`,
+    label: `${sources.length} 体引力自由滑行推演 (${params.horizonDays} 天)`,
     detail: `途经主导引力场：${Array.from(visitedSois).join(' → ')}；与 ${destination.zh} 最近交会 ${caStr}`,
     distanceLy: directDistLy,
     distanceKm: directDistLy * LY_IN_KM,
@@ -354,12 +362,12 @@ export function computeNBodyManeuverRoute(
   });
 
   const notes: string[] = [
-    `多节点 10 体引力 RK4 飞行计划（共 ${maneuverMarkers.length} 个机动节点，总需 Δv = ${totalDv.toFixed(2)} km/s）。在 3D 轨道曲线上直接左键单击即可在该时刻插入新机动节点！`,
+    `多节点 ${sources.length} 体引力 RK4 飞行计划（共 ${maneuverMarkers.length} 个机动节点，总需 Δv = ${totalDv.toFixed(2)} km/s）。在 3D 轨道曲线上直接左键单击即可在该时刻插入新机动节点！`,
     destination.orbit
       ? enteredSoi
         ? `命中目标！飞船于 T+${(bestCaTimeSec / 86400).toFixed(1)} 天进入 ${destination.zh} 引力影响球 (SOI)，最近交会距离 ${caStr}！`
         : `推演 ${params.horizonDays} 天内与 ${destination.zh} 最近距离为 ${caStr}（SOI 半径 ${Math.round(destSoiKm).toLocaleString()} km）。`
-      : '多体引力积分适用于太阳系内引力场推演。',
+      : '多体引力积分适用于同一轨道系统内的引力场推演。',
   ];
 
   notes.push(`步长上限 ${maxDt.toLocaleString()} 秒，位置局部误差容差 ${(toleranceKm * 1000).toLocaleString()} 米，接受 ${acceptedSteps.toLocaleString()} 步。`);
