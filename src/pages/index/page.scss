@@ -1896,6 +1896,7 @@
   .right-map-tools {
     right: var(--map-right);
     top: calc(var(--map-top) + 102px);
+    transition: right 220ms ease, width 220ms ease, border-radius 220ms ease, padding 220ms ease;
     transform: none;
     padding: 3px;
 

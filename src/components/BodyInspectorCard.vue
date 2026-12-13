@@ -161,6 +161,7 @@ watch(() => props.body.id, () => {
 <style scoped lang="scss">
 .inspector-card {
   position: absolute;
+  transition: box-shadow 180ms ease;
   right: 76px;
   bottom: 72px;
   width: 296px;
@@ -210,6 +211,17 @@ watch(() => props.body.id, () => {
   &:hover { text-decoration: underline; }
 }
 .messier-observation { margin: 8px 0; img { width: 100%; border-radius: 8px; } figcaption { font-size: 10px; color: #6b7280; } }
+.inspector-slide-enter-active,
+.inspector-slide-leave-active {
+  transition: opacity 220ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: bottom right;
+}
+.inspector-slide-enter-from,
+.inspector-slide-leave-to {
+  opacity: 0;
+  transform: translateY(18px) scale(0.97);
+}
+
 @media (max-width: 820px), (pointer: coarse) and (max-height: 540px) {
   .inspector-card {
     left: var(--map-left, 8px);

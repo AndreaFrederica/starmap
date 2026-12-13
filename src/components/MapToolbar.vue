@@ -1,5 +1,8 @@
 <template>
-  <div class="right-map-tools" :class="{ 'has-inspector': inspectorOpen }">
+  <div
+    class="right-map-tools"
+    :class="{ 'has-inspector': inspectorOpen, 'is-collapsed': compactLayout && !mobileToolsOpen }"
+  >
     <button
       v-if="compactLayout"
       class="tool-item"
@@ -348,6 +351,26 @@ const displayPopoverOpen = ref(false);
   }
   .right-map-tools > .tool-item:first-child {
     display: flex;
+  }
+  .right-map-tools {
+    transition: right 220ms ease, width 220ms ease, border-radius 220ms ease, padding 220ms ease;
+  }
+  .right-map-tools.is-collapsed {
+    right: 0;
+    width: 26px;
+    padding: 3px 2px 3px 0;
+    border-radius: 11px 0 0 11px;
+    box-shadow: -3px 4px 14px rgba(0, 0, 0, 0.2);
+  }
+  .right-map-tools.is-collapsed > .tool-item:first-child {
+    width: 24px;
+    min-height: 64px;
+    padding: 6px 0;
+    gap: 3px;
+  }
+  .right-map-tools.is-collapsed > .tool-item:first-child span {
+    writing-mode: vertical-rl;
+    letter-spacing: 1px;
   }
   .tool-group {
     display: flex;

@@ -308,8 +308,9 @@
     />
 
     <!-- Bottom-Right Selected Body Inspector Card (Clean White Card) -->
-    <BodyInspectorCard
-      v-if="selectedBody && (!compactLayout || (!mobilePlannerOpen && !searchOpen))"
+    <Transition name="inspector-slide" mode="out-in">
+      <BodyInspectorCard
+        v-if="selectedBody && (!compactLayout || (!mobilePlannerOpen && !searchOpen))"
       :body="selectedBody"
       :likes="selectedBodyLikes"
       :is-favorite="isFavorite"
@@ -349,7 +350,8 @@
           @likes="selectedBodyLikes = $event"
         />
       </template>
-    </BodyInspectorCard>
+      </BodyInspectorCard>
+    </Transition>
 
     <MapContextMenu
       v-if="contextMenu"
@@ -784,7 +786,6 @@ function updateCompactLayout() {
 function togglePlanner() {
   if (compactLayout.value) {
     mobilePlannerOpen.value = !mobilePlannerOpen.value;
-    mobileToolsOpen.value = false;
     displayPopoverOpen.value = false;
   } else {
     panelCollapsed.value = !panelCollapsed.value;
@@ -1871,7 +1872,6 @@ const onDocClick = (e: MouseEvent) => {
   }
   if (!target?.closest('.right-map-tools')) {
     displayPopoverOpen.value = false;
-    mobileToolsOpen.value = false;
   }
 };
 onMounted(() => {
