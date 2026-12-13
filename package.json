@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@quasar/extras": "^2.1.0",
+    "decimal.js": "^10.6.0",
     "pinia": "^4.0.2",
     "quasar": "^2.36.0",
     "three": "^0.187.0",

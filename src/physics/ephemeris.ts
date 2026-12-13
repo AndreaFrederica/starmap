@@ -2,6 +2,7 @@ import { computeOrbitPositionLy, getSolarBodyPosAtMs, isSolarSystemEphemerisBody
 import type { CelestialBody } from '@/types/astronomy';
 import { add, scale, subtract, type OrbitalState } from './orbits';
 import { interpolateEphemeris, type EphemerisPrecision, type EphemerisSeries } from './ephemerisSeries';
+import { addSecondsWithinDateRange } from './epoch';
 
 export interface EphemerisOptions {
   series?: readonly EphemerisSeries[];
@@ -12,7 +13,7 @@ const ranks: Record<EphemerisPrecision, number> = { coarse: 0, standard: 1, prec
 type Source = Pick<EphemerisSeries, 'source' | 'precision' | 'positionErrorKm'>;
 type Edge = { centerId: string | null; state: OrbitalState; source: Source };
 const zero = (): OrbitalState => ({ positionKm: [0, 0, 0], velocityKmS: [0, 0, 0] });
-const MAX_DATE_EPOCH_MS = 8.64e15;
+const isTemporalEpoch = (epochMs: number): boolean => addSecondsWithinDateRange(epochMs, 0) !== undefined;
 const finiteState = (state: OrbitalState): boolean =>
   state.positionKm.every(Number.isFinite) && state.velocityKmS.every(Number.isFinite);
 const staticState = (body: CelestialBody, epochMs: number, referenceMs: number): OrbitalState => {
@@ -39,13 +40,13 @@ export function createEphemeris(lookup: ReadonlyMap<string, CelestialBody>, refe
     (a.positionErrorKm ?? Infinity) - (b.positionErrorKm ?? Infinity));
 
   function builtin(body: CelestialBody, epochMs: number): Edge {
-    if (isSolarEphemerisBody(body) && Math.abs(epochMs) <= MAX_DATE_EPOCH_MS) {
+    if (isSolarEphemerisBody(body) && isTemporalEpoch(epochMs)) {
       const parent = body.orbit?.parentId;
       const centerId = parent && lookup.has(parent) && isSolarSystemEphemerisBody(parent) ? parent : null;
       return { centerId, state: solarStateAt(body.id, epochMs, centerId ?? 'sol'),
         source: { source: 'solar-analytic', precision: 'standard' } };
     }
-    if (body.orbit && lookup.has(body.orbit.parentId) && Math.abs(epochMs) <= MAX_DATE_EPOCH_MS) {
+    if (body.orbit && lookup.has(body.orbit.parentId) && isTemporalEpoch(epochMs)) {
       const rel = computeOrbitPositionLy(body.orbit, new Date(epochMs));
       const state = { positionKm: scale(rel.posLy, LY_IN_KM), velocityKmS: rel.velKmS };
       if (finiteState(state)) {

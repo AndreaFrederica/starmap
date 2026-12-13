@@ -22,16 +22,6 @@ import { formatSpeed } from '@/physics/format';
 import { estimateStellarMassSolar } from '@/data/stellarParameters';
 import { catalogStateAt, createEphemeris, type EphemerisOptions } from '@/physics/ephemeris';
 
-const MAX_DATE_EPOCH_MS = 8_640_000_000_000_000n;
-function epochMsWithinDateRange(baseMs: number, offsetSec: number): number | undefined {
-  if (!Number.isFinite(baseMs) || !Number.isFinite(offsetSec)) return;
-  const base = BigInt(Math.trunc(baseMs));
-  const offset = BigInt(Math.trunc(offsetSec * 1000));
-  const epoch = base + offset;
-  if (epoch < -MAX_DATE_EPOCH_MS || epoch > MAX_DATE_EPOCH_MS) return;
-  return Number(epoch);
-}
-
 import { bodyAncestry, bodyGravity } from './system';
 import { add, cross, dot, norm, propagateKepler, scale, subtract, type OrbitalState } from '@/physics/orbits';
 import { sampleTransferArc, transferCandidates, type TransferArc } from '@/physics/transfer';
@@ -40,7 +30,7 @@ import { computeNBodyManeuverRoute, type NBodyManeuverParams } from './nbody';
 import { findGravityAssists } from './gravityAssist';
 import { findRangeWaypoints, rangeLimitedEngine } from './rangeRouting';
 import { parkingBasis, parkingStateOnBasis, propagateLocalEncounter } from '@/physics/localEncounter';
-import { addSecondsToEpochMsBigInt, secondsToMillisecondsBigInt, toEpochMsBigInt } from '@/physics/epoch';
+import { addSecondsToEpochMsBigInt, addSecondsWithinDateRange, requireEpochMsBigInt, requireSecondsToMillisecondsBigInt, secondsToMillisecondsBigInt, toEpochMsBigInt } from '@/physics/epoch';
 
 const SEC_PER_YEAR = 365.25 * 86400;
 
@@ -1056,10 +1046,10 @@ export function computeConstantAccelRoute(
   const initialTimeSec = flightForDistance(interceptDistLy).timeSec;
   let lowSec = 0;
   let highSec = initialTimeSec / 8;
-  const maxOffsetSec = Number(MAX_DATE_EPOCH_MS - BigInt(Math.trunc(launchMs))) / 1000;
+  const maxOffsetSec = Number.POSITIVE_INFINITY;
   for (let attempt = 0; attempt < 120; attempt++) {
     if (!Number.isFinite(highSec) || highSec > maxOffsetSec) break;
-    const targetEpochMs = epochMsWithinDateRange(launchMs, highSec);
+    const targetEpochMs = addSecondsWithinDateRange(launchMs, highSec);
     if (targetEpochMs === undefined) break;
     const position = ephemeris.requireState(destination, targetEpochMs);
     const arrival = arrivalOnOrbit(position);
@@ -1102,7 +1092,7 @@ export function computeConstantAccelRoute(
   // Relativistic Δv is ONLY spent during acceleration + deceleration (zero propellant spent during coast!).
   // Keep the long-duration calculation in floating-point seconds, but use BigInt for the
   // epoch range check so a huge duration cannot overflow into an invalid JavaScript Date.
-  const arrivalEpochMs = epochMsWithinDateRange(launchMs, coordTimeSec);
+  const arrivalEpochMs = addSecondsWithinDateRange(launchMs, coordTimeSec);
   if (arrivalEpochMs === undefined || !Number.isFinite(coordTimeSec) || coordTimeSec <= 0) {
     return {
       id: `constant-accel-${origin.id}-${destination.id}`,
@@ -1110,9 +1100,9 @@ export function computeConstantAccelRoute(
       subtitle: '航程时间超出星历日期范围',
       mode,
       color: '#38bdf8',
-      launchEpochMsBigInt: BigInt(Math.trunc(launchMs)),
-      coordTimeMsBigInt: BigInt(Math.trunc(coordTimeSec * 1000)),
-      arrivalEpochMsBigInt: BigInt(Math.trunc(launchMs)) + BigInt(Math.trunc(coordTimeSec * 1000)),
+      launchEpochMsBigInt: requireEpochMsBigInt(launchMs),
+      coordTimeMsBigInt: requireSecondsToMillisecondsBigInt(coordTimeSec),
+      arrivalEpochMsBigInt: addSecondsToEpochMsBigInt(launchMs, coordTimeSec)!,
       origin,
       destination,
       ship,
@@ -1271,9 +1261,9 @@ export function computeConstantAccelRoute(
         : `Δv 超出飞船携带燃料上限（需 ${requiredDeltaVKmS.toFixed(0)} km/s，可用 ${shipDv.toFixed(0)} km/s）`,
     propellantNeededTons: propNeeded,
     coordTimeSec,
-    coordTimeMsBigInt: BigInt(Math.trunc(coordTimeSec * 1000)),
-    launchEpochMsBigInt: BigInt(Math.trunc(launchMs)),
-    arrivalEpochMsBigInt: BigInt(Math.trunc(launchMs)) + BigInt(Math.trunc(coordTimeSec * 1000)),
+    coordTimeMsBigInt: requireSecondsToMillisecondsBigInt(coordTimeSec),
+    launchEpochMsBigInt: requireEpochMsBigInt(launchMs),
+    arrivalEpochMsBigInt: addSecondsToEpochMsBigInt(launchMs, coordTimeSec)!,
     properTimeSec,
     peakVelKmS,
     peakBeta,
