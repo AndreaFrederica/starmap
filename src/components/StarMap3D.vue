@@ -3426,13 +3426,20 @@ function updateDynamicVectors(unitLy: number) {
   gateGroup.visible = props.showWormholes && !cockpitActive.value;
   if (gateGroup.visible && camera) {
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const focalPx = camera.projectionMatrix.elements[5] * (containerRef.value?.clientHeight ?? 0) / 2;
+    const viewPosition = new THREE.Vector3();
     for (const { body, model, slot } of gates.values()) {
       icrsToScene(body.posLy, unitLy, model.position);
+      const depth = -viewPosition.copy(model.position).applyMatrix4(camera.matrixWorldInverse).z;
       const dist = camera.position.distanceTo(model.position);
-      const size = dist * Math.tan((camera.fov * Math.PI) / 360) * 0.056;
       const radius =
         (estimateBodyRadiusKm(body) * Math.max(1, props.planetScaleBoost)) / LY_IN_KM / unitLy;
-      model.visible = dist < (4 * camDistLy) / unitLy && radius < dist * 0.55;
+      // Keep the network legible at stellar scales, then drop sub-pixel gates, not their links.
+      const radiusPx = 10 / Math.sqrt(1 + dist * unitLy / 5);
+      model.visible = depth > 0 && focalPx > 0 && radiusPx >= 1 &&
+        dist < (4 * camDistLy) / unitLy && radius < dist * 0.55;
+      if (!model.visible) continue;
+      const size = radiusPx * depth / focalPx;
       model.position.addScaledVector(right, radius + size * (1.65 + slot * 2.55));
       model.quaternion.copy(camera.quaternion);
       model.rotateY(0.32);
